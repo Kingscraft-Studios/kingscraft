@@ -46,6 +46,15 @@ namespace kc {
         Observability& getDiagnostics() { return diagnostics; }
         CacheManager& getCacheManager() { return cacheManager; }
 
+        // Thread-safe KCLink access. Throws if called before Init() attached
+        // the connection.
+        link::Connection& getConnection();
+
+        // Weak lifetime token for crash-proof request callbacks:
+        // Engine::Get().getConnection().sendRequestWithLifetime(request,
+        //     Engine::Get().ipcLifetime(), callback);
+        std::weak_ptr<void> ipcLifetime() const noexcept;
+
         void gameLogicStopped();
 
         std::shared_ptr<Mailbox> mailbox_;
@@ -63,6 +72,7 @@ namespace kc {
 
         link::Connection* connection_ = nullptr;
         link::EventLoop loop_;
+        std::shared_ptr<void> ipcLifetime_ = std::make_shared<int>(0);
 
         FrameExchange exchange;
         MetricsExchange metricsExchange;

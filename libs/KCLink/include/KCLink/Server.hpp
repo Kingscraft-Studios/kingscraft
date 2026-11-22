@@ -2,7 +2,6 @@
 
 #include <KCLink/Export.hpp>
 
-#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -16,17 +15,17 @@ namespace kc::link {
 
     // A listening endpoint. Lifecycle is public; accepting and dispatching
     // connections is driven by EventLoop.
-    class KCLINK_API Server {
+    class Server {
     public:
-        Server() noexcept;
-        ~Server();
+        KCLINK_API Server() noexcept;
+        KCLINK_API ~Server();
 
         Server(const Server&) = delete;
         Server& operator=(const Server&) = delete;
 
-        void start(const std::string& socketPath);
-        bool isRunning() const noexcept;
-        void stop() noexcept;
+        KCLINK_API void start(const std::string& socketPath);
+        KCLINK_API bool isRunning() const noexcept;
+        KCLINK_API void stop() noexcept;
 
     private:
         detail::ServerCore& core() noexcept;

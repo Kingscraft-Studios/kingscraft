@@ -10,6 +10,12 @@ namespace kc::link::detail {
         writeU64LE(destination + 5, totalLength);
     }
 
+    void encodeEnvelope(std::uint8_t* destination, std::uint8_t kind,
+                        std::uint64_t requestId) noexcept {
+        destination[0] = kind;
+        writeU64LE(destination + 1, requestId);
+    }
+
     FrameHeader decodeFrameHeader(const std::uint8_t* source) noexcept {
         FrameHeader header;
         header.chunkLength = readU32LE(source);

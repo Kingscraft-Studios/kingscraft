@@ -1,7 +1,6 @@
 #include "internal/Unix/UnixSocket.hpp"
 
 #include <fcntl.h>
-#include <poll.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -152,31 +151,6 @@ namespace kc::link::detail {
         if (!socket.valid()) return;
         const int flags = ::fcntl(socket.get(), F_GETFL, 0);
         if (flags >= 0) ::fcntl(socket.get(), F_SETFL, flags | O_NONBLOCK);
-    }
-
-    void writeExact(const UniqueFd& socket, const void* data, std::size_t size) {
-        if (!socket.valid()) throw std::logic_error("KCLink: send on a closed connection");
-
-        const auto* bytes = static_cast<const unsigned char*>(data);
-        std::size_t written = 0;
-        while (written < size) {
-            const auto count = ::send(socket.get(), bytes + written, size - written, MSG_NOSIGNAL);
-            if (count < 0) {
-                if (errno == EINTR) continue;
-                if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                    pollfd event{socket.get(), POLLOUT, 0};
-                    int ready;
-                    do {
-                        ready = ::poll(&event, 1, -1);
-                    } while (ready < 0 && errno == EINTR);
-                    if (ready < 0) throwSystemError("poll(POLLOUT)");
-                    continue;
-                }
-                throwSystemError("send");
-            }
-            if (count == 0) throw std::runtime_error("KCLink: socket closed while sending");
-            written += static_cast<std::size_t>(count);
-        }
     }
 
     void closeSocket(UniqueFd& socket) noexcept {

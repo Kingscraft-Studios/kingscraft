@@ -39,11 +39,41 @@ namespace kc::link::detail {
             epollHandle = -1;
             throw std::system_error(error, std::generic_category(), "epoll_ctl");
         }
+
+        wakeTarget = std::make_shared<WakeTarget>(wakeHandle);
     }
 
     EventLoopCore::~EventLoopCore() {
         if (wakeHandle >= 0) ::close(wakeHandle);
         if (epollHandle >= 0) ::close(epollHandle);
+    }
+
+    void EventLoopCore::wake() noexcept {
+        if (wakeTarget) wakeTarget->wake();
+    }
+
+    void EventLoopCore::drainWake() noexcept {
+        std::uint64_t value = 0;
+        while (::read(wakeHandle, &value, sizeof(value)) > 0) {}
+    }
+
+    void EventLoopCore::post(Task task) {
+        {
+            std::lock_guard lock(taskMutex);
+            tasks.push_back(std::move(task));
+        }
+        wake();
+    }
+
+    void EventLoopCore::processTasks() {
+        std::deque<Task> pending;
+        {
+            std::lock_guard lock(taskMutex);
+            pending.swap(tasks);
+        }
+        for (auto& task : pending) {
+            if (task) task();
+        }
     }
 
     void EventLoopCore::add(int descriptor, std::uint32_t events, Watch watch) {
@@ -66,14 +96,21 @@ namespace kc::link::detail {
 
     void EventLoopCore::watchConnection(Connection& owner, ConnectionCore& core,
                                         MessageHandler onMessage,
+                                        RequestHandler onRequest,
                                         DisconnectHandler onDisconnect) {
         Watch watch;
         watch.kind = Kind::Connection;
         watch.connection = &owner;
         watch.connectionCore = &core;
         watch.onMessage = std::move(onMessage);
+        watch.onRequest = std::move(onRequest);
         watch.onDisconnect = std::move(onDisconnect);
-        add(core.handle(), EPOLLIN | EPOLLHUP | EPOLLERR | EPOLLRDHUP, std::move(watch));
+
+        core.attachWakeTarget(wakeTarget);
+
+        std::uint32_t events = EPOLLIN | EPOLLHUP | EPOLLERR | EPOLLRDHUP;
+        if (core.hasPendingWrite()) events |= EPOLLOUT;
+        add(core.handle(), events, std::move(watch));
     }
 
     void EventLoopCore::watchServer(Server& owner, ServerCore& core,
@@ -97,15 +134,57 @@ namespace kc::link::detail {
         add(core.handle(), EPOLLIN | EPOLLHUP | EPOLLERR, std::move(watch));
     }
 
+    void EventLoopCore::refreshConnectionEvents(int descriptor, const Watch& watch,
+                                                const ConnectionCore& core) {
+        std::uint32_t events = EPOLLIN | EPOLLHUP | EPOLLERR | EPOLLRDHUP;
+        if (core.hasPendingWrite()) events |= EPOLLOUT;
+        add(descriptor, events, watch);
+    }
+
+    void EventLoopCore::refreshAllConnectionEvents() {
+        std::vector<std::pair<int, Watch>> connections;
+        std::vector<int> stale;
+        for (const auto& [descriptor, watch] : watches) {
+            if (watch.kind != Kind::Connection) continue;
+            if (watch.connectionCore->isOpen()) connections.emplace_back(descriptor, watch);
+            else stale.push_back(descriptor);
+        }
+        for (int descriptor : stale) remove(descriptor);
+        for (const auto& [descriptor, watch] : connections) {
+            refreshConnectionEvents(descriptor, watch, *watch.connectionCore);
+        }
+    }
+
     void EventLoopCore::dispatchConnection(int descriptor, std::uint32_t events,
                                            const Watch& watch) {
         ConnectionCore& core = *watch.connectionCore;
 
         const auto disconnect = [&](DisconnectReason reason) {
             remove(descriptor);
+            core.clearPendingRequests();
             if (reason == DisconnectReason::PeerLost) core.abort();
             if (watch.onDisconnect) watch.onDisconnect(*watch.connection, reason);
         };
+
+        if (!core.isOpen()) {
+            remove(descriptor);
+            return;
+        }
+
+        if (events & EPOLLOUT) {
+            try {
+                const bool flushed = core.flushPendingWrite();
+                if (flushed && core.consumeCloseAfterFlush()) {
+                    core.abort();
+                    remove(descriptor);
+                    return;
+                }
+            } catch (...) {
+                core.abort();
+                disconnect(DisconnectReason::PeerLost);
+                return;
+            }
+        }
 
         if (events & EPOLLIN) {
             try {
@@ -114,7 +193,16 @@ namespace kc::link::detail {
                     Message message;
                     switch (core.tryReceive(message)) {
                         case ReceiveStatus::Message:
-                            if (watch.onMessage) watch.onMessage(*watch.connection, message);
+                            if (message.kind() == MessageKind::Response) {
+                                core.handleResponse(message);
+                            } else if (message.kind() == MessageKind::Request) {
+                                if (watch.onRequest)
+                                    watch.onRequest(*watch.connection, message.requestId(), message);
+                                else if (watch.onMessage)
+                                    watch.onMessage(*watch.connection, message);
+                            } else if (watch.onMessage) {
+                                watch.onMessage(*watch.connection, message);
+                            }
                             break;
                         case ReceiveStatus::GracefulClose:
                             disconnect(DisconnectReason::Graceful);
@@ -134,10 +222,18 @@ namespace kc::link::detail {
             }
         }
 
-        if (core.isOpen() && (events & (EPOLLHUP | EPOLLERR | EPOLLRDHUP))) {
+        if (!core.isOpen()) {
+            remove(descriptor);
+            return;
+        }
+
+        if (events & (EPOLLHUP | EPOLLERR | EPOLLRDHUP)) {
             core.abort();
             disconnect(DisconnectReason::PeerLost);
+            return;
         }
+
+        refreshConnectionEvents(descriptor, watch, core);
     }
 
     void EventLoopCore::dispatchServer(const Watch& watch) {
@@ -158,11 +254,12 @@ namespace kc::link::detail {
     }
 
     void EventLoopCore::run() {
-        std::uint64_t value = 0;
-        while (::read(wakeHandle, &value, sizeof(value)) > 0) {}
+        drainWake();
+        processTasks();
+        refreshAllConnectionEvents();
 
         std::vector<epoll_event> events(64);
-        while (true) {
+        while (!quitRequested.exchange(false)) {
             const int count = ::epoll_wait(epollHandle, events.data(),
                                            static_cast<int>(events.size()), -1);
             if (count < 0) {
@@ -175,8 +272,10 @@ namespace kc::link::detail {
                 const std::uint32_t flags = events[index].events;
 
                 if (descriptor == wakeHandle) {
-                    while (::read(wakeHandle, &value, sizeof(value)) > 0) {}
-                    return;
+                    drainWake();
+                    processTasks();
+                    refreshAllConnectionEvents();
+                    continue;
                 }
 
                 const auto entry = watches.find(descriptor);
@@ -199,10 +298,9 @@ namespace kc::link::detail {
     }
 
     void EventLoopCore::quit() noexcept {
+        quitRequested.store(true);
         if (wakeHandle < 0) return;
-        const std::uint64_t one = 1;
-        const ssize_t written = ::write(wakeHandle, &one, sizeof(one));
-        (void)written;
+        wake();
     }
 
 }

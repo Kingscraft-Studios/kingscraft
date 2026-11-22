@@ -15,15 +15,15 @@ namespace kc::link {
 
     // Watches a child process for exit. EventLoop calls the registered
     // handler when the process terminates.
-    class KCLINK_API ProcessWatcher {
+    class ProcessWatcher {
     public:
-        explicit ProcessWatcher(pid_t process);
-        ~ProcessWatcher();
+        KCLINK_API explicit ProcessWatcher(pid_t process);
+        KCLINK_API ~ProcessWatcher();
 
         ProcessWatcher(const ProcessWatcher&) = delete;
         ProcessWatcher& operator=(const ProcessWatcher&) = delete;
 
-        pid_t processId() const noexcept;
+        KCLINK_API pid_t processId() const noexcept;
 
     private:
         detail::ProcessCore& core() noexcept;

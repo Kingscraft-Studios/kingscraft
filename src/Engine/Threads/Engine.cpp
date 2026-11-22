@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <exception>
+#include <stdexcept>
 #include <string>
 
 #include "Core/Registries.hpp"
@@ -17,6 +18,14 @@ namespace kc {
 
     void Engine::Init(link::Connection& connection) {
         connection_ = &connection;
+
+        loop_.watch(*connection_,
+            [this](link::Connection&, const link::Message& message) {
+                handleMessage(message);
+            },
+            [this](link::Connection&, link::DisconnectReason reason) {
+                handleDisconnect(reason);
+            });
 
         // Handshake before the heavy setup starts; the Watchdog is already
         // dispatching messages and the Connection buffers any early reply.
@@ -56,6 +65,14 @@ namespace kc {
 
         LogUtils::info(ThreadName::Engine, "Core", "Engine initialized");
     }
+
+    link::Connection& Engine::getConnection() {
+        if (!connection_)
+            throw std::logic_error("Engine KCLink connection is not initialized");
+        return *connection_;
+    }
+
+    std::weak_ptr<void> Engine::ipcLifetime() const noexcept { return ipcLifetime_; }
 
     void Engine::handleMessage(const link::Message& message) {
         const std::string response = message.asText();
@@ -103,13 +120,6 @@ namespace kc {
 
         if (connection_) {
             try {
-                loop_.watch(*connection_,
-                    [this](link::Connection&, const link::Message& message) {
-                        handleMessage(message);
-                    },
-                    [this](link::Connection&, link::DisconnectReason reason) {
-                        handleDisconnect(reason);
-                    });
                 loop_.run();
             } catch (const std::exception& error) {
                 LogUtils::error(ThreadName::Engine, "Core",

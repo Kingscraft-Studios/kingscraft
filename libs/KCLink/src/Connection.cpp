@@ -1,6 +1,7 @@
 #include <KCLink/Connection.hpp>
 
 #include "internal/ConnectionCore.hpp"
+#include "internal/RequestRegistry.hpp"
 
 #include <memory>
 #include <stdexcept>
@@ -37,6 +38,31 @@ namespace kc::link {
     pid_t Connection::peerProcessId() const { return requireCore(core_).peerProcessId(); }
 
     void Connection::sendMessage(const Message& message) { requireCore(core_).sendMessage(message); }
+
+    void Connection::sendResponse(RequestId id, const Message& message) {
+        requireCore(core_).sendResponse(id, message);
+    }
+
+    RequestHandle Connection::sendRequest(const Message& request, ResponseCallback callback) {
+        return sendRequestImpl(request, std::move(callback));
+    }
+
+    RequestHandle Connection::sendRequestImpl(const Message& request,
+                                              ResponseCallback callback) {
+        auto& core = requireCore(core_);
+        const auto registry = core.requestRegistry();
+        const RequestId id = registry->allocate();
+        registry->add(id, std::move(callback));
+
+        try {
+            core.sendMessage(Message::request(id, request.payload()));
+        } catch (...) {
+            registry->cancel(id);
+            throw;
+        }
+
+        return RequestHandle(registry, id);
+    }
 
     void Connection::beginMessage(std::uint64_t totalPayloadSize) {
         requireCore(core_).beginMessage(totalPayloadSize);

@@ -7,9 +7,9 @@
 
 namespace kc::link {
 
-    class KCLINK_API Client {
+    class Client {
     public:
-        Connection connect(const std::string& socketPath) const;
+        KCLINK_API Connection connect(const std::string& socketPath) const;
     };
 
 }
