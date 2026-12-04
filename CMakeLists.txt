@@ -9,12 +9,6 @@ set(CMAKE_EXE_LINKER_FLAGS_RELEASE "-s ${CMAKE_EXE_LINKER_FLAGS}")
 add_definitions(-DGLFW_STATIC)
 
 
-# Shared code used by both the Engine and Watchdog
-include_directories(include/Common)
-# Engine
-include_directories(include/Engine)
-# Watchdog
-include_directories(include/Watchdog)
 
 # Rest of the Project Libraries Includes
 include_directories(libs/glfw/include)
@@ -62,17 +56,17 @@ add_subdirectory(libs/KCLink)
 # removed, so a new .cpp is picked up by the next build without a manual
 # `cmake -B ...` reconfigure.
 file(GLOB_RECURSE SOURCE_FILES CONFIGURE_DEPENDS src/*.cpp)
-file(GLOB_RECURSE HEADER_FILES CONFIGURE_DEPENDS include/*.hpp)
+file(GLOB_RECURSE HEADER_FILES CONFIGURE_DEPENDS src/*.hpp)
 
 # Platform implementations are selected explicitly so only one OS backend is
-# compiled. Shared platform sources stay directly in src/Common/Platform; the
+# compiled. Shared platform sources stay directly in src/common/Platform; the
 # OS-specific backends live in Linux/ and Windows/.
-list(FILTER SOURCE_FILES EXCLUDE REGEX "(^|/)src/Common/Platform/")
-file(GLOB COMMON_PLATFORM_SOURCES CONFIGURE_DEPENDS src/Common/Platform/*.cpp)
+list(FILTER SOURCE_FILES EXCLUDE REGEX "(^|/)src/common/Platform/")
+file(GLOB COMMON_PLATFORM_SOURCES CONFIGURE_DEPENDS src/common/Platform/*.cpp)
 if(WIN32)
-    file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS src/Common/Platform/Windows/*.cpp)
+    file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS src/common/Platform/Windows/*.cpp)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS src/Common/Platform/Linux/*.cpp)
+    file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS src/common/Platform/Linux/*.cpp)
 else()
     message(FATAL_ERROR "Unsupported platform: only Linux and Windows are supported")
 endif()
@@ -83,7 +77,7 @@ add_executable(kingscraft
         ${HEADER_FILES}
 )
 
-target_link_directories(kingscraft PRIVATE)
+target_include_directories(kingscraft PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 target_link_libraries(kingscraft
         PRIVATE glfw

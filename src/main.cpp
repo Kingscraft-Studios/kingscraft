@@ -4,8 +4,8 @@
 #include <string>
 #include <string_view>
 
-#include "GameEngineMain.hpp"
-#include "WatchdogMain.hpp"
+#include "engine/GameEngineMain.hpp"
+#include "watchdog/WatchdogMain.hpp"
 
 int main(int argc, char* argv[]) {
     if (argc == 1) {
