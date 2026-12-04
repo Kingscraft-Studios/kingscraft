@@ -8,7 +8,7 @@
 #include "PerlinNoise.hpp"
 #include "Core/World/Generation/Random/RandomSource.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Port of vanilla's NormalNoise (net.minecraft.world.level.levelgen.synth.NormalNoise):
     // a sum of independently seeded Perlin octaves, each at a power-of-two frequency.

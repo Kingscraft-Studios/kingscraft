@@ -20,7 +20,7 @@
 
 #include "PlayerController.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class Block;
 
@@ -242,4 +242,4 @@ namespace kc {
         PlayerController playerController_;
     };
 
-} // namespace kc
+} // namespace kc::engine

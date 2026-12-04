@@ -2,7 +2,7 @@
 
 #include <memory>
 
-namespace kc {
+namespace kc::engine {
 
     class Bootstrapper {
     public:
@@ -16,4 +16,4 @@ namespace kc {
         static std::unique_ptr<Bootstrapper> instance_;
     };
 
-} // namespace kc
+} // namespace kc::engine

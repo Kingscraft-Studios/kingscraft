@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <glm/glm.hpp>
 
-namespace kc {
+namespace kc::engine {
 
     // Version knobs recorded in world.kcw. There is no migration pipeline yet,
     // so each constant simply documents what this session produced. Readers
@@ -65,4 +65,4 @@ namespace kc {
         float pitch = -35.0f;
     };
 
-} // namespace kc
+} // namespace kc::engine

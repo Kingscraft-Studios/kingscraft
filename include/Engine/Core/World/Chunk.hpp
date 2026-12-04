@@ -9,7 +9,7 @@
 #include <array>
 #include <glm/glm.hpp>
 
-namespace kc {
+namespace kc::engine {
 
     static constexpr uint32_t SUBCHUNK_H = 4;
     static constexpr int MAX_SUBCHUNKS = 128;
@@ -268,4 +268,4 @@ namespace kc {
         static uint64_t hashBytes(const uint8_t* data, size_t size);
     };
 
-} // namespace kc
+} // namespace kc::engine

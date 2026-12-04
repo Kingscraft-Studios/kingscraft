@@ -4,7 +4,7 @@
 #include <string>
 #include <cstdint>
 
-namespace kc {
+namespace kc::engine {
 
     class UiEngine;
 

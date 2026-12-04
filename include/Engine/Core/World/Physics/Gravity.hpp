@@ -1,10 +1,10 @@
 #pragma once
 
-namespace kc {
+namespace kc::engine {
 
     class Gravity {
     public:
         static float apply(float velocityY, float dt);
     };
 
-} // namespace kc
+} // namespace kc::engine

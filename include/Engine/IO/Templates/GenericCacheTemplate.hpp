@@ -8,7 +8,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     class GenericCacheTemplate final : public IOTemplateBase {
     public:

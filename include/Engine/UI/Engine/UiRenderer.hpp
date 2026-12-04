@@ -15,7 +15,7 @@
 #include <memory>
 #include <glm/glm.hpp>
 
-namespace kc {
+namespace kc::engine {
 
     class UiRenderer {
     public:
@@ -115,4 +115,4 @@ namespace kc {
         std::unique_ptr<FallbackTexture> fallbackTexture_;
     };
 
-} // namespace kc
+} // namespace kc::engine

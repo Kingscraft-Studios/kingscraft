@@ -8,7 +8,7 @@
 
 #include "Threads/IO.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     UiFontAtlas::UiFontAtlas(Device& device) : device_(device) {}
 
@@ -188,4 +188,4 @@ namespace kc {
         return &glyphIt->second;
     }
 
-} // namespace kc
+} // namespace kc::engine

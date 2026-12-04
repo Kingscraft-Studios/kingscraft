@@ -4,7 +4,7 @@
 #include "Cache/Constants/PipelineCacheConstants.hpp"
 #include "Cache/Validators/PipelineCacheValidator.hpp"
 
-namespace kc {
+namespace kc::engine {
     class PipelineCacheStorage {
     public:
         // Reads + validates the header, then reads the payload. Keeps both on success.

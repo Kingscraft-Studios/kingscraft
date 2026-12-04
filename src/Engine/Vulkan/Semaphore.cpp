@@ -1,7 +1,7 @@
 #include "Vulkan/Semaphore.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     Semaphore::Semaphore(Device& device)
         : device_(device) {
@@ -44,4 +44,4 @@ namespace kc {
         semaphore_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

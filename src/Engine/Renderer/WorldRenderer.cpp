@@ -9,7 +9,7 @@
 #include "Core/Runtime.hpp"
 #include "Threads/Engine.hpp"
 
-namespace kc {
+namespace kc::engine {
     struct TerrainPushConstants {
         glm::mat4 viewProj;     // 64 bytes
         glm::vec4 chunkOrigin;  // 16 bytes

@@ -4,7 +4,7 @@
 #include "Threads/RenderThread.hpp"
 #include "UI/Debug/ProfilingCapture.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void ProfilingCaptureListener::onMetricsUpdate(MetricsUpdateEvent& event) {
         if (!Runtime::get().renderThread) return;

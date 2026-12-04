@@ -2,7 +2,7 @@
 
 #include "Core/Blocks/Blocks.hpp"
 
-namespace kc {
+namespace kc::engine {
     // The seabed. Sand over sand, two deep; Biome::postGenerateColumn writes the
     // stone filler below that. This is the same result the global
     // `worldTopY < seaLevel` branch in Biome::resolveSurface used to produce, so

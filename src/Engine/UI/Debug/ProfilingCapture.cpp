@@ -13,7 +13,7 @@
 #include "Threads/InputThread.hpp"
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void ProfilingCapture::start() {
         frameIntervalMs_.clear();
@@ -402,4 +402,4 @@ namespace kc {
         });
     }
 
-} // namespace kc
+} // namespace kc::engine

@@ -5,7 +5,7 @@
 
 #include "vulkan/vulkan_core.h"
 
-namespace kc {
+namespace kc::engine {
     constexpr uint32_t PIPELINE_CACHE_MAGIC = 0x4B504348; // "KPCH (Kingscraft Pipeline Cache Header)"
     constexpr uint32_t PIPELINE_CACHE_VERSION = 1;
     constexpr uint32_t ENGINE_CACHE_VERSION = 1;

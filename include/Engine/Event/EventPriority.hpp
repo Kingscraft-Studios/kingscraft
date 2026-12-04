@@ -1,6 +1,6 @@
 #pragma once
 
-namespace kc {
+namespace kc::engine {
 
     // Higher value = runs earlier. Dispatchers execute handlers in
     // highest-priority-first order, so Highest runs before High before Normal

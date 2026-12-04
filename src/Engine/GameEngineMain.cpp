@@ -3,17 +3,18 @@
 
 #include "Bus/MessageBus.hpp"
 #include "Core/WorkerPool.hpp"
+#include "IPC/Messages/LogMessage.hpp"
 #include "Threads/Engine.hpp"
 #include "Threads/IO.hpp"
-#include "Threads/Logger.hpp"
 #include "Util/LogUtils.hpp"
 
 #include <exception>
 #include <stdexcept>
 #include <string>
 
-namespace kc {
-    int GameEngineMain::initialize(const std::string& ipcPath) {
+namespace kc::engine {
+    int GameEngineMain::initialize(const std::string& ipcPath,
+                                   std::optional<std::int64_t> uptimeOriginNs) {
         link::Connection connection;
         try {
             link::Client client;
@@ -23,12 +24,18 @@ namespace kc {
                 std::string("[Game Engine] KCLink connect failed: ") + error.what());
         }
 
-        TimeUtil::Init();
+        if (uptimeOriginNs) {
+            TimeUtil::InitFromNanos(*uptimeOriginNs);
+        } else {
+            TimeUtil::Init();
+        }
+
+        LogUtils::setSink([&connection](common::LogLevel level, const std::string& formattedMessage) {
+            connection.sendMessage(common::ipc::LogMessage(level, formattedMessage).toLinkMessage());
+        });
 
         MessageBus::Init();
 
-        // Starts Logger
-        Logger::Get();
         IO::Init();
 
         LogUtils::info(ThreadName::Engine, "Core", "Kingscraft Engine starting");
@@ -42,15 +49,11 @@ namespace kc {
         WorkerPool::get().stop();
 
         IO::Shutdown();
-        // Logger Stops at Last so before Stopping we one last time Process all Messages Left in Engine Threads if Any
-        Message msg;
-        while (Engine::Get().mailbox_->try_pop(msg)) {
-            if (msg.payload)
-                msg.payload();
-        }
+
         LogUtils::info(ThreadName::Engine, "Core", "Kingscraft Engine stopped");
         MessageBus::Shutdown();
 
+        LogUtils::clearSink();
         connection.disconnect();
         return 0;
     }

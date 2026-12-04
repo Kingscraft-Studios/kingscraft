@@ -5,7 +5,7 @@
 #include <memory>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     struct PipelineConfigInfo {
         PipelineConfigInfo() = default;

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace kc {
+namespace kc::engine {
 
     Chord::Chord(std::initializer_list<int> values) {
         for (int key : values) {
@@ -37,4 +37,4 @@ namespace kc {
         return true;
     }
 
-} // namespace kc
+} // namespace kc::engine

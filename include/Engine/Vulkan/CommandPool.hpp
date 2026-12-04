@@ -3,7 +3,7 @@
 #include "Device.hpp"
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     class CommandPool {
     public:
@@ -26,4 +26,4 @@ namespace kc {
         VkCommandPool pool_ = VK_NULL_HANDLE;
     };
 
-} // namespace kc
+} // namespace kc::engine

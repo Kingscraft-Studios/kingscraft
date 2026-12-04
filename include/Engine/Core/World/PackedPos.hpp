@@ -3,7 +3,7 @@
 #include <cstdint>
 #include "Core/World/Location.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Packed position for chunk-local coordinates
     // Assumes chunkSize <= 16 and worldHeight <= 512
@@ -41,4 +41,4 @@ namespace kc {
         operator uint32_t() const { return value; }
     };
 
-} // namespace kc
+} // namespace kc::engine

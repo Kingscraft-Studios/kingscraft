@@ -10,7 +10,7 @@
 
 #include "Core/WindowStruct.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class GLFWWindow {
     public:
@@ -109,4 +109,4 @@ namespace kc {
 
         double lastX = 0, lastY = 0;
     };
-}  // namespace kc
+}  // namespace kc::engine

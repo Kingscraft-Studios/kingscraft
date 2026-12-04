@@ -4,7 +4,7 @@
 #include "Core/World/WorldScreen.hpp"
 #include "Threads/Kingscraft.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void WorldRegistryReloadListener::onRegistryReload(RegistryReloadEvent&) {
         // Routed to the GameLogic thread by the dispatcher, after the renderer

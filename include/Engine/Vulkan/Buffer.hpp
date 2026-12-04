@@ -3,7 +3,7 @@
 #include "Device.hpp"
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     class Buffer {
     public:
@@ -36,4 +36,4 @@ namespace kc {
         void* mapped_ = nullptr;
     };
 
-} // namespace kc
+} // namespace kc::engine

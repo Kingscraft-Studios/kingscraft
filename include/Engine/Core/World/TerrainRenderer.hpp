@@ -8,7 +8,7 @@
 
 #include "Renderer/FrameScene.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     using ChunkLookupFn = const Chunk* (*)(int gridX, int gridZ, void* context);
 
@@ -73,4 +73,4 @@ namespace kc {
         std::vector<Chunk*> filteredBuf_;
     };
 
-} // namespace kc
+} // namespace kc::engine

@@ -8,7 +8,7 @@
 #include "Util/LogUtils.hpp"
 #include "Util/StringUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
     namespace {
         shaderc_shader_kind toShadercKind(ShaderStage stage) {
             switch (stage) {

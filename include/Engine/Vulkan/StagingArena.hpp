@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace kc {
+namespace kc::engine {
 
     class Device;
     class Buffer;
@@ -36,4 +36,4 @@ namespace kc {
         uint64_t frameIndex_ = 0;
     };
 
-} // namespace kc
+} // namespace kc::engine

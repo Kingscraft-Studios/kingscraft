@@ -9,6 +9,8 @@ set(CMAKE_EXE_LINKER_FLAGS_RELEASE "-s ${CMAKE_EXE_LINKER_FLAGS}")
 add_definitions(-DGLFW_STATIC)
 
 
+# Shared code used by both the Engine and Watchdog
+include_directories(include/Common)
 # Engine
 include_directories(include/Engine)
 # Watchdog
@@ -61,6 +63,20 @@ add_subdirectory(libs/KCLink)
 # `cmake -B ...` reconfigure.
 file(GLOB_RECURSE SOURCE_FILES CONFIGURE_DEPENDS src/*.cpp)
 file(GLOB_RECURSE HEADER_FILES CONFIGURE_DEPENDS include/*.hpp)
+
+# Platform implementations are selected explicitly so only one OS backend is
+# compiled. Shared platform sources stay directly in src/Common/Platform; the
+# OS-specific backends live in Linux/ and Windows/.
+list(FILTER SOURCE_FILES EXCLUDE REGEX "(^|/)src/Common/Platform/")
+file(GLOB COMMON_PLATFORM_SOURCES CONFIGURE_DEPENDS src/Common/Platform/*.cpp)
+if(WIN32)
+    file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS src/Common/Platform/Windows/*.cpp)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS src/Common/Platform/Linux/*.cpp)
+else()
+    message(FATAL_ERROR "Unsupported platform: only Linux and Windows are supported")
+endif()
+list(APPEND SOURCE_FILES ${COMMON_PLATFORM_SOURCES} ${PLATFORM_SOURCES})
 
 add_executable(kingscraft
         ${SOURCE_FILES}

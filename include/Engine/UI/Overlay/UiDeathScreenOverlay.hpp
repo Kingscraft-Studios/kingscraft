@@ -7,7 +7,7 @@
 #include "UI/Elements/UiButton.hpp"
 #include "UI/Elements/UiGroup.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class UiWrapper;
 
@@ -44,4 +44,4 @@ namespace kc {
         UiStyleHandle buttonBgStyle_;
     };
 
-} // namespace kc
+} // namespace kc::engine

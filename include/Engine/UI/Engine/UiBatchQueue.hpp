@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace kc {
+namespace kc::engine {
 
     struct UiVertex {
         glm::vec2 pos;
@@ -41,4 +41,4 @@ namespace kc {
         size_t indexCapacity_ = 3072;
     };
 
-} // namespace kc
+} // namespace kc::engine

@@ -1,6 +1,6 @@
 #include "Vulkan/OffscreenTarget.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     OffscreenTarget::OffscreenTarget(Device& device, VkExtent2D extent, VkFormat format, VkRenderPass renderPass)
         : device_(device), extent_(extent), format_(format) {
@@ -94,4 +94,4 @@ namespace kc {
             0, 0, nullptr, 0, nullptr, 1, &barrier);
     }
 
-} // namespace kc
+} // namespace kc::engine

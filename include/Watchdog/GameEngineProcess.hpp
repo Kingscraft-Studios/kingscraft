@@ -1,15 +1,17 @@
 #pragma once
 
-#include <sys/types.h>
+#include "Platform/Process.hpp"
 
-namespace kc {
+#include <cstdint>
+
+namespace kc::watchdog {
 
     class GameEngineProcess {
     public:
-        static pid_t start();
-        static int waitForExit(pid_t process);
-        static bool tryWaitForExit(pid_t process, int& exitCode);
-        static int terminateAndWait(pid_t process);
+        static common::platform::ProcessId start(std::int64_t uptimeOriginNs);
+        static int waitForExit(common::platform::ProcessId process);
+        static bool tryWaitForExit(common::platform::ProcessId process, int& exitCode);
+        static int terminateAndWait(common::platform::ProcessId process);
     };
 
-}
+} // namespace kc::watchdog

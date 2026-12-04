@@ -3,7 +3,7 @@
 
 #include "Threads/Engine.hpp"
 
-namespace kc {
+namespace kc::engine {
 
 
 Bloom::Bloom(Device& device, VkExtent2D windowExtent, VkRenderPass sceneRenderPass,
@@ -571,4 +571,4 @@ void Bloom::updateUniforms(uint32_t frameIndex, const GlowUniformData& glowData,
     frames_[frameIndex].blurUBO->write(&blurData, 0, sizeof(BlurUniformData));
 }
 
-} // namespace kc
+} // namespace kc::engine

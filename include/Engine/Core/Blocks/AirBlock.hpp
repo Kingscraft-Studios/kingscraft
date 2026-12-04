@@ -1,7 +1,7 @@
 #pragma once
 #include "Block.hpp"
 
-namespace kc {
+namespace kc::engine {
     class AirBlock : public Block {
     public:
         AABB setCollisionBox() const override {

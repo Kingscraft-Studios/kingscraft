@@ -3,7 +3,7 @@
 
 #include "vulkan/vulkan_core.h"
 
-namespace kc {
+namespace kc::engine {
     struct WindowCreateInfo {
         int width;
         int height;

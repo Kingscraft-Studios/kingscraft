@@ -4,7 +4,7 @@
 #include "Util/LogUtils.hpp"
 #include "Util/StringUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
     bool PipelineCacheValidator::validate(const PipelineCacheHeader& header) {
 
         // validate the Magic

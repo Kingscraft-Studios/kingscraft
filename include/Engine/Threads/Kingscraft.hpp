@@ -15,7 +15,7 @@
 #include "Renderer/RendererSettings.hpp"
 #include "Util/TimeUtil.hpp"
 
-namespace kc {
+namespace kc::engine {
 
 class Kingscraft : public BaseThread{
 public:

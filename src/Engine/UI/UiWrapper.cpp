@@ -3,7 +3,7 @@
 #include "Vulkan/Device.hpp"
 #include "Vulkan/DescriptorManager.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     UiWrapper::UiWrapper() {
     }
@@ -270,4 +270,4 @@ namespace kc {
         if (engine_) engine_->logSelectedElementPosition();
     }
 
-} // namespace kc
+} // namespace kc::engine

@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     namespace {
 
@@ -478,4 +478,4 @@ namespace kc {
         return atlas;
     }
 
-} // namespace kc
+} // namespace kc::engine

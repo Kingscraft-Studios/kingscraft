@@ -10,7 +10,7 @@
 
 #include "Input/BindingRegistry.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     namespace detail {
 

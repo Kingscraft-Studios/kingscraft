@@ -6,7 +6,7 @@
 #include <limits>
 #include <array>
 
-namespace kc {
+namespace kc::engine {
 
 Renderer::Renderer(Device& device, VkExtent2D initialExtent)
     : device_(device), extent_(initialExtent) {
@@ -366,4 +366,4 @@ void Renderer::createPipelineStatsPool() {
     device_.endSingleTimeCommands(cmd);
 }
 
-} // namespace kc
+} // namespace kc::engine

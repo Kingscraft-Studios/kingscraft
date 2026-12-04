@@ -1,7 +1,7 @@
 #include "UI/Elements/UiImage.hpp"
 #include "UI/Engine/UiEngine.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void UiImage::render(UiEngine& engine) {
         if (!visible_) return;
@@ -22,4 +22,4 @@ namespace kc {
         engine.addQuad(verts, indices);
     }
 
-} // namespace kc
+} // namespace kc::engine

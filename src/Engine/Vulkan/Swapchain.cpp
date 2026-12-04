@@ -7,11 +7,10 @@
 #include <stdexcept>
 
 #include "Bus/MessageBus.hpp"
-#include "Threads/Logger.hpp"
 #include "Renderer/RendererSettings.hpp"
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     SwapChain::SwapChain(Device &deviceRef, VkExtent2D extent)
             : device{deviceRef}, windowExtent{extent} {
@@ -174,4 +173,4 @@ namespace kc {
         }
     }
 
-}  // namespace kc
+}  // namespace kc::engine

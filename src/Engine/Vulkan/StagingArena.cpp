@@ -3,7 +3,7 @@
 #include "Vulkan/Device.hpp"
 #include <cassert>
 
-namespace kc {
+namespace kc::engine {
 
     static constexpr int RECYCLE_DELAY = 2;
 
@@ -40,4 +40,4 @@ namespace kc {
         frameIndex_++;
     }
 
-} // namespace kc
+} // namespace kc::engine

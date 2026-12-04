@@ -2,7 +2,7 @@
 #include "Cache/Constants/PipelineCacheConstants.hpp"
 
 
-namespace kc {
+namespace kc::engine {
     class PipelineCacheValidator {
     public:
         bool validate(const PipelineCacheHeader& header);

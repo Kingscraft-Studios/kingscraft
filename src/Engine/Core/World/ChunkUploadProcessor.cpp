@@ -7,7 +7,7 @@
 #include "Threads/RenderThread.hpp"
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void GpuChunkData::cleanup(Device& device) {
         if (uploadCmd != VK_NULL_HANDLE) {

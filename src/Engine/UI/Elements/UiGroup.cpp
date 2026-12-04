@@ -2,7 +2,7 @@
 #include "UI/Elements/UiElement.hpp"
 #include "UI/UiWrapper.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void UiGroup::add(UiElement* child) {
         if (!child) return;
@@ -40,4 +40,4 @@ namespace kc {
         children_.clear();
     }
 
-} // namespace kc
+} // namespace kc::engine

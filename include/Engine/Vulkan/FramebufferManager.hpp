@@ -5,7 +5,7 @@
 #include <memory>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     class FramebufferManager {
     public:
@@ -26,4 +26,4 @@ namespace kc {
         std::vector<std::unique_ptr<Framebuffer>> framebuffers_;
     };
 
-} // namespace kc
+} // namespace kc::engine

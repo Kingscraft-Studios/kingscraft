@@ -2,7 +2,7 @@
 
 #include "Core/Observability/Metrics/Metrics.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Owns the canonical metrics snapshot. Producers hand it the latest CPU
     // (game-logic) and GPU (render thread) metrics once per tick; it copies them

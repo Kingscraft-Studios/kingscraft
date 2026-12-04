@@ -5,7 +5,7 @@
 #include <mutex>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
     class DiskOperations {
     public:
 

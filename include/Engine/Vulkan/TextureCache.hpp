@@ -6,7 +6,7 @@
 #include <memory>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
 class TextureCache {
 public:
@@ -43,4 +43,4 @@ private:
     std::unique_ptr<Atlas> atlas_;
 };
 
-} // namespace kc
+} // namespace kc::engine

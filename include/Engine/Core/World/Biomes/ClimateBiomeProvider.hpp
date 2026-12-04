@@ -5,7 +5,7 @@
 #include "Core/World/Biomes/BiomeProvider.hpp"
 #include "Core/World/Generation/HomelandsNoise.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Biome selection driven by the same four climate noises the terrain graph
     // uses, so the biome map and the heightfield always agree.
@@ -56,7 +56,7 @@ namespace kc {
 
         // Climate-only resolution. Cannot return OCEAN and cannot use the height
         // term, so it is only correct for queries that have no column to measure.
-        RegistryKey<Biome> biomeFor(const kc::Climate& c) const {
+        RegistryKey<Biome> biomeFor(const kc::engine::Climate& c) const {
             return biomeFor(c, unknownSurfaceY, unknownSurfaceY, 0);
         }
 
@@ -101,7 +101,7 @@ namespace kc {
         //          bank is called river too. Cosmetic only -- the rules above
         //          have already caught everything that is wet.
         //   then   the climate argmax.
-        RegistryKey<Biome> biomeFor(const kc::Climate& c, int naturalSurfaceY, int surfaceY,
+        RegistryKey<Biome> biomeFor(const kc::engine::Climate& c, int naturalSurfaceY, int surfaceY,
                                     int seaLevel, bool lakeWater = false) const {
             // A lake floor reads ocean: standing water over ground below the
             // waterline, wanting the same clean sand the sea floor gets. Checked
@@ -268,8 +268,8 @@ namespace kc {
             return t * t * (3.0f - 2.0f * t);
         }
 
-        kc::Climate climateAt(int worldX, int worldZ, int surfaceY = unknownSurfaceY) const {
-            kc::Climate c;
+        kc::engine::Climate climateAt(int worldX, int worldZ, int surfaceY = unknownSurfaceY) const {
+            kc::engine::Climate c;
             c.temperature = noise_.sampleTemperature(worldX, worldZ);
             c.humidity = noise_.sampleVegetation(worldX, worldZ);
             c.continentalness = noise_.sampleContinentalness(worldX, worldZ);

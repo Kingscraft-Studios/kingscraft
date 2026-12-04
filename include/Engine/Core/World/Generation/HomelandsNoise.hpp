@@ -13,7 +13,7 @@
 #include "Core/World/Generation/Random/XoroshiroRandom.hpp"
 #include "Core/World/TerrainGenSettings.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Builds the no-cave overworld density graph from vanilla's NoiseRouterData.
     //
@@ -225,20 +225,20 @@ namespace kc {
 
         // The shape dials only move spline knots, so they are read once at build
         // time and baked into the graph. There is no per-sample dial lookup.
-        HomelandsNoise(int64_t worldSeed, const kc::TerrainShape& shape) { build(worldSeed, shape); }
+        HomelandsNoise(int64_t worldSeed, const kc::engine::TerrainShape& shape) { build(worldSeed, shape); }
 
-        void build(int64_t worldSeed) { build(worldSeed, kc::TerrainShape{}); }
+        void build(int64_t worldSeed) { build(worldSeed, kc::engine::TerrainShape{}); }
 
-        void build(int64_t worldSeed, const kc::TerrainShape& shape) {
+        void build(int64_t worldSeed, const kc::engine::TerrainShape& shape) {
             Rngs rngs = makeRngs(worldSeed);
             buildFromFactory(*rngs.rootFactory, shape);
         }
 
         void buildFromFactory(const PositionalRandomFactory& rootFactory) {
-            buildFromFactory(rootFactory, kc::TerrainShape{});
+            buildFromFactory(rootFactory, kc::engine::TerrainShape{});
         }
 
-        void buildFromFactory(const PositionalRandomFactory& rootFactory, const kc::TerrainShape& shape) {
+        void buildFromFactory(const PositionalRandomFactory& rootFactory, const kc::engine::TerrainShape& shape) {
             zero = graph.zero();
 
             // River dials are baked here alongside the spline knots so that the
@@ -1033,7 +1033,7 @@ namespace kc {
         // the coastline and shallow shelf, whose narrow height range is what makes
         // beaches and ocean floors behave; widening those would flood the coasts.
         static CubicSpline buildOffsetSpline(int continents, int erosion, int ridges,
-                                              const kc::TerrainShape& shape) {
+                                              const kc::engine::TerrainShape& shape) {
             const CubicSpline beach = buildErosionOffsetSpline(erosion, ridges, -0.15f, 0.0f, 0.0f, 0.1f,
                                                               0.0f, -0.03f, false, false);
             const CubicSpline low = buildErosionOffsetSpline(erosion, ridges, -0.1f, 0.03f, 0.1f, 0.1f,

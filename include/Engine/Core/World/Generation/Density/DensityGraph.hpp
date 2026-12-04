@@ -11,7 +11,7 @@
 #include "CubicSpline.hpp"
 #include "Core/World/Generation/Noise/NormalNoise.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // A flat, index-based density-function graph.
     //

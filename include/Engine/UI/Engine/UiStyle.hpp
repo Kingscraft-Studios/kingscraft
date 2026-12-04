@@ -3,7 +3,7 @@
 #include <glm/glm.hpp>
 #include <cstdint>
 
-namespace kc {
+namespace kc::engine {
 
 enum class RenderMode : int {
     Solid          = -1,
@@ -50,4 +50,4 @@ struct UiStyle {
     }
 };
 
-} // namespace kc
+} // namespace kc::engine

@@ -3,7 +3,7 @@
 #include "Event/EventManager.hpp"
 #include "Event/Events/MetricsUpdateEvent.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void Observability::start() {
         metrics_.clear();

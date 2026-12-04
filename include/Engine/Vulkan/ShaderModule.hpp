@@ -3,7 +3,7 @@
 #include "Device.hpp"
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     class ShaderModule {
     public:
@@ -24,4 +24,4 @@ namespace kc {
         VkShaderModule module_ = VK_NULL_HANDLE;
     };
 
-} // namespace kc
+} // namespace kc::engine

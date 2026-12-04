@@ -13,7 +13,7 @@
 #include "Threads/Engine.hpp"
 #include "Util/ScopedTimer.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     RenderEngine::RenderEngine() {
         uiSystem->init(device, *descriptorManager_, renderer->getExtent());
@@ -296,4 +296,4 @@ namespace kc {
         gpuMetrics.terrainGpuMs = renderer->getTerrainGpuMs();
     }
 
-}  // namespace kc
+}  // namespace kc::engine

@@ -1,6 +1,6 @@
 #pragma once
 
-namespace kc {
+namespace kc::engine {
 
     class World;
 
@@ -64,4 +64,4 @@ namespace kc {
         bool haveBest_ = false;
     };
 
-} // namespace kc
+} // namespace kc::engine

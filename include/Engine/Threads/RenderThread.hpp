@@ -9,7 +9,7 @@
 #include "Bus/Mailbox.hpp"
 #include "Vulkan/RenderEngine.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class RenderThread : public BaseThread{
     public:
@@ -45,4 +45,4 @@ namespace kc {
         std::condition_variable teardownCv;
     };
 
-} // namespace kc
+} // namespace kc::engine

@@ -2,7 +2,7 @@
 #include "Storage/PipelineCacheStorage.hpp"
 #include "Storage/ShaderCacheStorage.hpp"
 
-namespace kc {
+namespace kc::engine {
     class CacheManager {
     public:
         PipelineCacheStorage& getPipelineCache() { return pipelineCacheStorage; }

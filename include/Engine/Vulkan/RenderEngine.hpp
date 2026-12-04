@@ -17,7 +17,7 @@
 #include "Util/TimeUtil.hpp"
 #include <memory>
 
-namespace kc {
+namespace kc::engine {
 
     class Kingscraft;
 
@@ -90,4 +90,4 @@ namespace kc {
         bool worldRendererInitialized = false;
     };
 
-}  // namespace kc
+}  // namespace kc::engine

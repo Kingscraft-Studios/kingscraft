@@ -14,7 +14,7 @@
 #include <atomic>
 #include <memory>
 
-namespace kc {
+namespace kc::engine {
 
     class UiWrapper;
 
@@ -74,4 +74,4 @@ namespace kc {
         uint32_t latestOcclusionRemoved_ = 0;
     };
 
-} // namespace kc
+} // namespace kc::engine

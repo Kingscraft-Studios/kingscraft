@@ -1,7 +1,7 @@
 #include "UI/Elements/UiButton.hpp"
 #include "UI/Engine/UiEngine.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void UiButton::render(UiEngine& engine) {
         if (!visible_) return;
@@ -36,4 +36,4 @@ namespace kc {
         if (onClick_) onClick_();
     }
 
-} // namespace kc
+} // namespace kc::engine

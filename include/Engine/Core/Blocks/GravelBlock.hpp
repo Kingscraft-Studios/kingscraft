@@ -1,7 +1,7 @@
 #pragma once
 #include "Core/Blocks/Block.hpp"
 
-namespace kc {
+namespace kc::engine {
     class GravelBlock : public Block {
     public:
         using Block::Block;

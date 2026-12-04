@@ -7,7 +7,7 @@
 
 #include "Input/BindingTable.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class BindingRegistry;
 
@@ -73,4 +73,4 @@ namespace kc {
         mutable bool dirty_ = true;
     };
 
-} // namespace kc
+} // namespace kc::engine

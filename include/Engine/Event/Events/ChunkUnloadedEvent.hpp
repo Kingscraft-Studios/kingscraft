@@ -1,7 +1,7 @@
 #pragma once
 #include "Event.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Fired on the GameLogic thread when a chunk starts unloading (before
     // deferral to the pending-cleanup ring / renderer GPU teardown).

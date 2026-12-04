@@ -2,7 +2,7 @@
 
 #include <GLFW/glfw3.h>
 
-namespace kc::Keys {
+namespace kc::engine::Keys {
 
     constexpr int SPACE   = GLFW_KEY_SPACE;
     constexpr int APOSTROPHE = GLFW_KEY_APOSTROPHE;
@@ -112,4 +112,4 @@ namespace kc::Keys {
     constexpr int RIGHT_SUPER   = GLFW_KEY_RIGHT_SUPER;
     constexpr int MENU = GLFW_KEY_MENU;
 
-} // namespace kc::Key
+} // namespace kc::engine::Keys

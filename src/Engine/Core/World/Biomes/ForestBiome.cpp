@@ -2,7 +2,7 @@
 
 #include "Core/Blocks/Blocks.hpp"
 
-namespace kc {
+namespace kc::engine {
     ForestBiome::ForestBiome() {
         layers = {
             {Blocks::FOREST_GRASS, 1}, // surface

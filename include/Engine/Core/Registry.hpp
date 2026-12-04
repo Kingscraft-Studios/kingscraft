@@ -11,7 +11,7 @@
 #include "Core/RegistryKey.hpp"
 #include "Core/ResourceLocation.hpp"
 
-namespace kc {
+namespace kc::engine {
 
 class IRegistryBase {
 public:
@@ -138,4 +138,4 @@ RegistryKey<T>::operator T&() const {
     return *Registry<T>::getRegistry().get(encoded_);
 }
 
-} // namespace kc
+} // namespace kc::engine

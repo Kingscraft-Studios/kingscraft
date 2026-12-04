@@ -6,7 +6,7 @@
 #include <stb_image.h>
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     Texture::Texture(Device &device, const std::vector<char>& fileData) : device(device) {
         createTextureImage(fileData);
@@ -100,4 +100,4 @@ namespace kc {
         sampler_ = std::make_unique<Sampler>(device, samplerInfo);
     }
 
-}  // namespace kc
+}  // namespace kc::engine

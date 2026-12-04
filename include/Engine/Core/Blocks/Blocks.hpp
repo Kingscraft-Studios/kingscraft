@@ -8,7 +8,7 @@
 #include "Bus/MessageBus.hpp"
 #include "Threads/IO.hpp"
 
-namespace kc {
+namespace kc::engine {
 
 class Blocks {
 public:
@@ -43,4 +43,4 @@ private:
     }
 };
 
-} // namespace kc
+} // namespace kc::engine

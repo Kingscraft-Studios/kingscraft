@@ -5,7 +5,7 @@
 #include <chrono>
 #include "Bus/Message.hpp"
 
-namespace kc {
+namespace kc::engine {
 
 class Mailbox {
 public:

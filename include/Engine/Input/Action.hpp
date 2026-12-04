@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace kc {
+namespace kc::engine {
 
     // Stable, POD identifiers for every semantic game action.
     //
@@ -80,4 +80,4 @@ namespace kc {
         double time = 0.0;
     };
 
-} // namespace kc
+} // namespace kc::engine

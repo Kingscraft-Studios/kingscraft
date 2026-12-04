@@ -1,7 +1,7 @@
 #include "Vulkan/Fence.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     Fence::Fence(Device& device, VkFenceCreateFlags flags)
         : device_(device) {
@@ -45,4 +45,4 @@ namespace kc {
         fence_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

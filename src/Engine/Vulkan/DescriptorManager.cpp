@@ -3,7 +3,7 @@
 #include <iostream>
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     DescriptorManager::DescriptorManager(Device& device)
         : device_(device) {}
@@ -99,4 +99,4 @@ namespace kc {
             sets.data());
     }
 
-} // namespace kc
+} // namespace kc::engine

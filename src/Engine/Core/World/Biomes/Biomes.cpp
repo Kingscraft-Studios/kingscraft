@@ -8,7 +8,7 @@
 #include "Core/World/Biomes/RiverBiome.hpp"
 #include "Core/RegistryCatalog.hpp"
 
-namespace kc {
+namespace kc::engine {
     namespace {
         [[maybe_unused]] const RegistryCatalog::Registration<Biome> kBiomesRegistration{
             "biomes", &Biomes::registerBiomes, 1};

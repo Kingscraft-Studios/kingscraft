@@ -13,10 +13,9 @@
 #include "GLFW/glfw3.h"
 #include "Threads/Engine.hpp"
 #include "Threads/InputThread.hpp"
-#include "Threads/Logger.hpp"
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // local callback functions
     static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
@@ -818,4 +817,4 @@ namespace kc {
         }
     }
 
-}  // namespace kc
+}  // namespace kc::engine

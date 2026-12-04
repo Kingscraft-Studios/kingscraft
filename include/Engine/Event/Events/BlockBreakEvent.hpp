@@ -1,7 +1,7 @@
 #pragma once
 #include "Event.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Fired before a player breaks the block at (x, y, z). Carries the world
     // cell the raycast hit; the block there is resolved live by listeners.

@@ -1,7 +1,7 @@
 #include "Vulkan/ImageView.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     ImageView::ImageView(Device& device, const VkImageViewCreateInfo& info)
         : device_(device) {
@@ -55,4 +55,4 @@ namespace kc {
         view_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

@@ -2,7 +2,7 @@
 #include <array>
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     RenderPass::RenderPass(Device& device,
                            const std::vector<AttachmentDescription>& attachments,
@@ -164,4 +164,4 @@ namespace kc {
         );
     }
 
-} // namespace kc
+} // namespace kc::engine

@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     class ChunkMesher {
     public:
@@ -55,4 +55,4 @@ namespace kc {
             const std::vector<uint64_t>* edgeNegZ = nullptr);
     };
 
-} // namespace kc
+} // namespace kc::engine

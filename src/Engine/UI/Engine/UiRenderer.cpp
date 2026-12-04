@@ -19,7 +19,7 @@
 #include "Threads/Engine.hpp"
 #include "Threads/RenderThread.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     UiRenderer::UiRenderer(Device& device, DescriptorManager& descriptorManager, VkExtent2D extent)
         : device_(device), descriptorManager_(descriptorManager), extent_(extent) {}
@@ -409,4 +409,4 @@ namespace kc {
             std::vector<VkWriteDescriptorSet>(writes, writes + writeCount));
     }
 
-} // namespace kc
+} // namespace kc::engine

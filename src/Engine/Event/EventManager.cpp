@@ -2,7 +2,7 @@
 
 #include <iterator>
 
-namespace kc {
+namespace kc::engine {
 
     void EventManager::unregisterSubscription(uint64_t subscriptionId) {
         std::lock_guard<std::mutex> lock(mutex);
@@ -20,4 +20,4 @@ namespace kc {
         }
     }
 
-} // namespace kc
+} // namespace kc::engine

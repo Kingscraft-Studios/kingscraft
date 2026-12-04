@@ -9,7 +9,7 @@
 #include <cmath>
 #include <string>
 
-namespace kc {
+namespace kc::engine {
 
     namespace {
         // How far the spawn search will walk from the requested point looking
@@ -182,4 +182,4 @@ namespace kc {
         return {};
     }
 
-} // namespace kc
+} // namespace kc::engine

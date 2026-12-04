@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace kc {
+namespace kc::engine {
 
     struct PipelineStats {
         uint64_t iaVertices = 0;

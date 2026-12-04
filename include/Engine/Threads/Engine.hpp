@@ -4,20 +4,23 @@
 #include <condition_variable>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <thread>
 
 #include <KCLink/Connection.hpp>
 #include <KCLink/EventLoop.hpp>
+#include <KCLink/RequestHandle.hpp>
 
 #include "Bus/Mailbox.hpp"
 #include "Cache/CacheManger.hpp"
+#include "Core/Runtime.hpp"
 #include "Core/Observability/Observability.hpp"
 #include "Core/Observability/MetricsExchange.hpp"
 #include "Renderer/FrameExchange.hpp"
 #include "Threads/RenderThread.hpp"
 #include "Threads/Kingscraft.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class Engine {
     public:
@@ -48,14 +51,21 @@ namespace kc {
 
         // Thread-safe KCLink access. Throws if called before Init() attached
         // the connection.
-        link::Connection& getConnection();
+        link::Connection& getConnection() {
+            if (!connection_)
+                throw std::logic_error("Engine KCLink connection is not initialized");
+            return *connection_;
+        }
 
         // Weak lifetime token for crash-proof request callbacks:
         // Engine::Get().getConnection().sendRequestWithLifetime(request,
         //     Engine::Get().ipcLifetime(), callback);
-        std::weak_ptr<void> ipcLifetime() const noexcept;
+        std::weak_ptr<void> ipcLifetime() const noexcept { return ipcLifetime_; }
 
-        void gameLogicStopped();
+        void gameLogicStopped() {
+            if (Runtime::get().renderThread)
+                Runtime::get().renderThread->requestTeardown();
+        }
 
         std::shared_ptr<Mailbox> mailbox_;
 
@@ -72,6 +82,7 @@ namespace kc {
 
         link::Connection* connection_ = nullptr;
         link::EventLoop loop_;
+        link::RequestHandle pingRequest;
         std::shared_ptr<void> ipcLifetime_ = std::make_shared<int>(0);
 
         FrameExchange exchange;
@@ -80,4 +91,4 @@ namespace kc {
         CacheManager cacheManager;
     };
 
-} // namespace kc
+} // namespace kc::engine

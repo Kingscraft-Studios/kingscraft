@@ -12,7 +12,7 @@
 #include "Threads/IO.hpp"
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
     WorldManager::~WorldManager() {
         destroyWorld();
         lifetimeToken.reset();

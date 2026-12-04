@@ -44,10 +44,10 @@ namespace {
     // the gen thread. Interior faces whose direction happens to match a gate
     // (e.g. an +X face against an interior air pocket) are untouched — they
     // border the chunk's own blocks, not the neighbor.
-    void spliceGateFaces(kc::SubChunk& dst, const kc::SubChunk& slab, uint8_t mask, int N) {
+    void spliceGateFaces(kc::engine::SubChunk& dst, const kc::engine::SubChunk& slab, uint8_t mask, int N) {
         const int edge = N;   // face plane at N or 0
 
-        auto isGateFace = [mask, edge](const kc::ChunkVertex& v) -> bool {
+        auto isGateFace = [mask, edge](const kc::engine::ChunkVertex& v) -> bool {
             if (!(mask & (static_cast<uint8_t>(1) << v.face()))) return false;
             switch (v.face()) {
                 case 4: return static_cast<int>(v.px()) == edge;   // PosX
@@ -58,7 +58,7 @@ namespace {
         };
 
         std::vector<uint32_t> remap(dst.vertices.size());
-        std::vector<kc::ChunkVertex> keep;
+        std::vector<kc::engine::ChunkVertex> keep;
         keep.reserve(dst.vertices.size());
 
         uint32_t next = 0;
@@ -85,13 +85,13 @@ namespace {
         // The transparent stream (water/glass) gets the same gate treatment:
         // drop faces pointing through the changed border, then re-append the
         // freshly emitted transparent gate faces.
-        auto spliceStream = [&](std::vector<kc::ChunkVertex>& dstVerts,
+        auto spliceStream = [&](std::vector<kc::engine::ChunkVertex>& dstVerts,
                                 std::vector<uint16_t>& dstInds,
-                                const std::vector<kc::ChunkVertex>& slabVerts,
+                                const std::vector<kc::engine::ChunkVertex>& slabVerts,
                                 const std::vector<uint16_t>& slabInds)
         {
             std::vector<uint32_t> rmap(dstVerts.size());
-            std::vector<kc::ChunkVertex> k;
+            std::vector<kc::engine::ChunkVertex> k;
             k.reserve(dstVerts.size());
 
             uint32_t nxt = 0;
@@ -125,7 +125,7 @@ namespace {
 
 } // namespace
 
-namespace kc {
+namespace kc::engine {
 
     World::World(ITerrainGenerator& terrainGen,int chunkSize,int height,const WorldMetadata& metadata,bool persistMetadata,bool snapPlayerToSurface) :
     terrainGen_(terrainGen), chunkSize_(chunkSize), height_(height), minY_(RendererSettings::get().minY), metadata_(metadata), persistMetadata_(persistMetadata) {
@@ -1325,4 +1325,4 @@ namespace kc {
         return chunkCache_;
     }
 
-} // namespace kc
+} // namespace kc::engine

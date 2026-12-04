@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-namespace kc {
+namespace kc::engine {
 
 namespace ResourceLocations {
     constexpr std::string_view DEFAULT_NAMESPACE = "kingscraft";
@@ -51,4 +51,4 @@ public:
     bool operator!=(const ResourceLocation& o) const { return identifier != o.identifier; }
 };
 
-} // namespace kc
+} // namespace kc::engine

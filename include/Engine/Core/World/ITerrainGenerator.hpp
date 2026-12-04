@@ -6,7 +6,7 @@
 #include <vector>
 #include <memory>
 
-namespace kc {
+namespace kc::engine {
 
 class ITerrainGenerator {
 public:
@@ -20,4 +20,4 @@ public:
     virtual void applySettings(const TerrainGenSettings&) {}
 };
 
-} // namespace kc
+} // namespace kc::engine

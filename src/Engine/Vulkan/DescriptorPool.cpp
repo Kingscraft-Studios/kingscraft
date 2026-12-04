@@ -1,7 +1,7 @@
 #include "Vulkan/DescriptorPool.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     DescriptorPool::DescriptorPool(Device& device, const VkDescriptorPoolCreateInfo& info)
         : device_(device) {
@@ -50,4 +50,4 @@ namespace kc {
         pool_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

@@ -3,7 +3,7 @@
 #include "Device.hpp"
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     class DescriptorManager {
     public:
@@ -34,4 +34,4 @@ namespace kc {
         Device& device_;
     };
 
-} // namespace kc
+} // namespace kc::engine

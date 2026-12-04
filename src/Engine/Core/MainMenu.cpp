@@ -5,7 +5,7 @@
 #include "Core/Runtime.hpp"
 #include "Threads/Kingscraft.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Shared style indices for all MainMenu instances
     static uint32_t g_styleBg = 0;
@@ -165,4 +165,4 @@ namespace kc {
         selectionBarQuit_.setName("SelBarQuit");
         uiSystem_.addElement(&selectionBarQuit_);
     }
-} // namespace kc
+} // namespace kc::engine

@@ -15,7 +15,7 @@
 #include "Util/TimeUtil.hpp"
 #include "Core/Runtime.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     namespace {
         constexpr float VOID_KILL_Y = -32.0f;
@@ -399,4 +399,4 @@ namespace kc {
         return camera_.getProjectionMatrix() * camera_.getViewMatrix();
     }
 
-} // namespace kc
+} // namespace kc::engine

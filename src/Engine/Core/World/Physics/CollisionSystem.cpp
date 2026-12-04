@@ -8,7 +8,7 @@
 #include <limits>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     bool CollisionSystem::isSolidBlock(const World& world, int x, int y, int z) {
         return getWorldBlockAABB(world, x, y, z).has_value();
@@ -230,4 +230,4 @@ namespace kc {
         return depenetrate();
     }
 
-} // namespace kc
+} // namespace kc::engine

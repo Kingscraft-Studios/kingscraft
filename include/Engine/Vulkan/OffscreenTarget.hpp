@@ -8,7 +8,7 @@
 
 #include <memory>
 
-namespace kc {
+namespace kc::engine {
 
     class OffscreenTarget {
     public:
@@ -40,4 +40,4 @@ namespace kc {
         std::unique_ptr<Framebuffer> framebuffer_;
     };
 
-} // namespace kc
+} // namespace kc::engine

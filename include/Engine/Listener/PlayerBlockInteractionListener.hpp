@@ -6,7 +6,7 @@
 #include "Event/Listener.hpp"
 #include "Event/detail/EventRegistrar.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Owns the player's block-interaction rules. The screen only raycasts and
     // fires the request events; this listener validates (range implied by the

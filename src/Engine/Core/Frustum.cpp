@@ -1,7 +1,7 @@
 #include "Core/Frustum.hpp"
 #include <glm/gtc/matrix_transform.hpp>
 
-namespace kc {
+namespace kc::engine {
 
 Frustum::Frustum(const glm::mat4& viewProj) {
     extract(viewProj);

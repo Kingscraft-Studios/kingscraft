@@ -1,7 +1,7 @@
 #pragma once
 #include "Biome.hpp"
 
-namespace kc {
+namespace kc::engine {
     // The river corridor: the label the carve earns.
     //
     // Unlike every other biome here this one does not read the climate at all.

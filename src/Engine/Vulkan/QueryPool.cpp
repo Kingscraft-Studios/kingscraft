@@ -1,7 +1,7 @@
 #include "Vulkan/QueryPool.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     QueryPool::QueryPool(Device& device, const VkQueryPoolCreateInfo& info)
         : device_(device) {
@@ -36,4 +36,4 @@ namespace kc {
         pool_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

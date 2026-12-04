@@ -10,7 +10,7 @@
 #include "Core/World/Generation/Noise/PerlinNoise.hpp"
 #include "Core/World/Generation/Random/RandomSource.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Port of SmearedPerlinNoise. It is a PerlinNoise whose Y gradient is evaluated
     // at a "fudged" fractional height: the relative Y is snapped to a multiple of

@@ -1,25 +1,28 @@
 #pragma once
 
 #include <KCLink/EventLoop.hpp>
+#include <KCLink/Message.hpp>
 #include <KCLink/Server.hpp>
 
-#include <sys/types.h>
+#include "Platform/Process.hpp"
 
-namespace kc {
+namespace kc::watchdog {
 
     class Watchdog {
     public:
-        int run(link::Server& server, pid_t engineProcess);
+        int run(link::Server& server, common::platform::ProcessId engineProcess);
 
     private:
         struct Context;
 
         static void onProcessExit(Context& context);
         static void onConnectionAccepted(Context& context, link::Connection connection,
-                                         pid_t expectedProcess);
+                                         common::platform::ProcessId expectedProcess);
         static void onMessage(Context& context, const link::Message& message);
+        static void onRequest(Context& context, link::Connection& connection,
+                              link::RequestId requestId, const link::Message& request);
         static void onDisconnect(Context& context, link::DisconnectReason reason);
         static void stopWhenDone(Context& context);
     };
 
-}
+} // namespace kc::watchdog

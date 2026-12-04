@@ -6,7 +6,7 @@
 #include "Bus/Message.hpp"
 #include "Event/EventPriority.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class Listener;
     class Event;

@@ -2,7 +2,7 @@
 
 #include <glm/glm.hpp>
 
-namespace kc {
+namespace kc::engine {
 
     struct AABB {
         glm::vec3 min{0.0f};
@@ -33,4 +33,4 @@ namespace kc {
         }
     };
 
-} // namespace kc
+} // namespace kc::engine

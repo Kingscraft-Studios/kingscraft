@@ -2,7 +2,7 @@
 
 #include "Device.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class PipelineLayout {
     public:
@@ -23,4 +23,4 @@ namespace kc {
         VkPipelineLayout layout_ = VK_NULL_HANDLE;
     };
 
-} // namespace kc
+} // namespace kc::engine

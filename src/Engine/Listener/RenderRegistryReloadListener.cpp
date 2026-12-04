@@ -3,7 +3,7 @@
 #include "Core/Runtime.hpp"
 #include "Threads/RenderThread.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void RenderRegistryReloadListener::onRegistryReload(RegistryReloadEvent&) {
         // Routed to the Renderer thread by the dispatcher: rebuild the texture

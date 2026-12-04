@@ -8,7 +8,7 @@
 #include "Event/Listener.hpp"
 #include "Event/detail/EventRegistrar.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Observes the chunk pipeline: keeps a live loaded-chunk count and logs
     // unloads. Future consumers (minimap, lazy lighting, save indicators) can

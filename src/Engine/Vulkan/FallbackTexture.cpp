@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 
-namespace kc {
+namespace kc::engine {
 
     std::vector<unsigned char> FallbackTexture::checkerboard(int w, int h) {
         if (w <= 0 || h <= 0) return {};
@@ -103,4 +103,4 @@ namespace kc {
         sampler_ = std::make_unique<Sampler>(device, samplerInfo(mipLevels));
     }
 
-} // namespace kc
+} // namespace kc::engine

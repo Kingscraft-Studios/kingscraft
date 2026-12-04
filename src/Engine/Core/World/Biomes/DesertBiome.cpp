@@ -2,7 +2,7 @@
 
 #include "Core/Blocks/Blocks.hpp"
 
-namespace kc {
+namespace kc::engine {
     DesertBiome::DesertBiome() {
         layers = {
             {Blocks::SAND,       2}, // surface dunes

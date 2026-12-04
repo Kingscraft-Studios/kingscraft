@@ -1,7 +1,7 @@
 #pragma once
 
-#include "BinaryReader.hpp"
-#include "BinaryWriter.hpp"
+#include "Serialization/BinaryReader.hpp"
+#include "Serialization/BinaryWriter.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace kc::kcr {
+namespace kc::engine::kcr {
     // KCF-1 style container for phase 1: a binary region file that wraps the
     // existing text chunk codec. Chunk identity lives in the region directory
     // plus a per-chunk KCH header, replacing the old "#R"/"#C" tag lines. The
@@ -69,7 +69,7 @@ namespace kc::kcr {
         uint32_t payloadSize = 0;
     };
 
-    inline void writeRegionHeader(BinaryWriter& w, const KcrHeader& h) {
+    inline void writeRegionHeader(common::BinaryWriter& w, const KcrHeader& h) {
         w.magic(REGION_MAGIC, 4);
         w.u16(h.version);
         w.i32(h.regionX);
@@ -79,7 +79,7 @@ namespace kc::kcr {
         w.u16(0);                       // reserved pad -> 32 bytes
     }
 
-    inline bool readRegionHeader(BinaryReader& r, KcrHeader& h) {
+    inline bool readRegionHeader(common::BinaryReader& r, KcrHeader& h) {
         char magic[4];
         if (!r.bytes(magic, 4)) return false;
         if (std::memcmp(magic, REGION_MAGIC, 4) != 0) return false;
@@ -115,7 +115,7 @@ namespace kc::kcr {
         return crc32(buf, sizeof(buf));
     }
 
-    inline void writeDirEntry(BinaryWriter& w, const DirEntry& e) {
+    inline void writeDirEntry(common::BinaryWriter& w, const DirEntry& e) {
         w.u64(e.offset);
         w.u32(e.size);
         w.u32(e.rawSize);
@@ -128,7 +128,7 @@ namespace kc::kcr {
     // checksum that does not match its bytes (torn/corrupt write); a stored
     // checksum of 0 means a legacy entry written before checksums existed and is
     // accepted after the caller's own bounds checks.
-    inline bool readDirEntry(BinaryReader& r, DirEntry& e, bool& crcOk) {
+    inline bool readDirEntry(common::BinaryReader& r, DirEntry& e, bool& crcOk) {
         crcOk = true;
         if (!r.u64(e.offset)) return false;
         if (!r.u32(e.size)) return false;
@@ -153,7 +153,7 @@ namespace kc::kcr {
     inline std::vector<char> serializeDirectory(const DirEntry* entries, std::size_t count) {
         std::vector<char> out;
         out.reserve(count * DIR_ENTRY_SIZE);
-        BinaryWriter w(out);
+        common::BinaryWriter w(out);
         for (std::size_t i = 0; i < count; ++i) writeDirEntry(w, entries[i]);
         return out;
     }
@@ -165,7 +165,7 @@ namespace kc::kcr {
                                               const std::vector<char>& payload) {
         std::vector<char> out;
         out.reserve(CHUNK_HEADER_SIZE + payload.size());
-        BinaryWriter w(out);
+        common::BinaryWriter w(out);
         w.magic(CHUNK_MAGIC, 4);
         w.u16(CHUNK_FORMAT_VERSION);
         w.i32(gx);
@@ -186,7 +186,7 @@ namespace kc::kcr {
                                     std::vector<char>& outPayload) {
         if (!record || recordSize < CHUNK_HEADER_SIZE) return false;
 
-        BinaryReader r(record, recordSize);
+        common::BinaryReader r(record, recordSize);
         char magic[4];
         KchHeader h;
         if (!r.bytes(magic, 4)) return false;
@@ -209,4 +209,4 @@ namespace kc::kcr {
         outPayload.assign(record + r.position(), record + r.position() + h.payloadSize);
         return true;
     }
-} // namespace kc::kcr
+} // namespace kc::engine::kcr

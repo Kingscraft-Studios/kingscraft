@@ -2,7 +2,7 @@
 
 #include "Core/Blocks/Blocks.hpp"
 
-namespace kc {
+namespace kc::engine {
     GrasslandsBiome::GrasslandsBiome() {
         layers = {
             {Blocks::GRASS_BLOCK, 1}, // surface

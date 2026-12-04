@@ -3,7 +3,7 @@
 
 #include "Chunk.hpp"
 
-namespace kc {
+namespace kc::engine {
     struct ChunkUploadData {
         uint64_t chunkKey;
 

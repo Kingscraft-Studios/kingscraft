@@ -1,7 +1,7 @@
 #include "UI/Elements/UiGradientRect.hpp"
 #include "UI/Engine/UiEngine.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void UiGradientRect::render(UiEngine& engine) {
         if (!visible_) return;
@@ -26,4 +26,4 @@ namespace kc {
         engine.addQuad(verts, indices);
     }
 
-} // namespace kc
+} // namespace kc::engine

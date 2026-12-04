@@ -2,7 +2,7 @@
 
 #include "Device.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class Fence {
     public:
@@ -32,4 +32,4 @@ namespace kc {
         VkFence fence_ = VK_NULL_HANDLE;
     };
 
-} // namespace kc
+} // namespace kc::engine

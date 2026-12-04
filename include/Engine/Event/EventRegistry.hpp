@@ -14,7 +14,7 @@
 #include "detail/TypeId.hpp"
 #include "detail/TypeTag.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     namespace detail {
 

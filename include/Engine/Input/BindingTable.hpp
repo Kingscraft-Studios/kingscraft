@@ -8,7 +8,7 @@
 
 #include "Input/Action.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // A set of keys that must be held simultaneously.
     //
@@ -60,4 +60,4 @@ namespace kc {
         bool captureText = false;
     };
 
-} // namespace kc
+} // namespace kc::engine

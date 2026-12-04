@@ -1,6 +1,6 @@
 #include "Event/EventRegistry.hpp"
 
-namespace kc {
+namespace kc::engine {
     EventRegistry& EventRegistry::get() {
         static EventRegistry instance;
         return instance;

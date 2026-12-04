@@ -1,6 +1,6 @@
 #pragma once
 
-namespace kc {
+namespace kc::watchdog {
     class WatchdogMain {
     public:
         static int initialize();

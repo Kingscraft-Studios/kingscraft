@@ -1,7 +1,7 @@
 #include "Vulkan/Sampler.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     Sampler::Sampler(Device& device, const VkSamplerCreateInfo& info)
         : device_(device) {
@@ -36,4 +36,4 @@ namespace kc {
         sampler_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

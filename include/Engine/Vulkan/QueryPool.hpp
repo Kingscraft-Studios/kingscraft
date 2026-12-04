@@ -2,7 +2,7 @@
 
 #include "Device.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class QueryPool {
     public:
@@ -23,4 +23,4 @@ namespace kc {
         VkQueryPool pool_ = VK_NULL_HANDLE;
     };
 
-} // namespace kc
+} // namespace kc::engine

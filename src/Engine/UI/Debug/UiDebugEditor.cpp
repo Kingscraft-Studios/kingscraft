@@ -5,14 +5,13 @@
 #include "UI/Engine/UiRenderer.hpp"
 #include "UI/Engine/UiBatchQueue.hpp"
 #include "UI/Engine/UiStyle.hpp"
-#include "Threads/Logger.hpp"
 #include "Util/StringUtils.hpp"
 #include <algorithm>
 #include <cmath>
 
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     UiDebugEditor::UiDebugEditor(UiEngine& engine)
         : engine_(engine) {}

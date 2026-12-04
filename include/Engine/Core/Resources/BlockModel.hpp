@@ -5,7 +5,7 @@
 #include <vector>
 #include <glm/glm.hpp>
 
-namespace kc {
+namespace kc::engine {
 
     struct DecodedTextureData {
         std::vector<unsigned char> pixels;
@@ -67,4 +67,4 @@ public:
     }
 };
 
-} // namespace kc
+} // namespace kc::engine

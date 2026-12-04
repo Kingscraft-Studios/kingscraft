@@ -4,7 +4,7 @@
 #include <string>
 #include <utility>
 
-namespace kc {
+namespace kc::engine {
 
 template<typename T> class Registry;
 
@@ -32,4 +32,4 @@ public:
     bool operator<(const RegistryKey& o) const { return encoded_ < o.encoded_; }
 };
 
-} // namespace kc
+} // namespace kc::engine

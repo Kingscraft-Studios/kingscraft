@@ -4,7 +4,7 @@
 #include <memory>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     class RenderPass {
     public:
@@ -40,4 +40,4 @@ namespace kc {
         VkRenderPass renderPass_;
     };
 
-} // namespace kc
+} // namespace kc::engine

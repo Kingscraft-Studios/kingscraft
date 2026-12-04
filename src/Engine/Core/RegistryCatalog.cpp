@@ -7,7 +7,7 @@
 
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
 namespace {
     std::vector<RegistryCatalog::Entry>& storage() {
@@ -64,4 +64,4 @@ const std::vector<RegistryCatalog::Entry>& RegistryCatalog::entries() {
     return storage();
 }
 
-} // namespace kc
+} // namespace kc::engine

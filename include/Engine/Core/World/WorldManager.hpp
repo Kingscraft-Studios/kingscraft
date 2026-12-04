@@ -6,7 +6,7 @@
 #include "TerrainGenerator.hpp"
 #include "World.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class WorldManager {
     public:

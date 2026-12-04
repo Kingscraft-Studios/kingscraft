@@ -14,7 +14,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace kc {
+namespace kc::engine {
 
     class UiElement;
 
@@ -111,4 +111,4 @@ namespace kc {
         std::unique_ptr<UiDebugEditor> debugEditor_;
     };
 
-} // namespace kc
+} // namespace kc::engine

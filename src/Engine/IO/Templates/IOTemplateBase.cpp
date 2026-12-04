@@ -1,6 +1,6 @@
 #include "IO/Templates/IOTemplateBase.hpp"
 
-namespace kc {
+namespace kc::engine {
     IOTemplateBase::IOTemplateBase(DiskLayer& disk) : disk_(disk) {}
 
     bool IOTemplateBase::readHeader(const std::string& path, void* header, std::size_t headerSize, MissingFile missing) {

@@ -25,7 +25,7 @@
 #include "Threads/Engine.hpp"
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     namespace {
         const Chunk* worldChunkLookup(int gx, int gz, void* ctx) {
@@ -349,4 +349,4 @@ void WorldScreen::render(FrameScene& scene) {
             placeX, placeY, placeZ, key, std::move(replaced), hit.face);
     }
 
-} // namespace kc
+} // namespace kc::engine

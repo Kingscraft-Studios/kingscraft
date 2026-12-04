@@ -2,7 +2,7 @@
 
 #include <vulkan/vulkan.h>
 
-namespace kc {
+namespace kc::engine {
 
 class PostProcessing;
 
@@ -23,4 +23,4 @@ struct FrameContext {
     double cpuSubmitMs = 0.0;
 };
 
-} // namespace kc
+} // namespace kc::engine

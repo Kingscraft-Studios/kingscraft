@@ -4,7 +4,7 @@
 #include <functional>
 #include <glm/vec3.hpp>
 
-namespace kc {
+namespace kc::engine {
 
     // Block/Chunk location used throughout the world
     class Location {
@@ -33,8 +33,8 @@ namespace kc {
 
 namespace std {
     template <>
-    struct hash<kc::Location> {
-        size_t operator()(const kc::Location& l) const noexcept {
+    struct hash<kc::engine::Location> {
+        size_t operator()(const kc::engine::Location& l) const noexcept {
             // Simple hash combination
             size_t h1 = std::hash<int>()(l.x);
             size_t h2 = std::hash<int>()(l.y);

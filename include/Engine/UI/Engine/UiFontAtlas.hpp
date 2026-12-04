@@ -11,7 +11,7 @@
 #include <vector>
 #include <cstdint>
 
-namespace kc {
+namespace kc::engine {
 
     class UiFontAtlas {
     public:
@@ -59,4 +59,4 @@ namespace kc {
         std::unique_ptr<Sampler> atlasSampler_;
     };
 
-} // namespace kc
+} // namespace kc::engine

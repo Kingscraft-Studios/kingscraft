@@ -17,7 +17,7 @@
 
 #include "FrameScene.hpp"
 
-namespace kc {
+namespace kc::engine {
 
 struct RenderPassBegin {
     VkRenderPass renderPass = VK_NULL_HANDLE;
@@ -191,4 +191,4 @@ private:
     double cIdleMs_ = 0.0;
 };
 
-} // namespace kc
+} // namespace kc::engine

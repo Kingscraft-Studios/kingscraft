@@ -5,7 +5,7 @@
 #include "Event/Listener.hpp"
 #include "Event/detail/EventRegistrar.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Feeds the on-demand profiler capture from the GameLogic thread.
     // Observability fires MetricsUpdateEvent from the engine thread; the

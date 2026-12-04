@@ -8,7 +8,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
     // Every concrete template derives from this and exposes only the domain
     // methods its subsystem needs (load/save/flush...). It owns the disk layer
     // so the rest of the engine never sees a path, a stream or a MissingFile

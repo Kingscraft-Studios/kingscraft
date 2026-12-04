@@ -10,7 +10,7 @@
 #include "UI/Elements/UiGradientRect.hpp"
 #include "UI/Elements/UiRect.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class MainMenu : public Screen {
     public:
@@ -45,4 +45,4 @@ namespace kc {
         UiButton quitButton_;
     };
 
-} // namespace kc
+} // namespace kc::engine

@@ -2,7 +2,7 @@
 #include "Bus/MessageBus.hpp"
 #include "Core/Runtime.hpp"
 
-namespace kc {
+namespace kc::engine {
     void RenderThread::start() {
         mailbox_ = std::make_shared<Mailbox>();
         MessageBus::Get().subscribe(ThreadName::Renderer, mailbox_);
@@ -48,4 +48,4 @@ namespace kc {
 
         teardownCv.notify_one();
     }
-} // namespace kc
+} // namespace kc::engine

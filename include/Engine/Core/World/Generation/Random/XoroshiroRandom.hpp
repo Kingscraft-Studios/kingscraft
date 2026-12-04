@@ -7,7 +7,7 @@
 #include "Util/Md5.hpp"
 #include "Core/World/Generation/Random/RandomSource.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     inline int64_t mixStafford13(int64_t z) {
         uint64_t u = static_cast<uint64_t>(z);

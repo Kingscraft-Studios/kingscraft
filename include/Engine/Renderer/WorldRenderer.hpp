@@ -7,7 +7,7 @@
 #include "Vulkan/Buffer.hpp"
 #include "Vulkan/TextureCache.hpp"
 
-namespace kc {
+namespace kc::engine {
     class WorldRenderer {
     public:
         WorldRenderer() = default;

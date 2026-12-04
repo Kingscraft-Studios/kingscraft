@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 
-namespace kc {
+namespace kc::engine {
 
     class RandomSource;
 
@@ -55,7 +55,7 @@ namespace kc {
 
 }
 
-namespace kc {
+namespace kc::engine {
 
     inline double RandomSource::nextDouble() {
         const int32_t upper = next(26);

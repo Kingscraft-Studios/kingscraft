@@ -3,7 +3,7 @@
 #include "Device.hpp"
 #include <memory>
 
-namespace kc {
+namespace kc::engine {
 
     class DescriptorPool {
     public:
@@ -33,4 +33,4 @@ namespace kc {
         VkDescriptorPool pool_ = VK_NULL_HANDLE;
     };
 
-} // namespace kc
+} // namespace kc::engine

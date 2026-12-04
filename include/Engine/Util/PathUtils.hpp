@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 
-namespace kc {
+namespace kc::engine {
     class PathUtils {
     public:
         static std::string basename(const std::string& path) {

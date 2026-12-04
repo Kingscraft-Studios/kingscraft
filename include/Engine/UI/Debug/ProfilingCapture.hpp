@@ -7,7 +7,7 @@
 
 #include "Core/Observability/Metrics/MetricsTypes.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class ProfilingCapture {
     public:
@@ -51,4 +51,4 @@ namespace kc {
         std::vector<uint32_t> occlusionRemoved_;
     };
 
-} // namespace kc
+} // namespace kc::engine

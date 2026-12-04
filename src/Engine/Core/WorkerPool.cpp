@@ -4,7 +4,7 @@
 #include "Event/detail/CurrentThread.hpp"
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
     void WorkerPool::start() {
         LogUtils::info(ThreadName::Engine, "Worker Pool", "Worker pool starting");
         running = true;

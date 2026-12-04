@@ -2,7 +2,11 @@
 
 #include <glm/glm.hpp>
 
-namespace kc {
+namespace kc::engine {
+
+    // Engine identity shown in the startup banner and logs.
+    constexpr const char* ENGINE_NAME = "Kingscraft Engine";
+    constexpr const char* ENGINE_VERSION = "1.0.0-PreAlpha";
 
     // Some Misc Constants
     constexpr int MAX_FRAMES_IN_FLIGHT = 2;
@@ -27,4 +31,4 @@ namespace kc {
     constexpr glm::vec4 BLOOD_DARK{0.35f, 0.02f, 0.02f, 1.0f};
     constexpr glm::vec4 BLOOD_DARK_TRANSP{0.35f, 0.02f, 0.02f, 0.85f};
 
-} // namespace kc
+} // namespace kc::engine

@@ -2,7 +2,7 @@
 
 #include "Core/Blocks/Blocks.hpp"
 
-namespace kc {
+namespace kc::engine {
     SurfaceLayers RiverBiome::resolveSurface(
         const BiomeChunkContext& chunk,
         int /*worldX*/, int /*worldZ*/, int worldTopY,

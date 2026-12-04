@@ -3,7 +3,7 @@
 #include <string>
 #include "Core/Resources/BlockModel.hpp"
 
-namespace kc {
+namespace kc::engine {
 
 class ModelParser {
 public:
@@ -26,4 +26,4 @@ public:
     static ParsedModel parse(const std::vector<char>& jsonBytes);
 };
 
-} // namespace kc
+} // namespace kc::engine

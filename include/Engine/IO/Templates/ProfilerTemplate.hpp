@@ -6,7 +6,7 @@
 
 #include "Util/TimeUtil.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Persists profiling reports next to the executable. The newest capture is
     // always profiler/latest.txt; every older capture is rotated to

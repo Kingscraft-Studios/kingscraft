@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     GLFWWindow::GLFWWindow(int w, int h, const std::string& name) : width{w}, height{h}, windowName{name} {
         initWindow();
@@ -112,4 +112,4 @@ namespace kc {
         glfwSetWindowIcon(window, 1, icon);
     }
 
-}  // namespace kc
+}  // namespace kc::engine

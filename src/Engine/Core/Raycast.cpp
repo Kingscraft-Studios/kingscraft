@@ -6,7 +6,7 @@
 #include <cmath>
 #include <limits>
 
-namespace kc {
+namespace kc::engine {
 
     RaycastHit raycastBlock(const glm::vec3& origin, const glm::vec3& dir,
                             float maxDist, const World& world)

@@ -7,7 +7,7 @@
 
 #include "UI/Elements/UiRect.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class UiEngine;
     class UiElement;

@@ -2,7 +2,7 @@
 
 #include "Core/Observability/Metrics/MetricsTypes.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class Metrics {
     public:

@@ -3,7 +3,7 @@
 #include "stb_image.h"
 #include "Core/Resources/BlockModel.hpp"
 
-namespace kc {
+namespace kc::engine {
     class TextureTemplate final : public IOTemplateBase {
     public:
         explicit TextureTemplate(DiskLayer& disk) : IOTemplateBase(disk) {}

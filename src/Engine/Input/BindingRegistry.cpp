@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace kc {
+namespace kc::engine {
 
     // --- ContextHandle -----------------------------------------------------
 
@@ -114,4 +114,4 @@ namespace kc {
         dirty_ = false;
     }
 
-} // namespace kc
+} // namespace kc::engine

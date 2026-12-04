@@ -5,7 +5,7 @@
 #include "Event/Listener.hpp"
 #include "Event/detail/EventRegistrar.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Game-side listener: runs on the GameLogic thread at High priority (after
     // the renderer listener has rebuilt block textures at Highest) and updates

@@ -2,7 +2,7 @@
 
 #include "Device.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class ImageView {
     public:
@@ -28,4 +28,4 @@ namespace kc {
         VkImageView view_ = VK_NULL_HANDLE;
     };
 
-} // namespace kc
+} // namespace kc::engine

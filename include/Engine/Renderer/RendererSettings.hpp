@@ -1,6 +1,6 @@
 #pragma once
 
-namespace kc {
+namespace kc::engine {
 
     class RendererSettings {
     public:
@@ -60,4 +60,4 @@ namespace kc {
         RendererSettings() = default;
     };
 
-} // namespace kc
+} // namespace kc::engine

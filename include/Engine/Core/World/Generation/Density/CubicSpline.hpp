@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     // TerrainProvider builds its splines through a Float2FloatFunction "value
     // transformer". The important subtlety is that vanilla applies the transformer

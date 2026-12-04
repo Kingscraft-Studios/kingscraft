@@ -6,7 +6,7 @@
 #include "Event/Listener.hpp"
 #include "Event/detail/EventRegistrar.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Drives the death/respawn UI transition: this listener is the GameLogic
     // side of "something happened to the player", while the actual cursor +

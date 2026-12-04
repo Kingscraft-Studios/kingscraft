@@ -7,7 +7,7 @@
 #include <memory>
 #include <utility>
 
-namespace kc {
+namespace kc::engine {
 
     class UiWrapper;
 
@@ -102,4 +102,4 @@ namespace kc {
         uint32_t slot_ = INVALID_SLOT;
     };
 
-} // namespace kc
+} // namespace kc::engine

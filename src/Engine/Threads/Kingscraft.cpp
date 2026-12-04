@@ -16,7 +16,7 @@
 #include "Core/Registries.hpp"
 #include "Core/Runtime.hpp"
 
-namespace kc {
+namespace kc::engine {
     void Kingscraft::start() {
         mailbox_ = std::make_shared<Mailbox>();
         MessageBus::Get().subscribe(ThreadName::GameLogic, mailbox_);

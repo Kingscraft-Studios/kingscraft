@@ -1,6 +1,6 @@
 #include "Threads/IO.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     std::unique_ptr<IO> IO::instance_ = nullptr;
 
@@ -18,4 +18,4 @@ namespace kc {
     IO& IO::Get() {
         return *instance_;
     }
-} // namespace kc
+} // namespace kc::engine

@@ -9,7 +9,7 @@
 #include <memory>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     // The engine's single definition of a missing texture: a magenta/black
     // checkerboard, the Minecraft "missingno" look. Every texture failure path
@@ -42,4 +42,4 @@ namespace kc {
         std::unique_ptr<Sampler> sampler_;
     };
 
-} // namespace kc
+} // namespace kc::engine

@@ -1,7 +1,7 @@
 #pragma once
 #include "Biome.hpp"
 
-namespace kc {
+namespace kc::engine {
     // The label for "below the waterline".
     //
     // Every submerged column used to be claimed by a land biome, because the

@@ -4,7 +4,7 @@
 #include "UI/UiWrapper.hpp"
 #include "UI/Engine/UiStyle.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void UiDeathScreenOverlay::init(UiWrapper& ui, float screenW, float screenH) {
         screenW_ = screenW;
@@ -97,4 +97,4 @@ namespace kc {
         screenH_ = screenH;
     }
 
-} // namespace kc
+} // namespace kc::engine

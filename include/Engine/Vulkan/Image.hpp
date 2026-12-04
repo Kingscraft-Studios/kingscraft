@@ -2,7 +2,7 @@
 
 #include "Device.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class Image {
     public:
@@ -25,4 +25,4 @@ namespace kc {
         VkDeviceMemory memory_ = VK_NULL_HANDLE;
     };
 
-} // namespace kc
+} // namespace kc::engine

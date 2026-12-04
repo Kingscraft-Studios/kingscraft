@@ -8,7 +8,7 @@
 #include "Util/PathUtils.hpp"
 #include "Util/StringUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     namespace {
         std::string makeKey(const std::string& name, ShaderStage stage) {

@@ -1,7 +1,7 @@
 #pragma once
 #include "Event.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Why a player died. Extended as more danger sources are added.
     enum class DeathCause {

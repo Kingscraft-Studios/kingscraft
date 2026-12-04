@@ -4,7 +4,7 @@
 #include "Event.hpp"
 #include "Core/RegistryKey.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class Block;
 

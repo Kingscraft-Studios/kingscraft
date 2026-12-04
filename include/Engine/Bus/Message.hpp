@@ -1,7 +1,7 @@
 #pragma once
 #include <functional>
 
-namespace kc {
+namespace kc::engine {
 
 enum class ThreadName {
     Unknown,

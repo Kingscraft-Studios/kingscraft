@@ -9,9 +9,9 @@
 #include "Core/RegistryKey.hpp"
 #include <atomic>
 
-namespace kc { class Block; }
+namespace kc::engine { class Block; }
 
-namespace kc {
+namespace kc::engine {
 
     class UiWrapper;
 
@@ -64,4 +64,4 @@ namespace kc {
         UiStyleHandle iconStyles_[SLOT_COUNT];
     };
 
-} // namespace kc
+} // namespace kc::engine

@@ -1,7 +1,7 @@
 #include "Vulkan/ShaderModule.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     ShaderModule::ShaderModule(Device& device, const std::vector<char>& code)
         : device_(device) {
@@ -41,4 +41,4 @@ namespace kc {
         module_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

@@ -5,7 +5,7 @@
 #include <cstring>
 #include <string>
 
-namespace kc {
+namespace kc::engine {
 
     // Minimal RFC 1321 MD5, needed only because vanilla's
     // RandomSupport.seedFromHashOf(String) hashes noise seed names with MD5 and

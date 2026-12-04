@@ -1,7 +1,7 @@
 #include "UI/Elements/UiElement.hpp"
 #include "UI/Engine/UiEngine.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     bool UiElement::containsPoint(glm::vec2 point) const {
         if (!visible_) return false;
@@ -37,4 +37,4 @@ namespace kc {
         label_.fontSize = saved;
     }
 
-} // namespace kc
+} // namespace kc::engine

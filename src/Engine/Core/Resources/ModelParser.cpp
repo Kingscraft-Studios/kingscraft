@@ -6,7 +6,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace kc {
+namespace kc::engine {
     ModelParser::ParsedModel ModelParser::parse(const std::vector<char>& jsonBytes) {
         ParsedModel result;
 
@@ -51,4 +51,4 @@ namespace kc {
         return result;
     }
 
-} // namespace kc
+} // namespace kc::engine

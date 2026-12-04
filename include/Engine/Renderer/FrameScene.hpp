@@ -2,7 +2,7 @@
 #include <vector>
 #include <glm/glm.hpp>
 
-namespace kc {
+namespace kc::engine {
 
     struct CameraData {
         glm::mat4 viewProj{1.0f};
@@ -72,4 +72,4 @@ namespace kc {
     FrameStats stats;
 };
 
-} // namespace kc
+} // namespace kc::engine

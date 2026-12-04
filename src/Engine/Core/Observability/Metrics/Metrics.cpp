@@ -1,6 +1,6 @@
 #include "Core/Observability/Metrics/Metrics.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void Metrics::clear() {
         current_ = FrameMetrics{};

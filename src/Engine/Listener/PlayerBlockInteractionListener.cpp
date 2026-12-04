@@ -5,7 +5,7 @@
 #include "Core/World/Physics/CollisionSystem.hpp"
 #include "Threads/Kingscraft.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void PlayerBlockInteractionListener::onBlockBreak(BlockBreakEvent& event) {
         World* world = Runtime::get().kingscraft->getWorldManager().getWorld();

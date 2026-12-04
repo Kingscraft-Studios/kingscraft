@@ -3,11 +3,13 @@
 #include <thread>
 #include <unordered_map>
 
+#include "Bus/Mailbox.hpp"
+#include "Bus/MessageBus.hpp"
 #include "Event/detail/CurrentThread.hpp"
 #include "Threads/BaseThread.hpp"
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     enum class Workers {
         Kingscraft,

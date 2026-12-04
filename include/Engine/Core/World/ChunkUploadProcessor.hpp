@@ -3,7 +3,7 @@
 #include "GpuChunkData.hpp"
 #include "Renderer/FrameScene.hpp"
 
-namespace kc {
+namespace kc::engine {
     class ChunkUploadProcessor {
     public:
         ~ChunkUploadProcessor() {

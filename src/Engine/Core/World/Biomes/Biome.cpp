@@ -6,7 +6,7 @@
 #include <cmath>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
 SurfaceLayers Biome::resolveSurface(
     const BiomeChunkContext& chunk,
@@ -61,4 +61,4 @@ void Biome::postGenerateColumn(const BiomeChunkContext& chunk, int localX, int l
     }
 }
 
-} // namespace kc
+} // namespace kc::engine

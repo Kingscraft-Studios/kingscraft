@@ -11,10 +11,14 @@
 #include "Core/Registries.hpp"
 #include "Core/Runtime.hpp"
 #include "Core/WorkerPool.hpp"
+#include "IPC/KCLinkMessage.hpp"
+#include "IPC/Messages/ControlMessages.hpp"
 #include "Threads/InputThread.hpp"
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+#include <utility>
+
+namespace kc::engine {
 
     void Engine::Init(link::Connection& connection) {
         connection_ = &connection;
@@ -28,8 +32,17 @@ namespace kc {
             });
 
         // Handshake before the heavy setup starts; the Watchdog is already
-        // dispatching messages and the Connection buffers any early reply.
-        connection_->sendMessage(link::Message::fromText("Ping"));
+        // dispatching requests and the Connection buffers any early reply.
+        pingRequest = connection_->sendRequest(common::ipc::PingMessage{}.toLinkMessage(), [](const link::Message& response) {
+                const auto decoded = common::ipc::KCLinkMessage::fromLinkMessage(response);
+                if (decoded && decoded->typeName() == common::ipc::PongMessage::kTypeName) {
+                    LogUtils::info(ThreadName::Engine, "Core", "Received Pong from Watchdog.");
+                    return;
+                }
+
+                LogUtils::warn(ThreadName::Engine, "Core",
+                               "Unexpected response to Watchdog ping.");
+            });
 
         // Engine Specific Init
         mailbox_ = std::make_shared<Mailbox>();
@@ -66,35 +79,24 @@ namespace kc {
         LogUtils::info(ThreadName::Engine, "Core", "Engine initialized");
     }
 
-    link::Connection& Engine::getConnection() {
-        if (!connection_)
-            throw std::logic_error("Engine KCLink connection is not initialized");
-        return *connection_;
-    }
+    void Engine::run() {
+        detail::setCurrentThread(ThreadName::Engine);
 
-    std::weak_ptr<void> Engine::ipcLifetime() const noexcept { return ipcLifetime_; }
+        if (!running_.load()) return;
 
-    void Engine::handleMessage(const link::Message& message) {
-        const std::string response = message.asText();
-        if (response == "Pong") {
-            LogUtils::info(ThreadName::Engine, "Core", "Received Pong from Watchdog.");
-        } else {
-            LogUtils::warn(ThreadName::Engine, "Core", "Unexpected KCLink message: " + response);
+        if (connection_) {
+            try {
+                loop_.run();
+            } catch (const std::exception& error) {
+                LogUtils::error(ThreadName::Engine, "Core", "KCLink failure: " + std::string(error.what()));
+                handleDisconnect(link::DisconnectReason::PeerLost);
+            }
+            return;
         }
-    }
 
-    void Engine::handleDisconnect(link::DisconnectReason reason) {
-        if (reason == link::DisconnectReason::Graceful) {
-            LogUtils::info(ThreadName::Engine, "Core", "Watchdog closed the KCLink connection.");
-        } else {
-            LogUtils::error(ThreadName::Engine, "Core", "Lost KCLink connection to Watchdog.");
-        }
-        signalStop();
-    }
-
-    void Engine::gameLogicStopped() {
-        if (Runtime::get().renderThread)
-            Runtime::get().renderThread->requestTeardown();
+        // Fallback for runs without a KCLink connection: wait for shutdown.
+        std::unique_lock lock(runMtx_);
+        runCV_.wait(lock, [this]() { return !running_.load(); });
     }
 
     void Engine::Shutdown() {
@@ -113,25 +115,27 @@ namespace kc {
         if (mailboxThread.joinable()) mailboxThread.join();
     }
 
-    void Engine::run() {
-        detail::setCurrentThread(ThreadName::Engine);
-
-        if (!running_.load()) return;
-
-        if (connection_) {
-            try {
-                loop_.run();
-            } catch (const std::exception& error) {
-                LogUtils::error(ThreadName::Engine, "Core",
-                                "KCLink failure: " + std::string(error.what()));
-                handleDisconnect(link::DisconnectReason::PeerLost);
-            }
+    void Engine::handleMessage(const link::Message& message) {
+        const common::ipc::KCLinkMessage::Ptr decoded =
+            common::ipc::KCLinkMessage::fromLinkMessage(message);
+        if (!decoded) {
+            LogUtils::warn(ThreadName::Engine, "Core",
+                           "Dropped unknown or malformed KCLink message.");
             return;
         }
 
-        // Fallback for runs without a KCLink connection: wait for shutdown.
-        std::unique_lock lock(runMtx_);
-        runCV_.wait(lock, [this]() { return !running_.load(); });
+        LogUtils::warn(ThreadName::Engine, "Core",
+                       "Unexpected KCLink message: " +
+                           std::string(decoded->typeName()));
     }
 
-} // namespace kc
+    void Engine::handleDisconnect(link::DisconnectReason reason) {
+        if (reason == link::DisconnectReason::Graceful) {
+            LogUtils::info(ThreadName::Engine, "Core", "Watchdog closed the KCLink connection.");
+        } else {
+            LogUtils::error(ThreadName::Engine, "Core", "Lost KCLink connection to Watchdog.");
+        }
+        signalStop();
+    }
+
+} // namespace kc::engine

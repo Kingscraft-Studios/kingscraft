@@ -15,7 +15,7 @@
 #include "Input/InputSystem.hpp"
 #include "Vulkan/GLFWWindow.hpp"
 
-namespace kc {
+namespace kc::engine {
     class InputThread : public BaseThread{
     public:
 

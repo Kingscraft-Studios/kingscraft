@@ -1,7 +1,7 @@
 #include "Vulkan/PipelineLayout.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     PipelineLayout::PipelineLayout(Device& device, const VkPipelineLayoutCreateInfo& info)
         : device_(device) {
@@ -36,4 +36,4 @@ namespace kc {
         layout_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

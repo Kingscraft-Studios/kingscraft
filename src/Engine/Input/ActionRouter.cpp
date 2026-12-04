@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace kc {
+namespace kc::engine {
 
     namespace detail {
 
@@ -108,4 +108,4 @@ namespace kc {
         }
     }
 
-} // namespace kc
+} // namespace kc::engine

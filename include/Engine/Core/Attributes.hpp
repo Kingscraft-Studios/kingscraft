@@ -1,6 +1,6 @@
 #pragma once
 
-namespace kc {
+namespace kc::engine {
     class Attributes {
     public:
         inline static float PLAYER_WIDTH  = 0.6f;

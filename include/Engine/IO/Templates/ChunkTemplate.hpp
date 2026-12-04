@@ -10,7 +10,7 @@
 
 #include "Util/StringUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
     class DiskLayer;
 
     class ChunkTemplate final : public IOTemplateBase {

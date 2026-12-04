@@ -1,8 +1,6 @@
 #include "Bus/MessageBus.hpp"
 
-#include "Util/LogUtils.hpp"
-
-namespace kc {
+namespace kc::engine {
 
 static std::unique_ptr<MessageBus> instance = nullptr;
 
@@ -36,7 +34,7 @@ bool MessageBus::send(Message msg) {
         return false;
     auto mailbox = it->second.lock();
     if (!mailbox) {
-        log(LogLevel::WARN, "Unable to send message to target thread. Target isn't subscribed yet!");
+        LogUtils::warn(ThreadName::Engine, "MessageBus", "Unable to send message to target thread. Target isn't subscribed yet!");
         return false;
     }
     mailbox->push(std::move(msg));
@@ -50,18 +48,4 @@ bool MessageBus::send(ThreadName target, std::function<void()> payload) {
     };
     return send(std::move(msg));
 }
-
-void MessageBus::log(LogLevel level, const std::string& line) {
-    // FIXME: If log() is called BEFORE the Engine Subs to Mailbox the Log is Discarded!
-    std::shared_lock lock(rwMutex_);
-    auto it = subscribers_.find(ThreadName::Engine);
-    if (it == subscribers_.end())
-        return;
-    auto mailbox = it->second.lock();
-
-    // No need to Check if Mailbox Exists
-    mailbox->push({ThreadName::Engine, [level, line]() {
-        Logger::Get().log(level, ThreadName::Engine, "Message Bus", line);
-    }});
-}
-} // namespace kc
+} // namespace kc::engine

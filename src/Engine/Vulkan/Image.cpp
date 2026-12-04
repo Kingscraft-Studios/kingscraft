@@ -1,6 +1,6 @@
 #include "Vulkan/Image.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     Image::Image(Device& device, const VkImageCreateInfo& info, VkMemoryPropertyFlags properties)
         : device_(device) {
@@ -43,4 +43,4 @@ namespace kc {
         memory_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

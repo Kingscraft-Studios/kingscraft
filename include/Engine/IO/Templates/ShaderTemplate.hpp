@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
     // Compiled shader blobs (SPIR-V). Raw bytes in, raw bytes out: the
     // template owns the missing-file policy and reports failures so the
     // bootstrapper never has to.

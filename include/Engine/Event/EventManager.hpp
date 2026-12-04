@@ -17,7 +17,7 @@
 #include "Event/detail/EventRegistrar.hpp"
 #include "Event/detail/TypeId.hpp"
 
-namespace kc {
+namespace kc::engine {
     // Public coordinator: registerListener / unregisterListener / callEvent.
     // Synchronous callEvent dispatches on the caller's thread and awaits
     // cross-thread handlers; callEventAsync/callEventFuture post cross-thread
@@ -114,7 +114,7 @@ namespace kc {
     template<typename ListenerType>
     uint64_t EventManager::registerSharedFor(const std::shared_ptr<ListenerType>& listener) {
         static_assert(std::is_base_of_v<Listener, ListenerType>,
-                      "registerListener<L>() requires L to inherit kc::Listener");
+                      "registerListener<L>() requires L to inherit kc::engine::Listener");
 
         std::lock_guard<std::mutex> lock(mutex);
         const uint64_t classId = detail::typeId<ListenerType>();
@@ -171,7 +171,7 @@ namespace kc {
     template<typename ListenerType>
     void EventManager::unregisterListener() {
         static_assert(std::is_base_of_v<Listener, ListenerType>,
-                      "unregisterListener<L>() requires L to inherit kc::Listener");
+                      "unregisterListener<L>() requires L to inherit kc::engine::Listener");
 
         const uint64_t classId = detail::typeId<ListenerType>();
         std::lock_guard<std::mutex> lock(mutex);
@@ -187,7 +187,7 @@ namespace kc {
     void EventManager::callEvent(Args&&... args) {
         using CleanEvent = std::remove_cv_t<EventType>;
         static_assert(std::is_base_of_v<Event, CleanEvent>,
-                      "callEvent<E>() requires E derived from kc::Event");
+                      "callEvent<E>() requires E derived from kc::engine::Event");
 
         auto event = std::make_shared<CleanEvent>(std::forward<Args>(args)...);
         EventRegistry::get().template ensure<CleanEvent>();
@@ -198,7 +198,7 @@ namespace kc {
     void EventManager::callEventAsync(Args&&... args) {
         using CleanEvent = std::remove_cv_t<EventType>;
         static_assert(std::is_base_of_v<Event, CleanEvent>,
-                      "callEventAsync<E>() requires E derived from kc::Event");
+                      "callEventAsync<E>() requires E derived from kc::engine::Event");
         static_assert(!std::is_base_of_v<CancellableEvent, CleanEvent>,
                       "callEventAsync cannot observe cancellation; use callEvent<E>() instead");
 
@@ -211,7 +211,7 @@ namespace kc {
     std::shared_future<void> EventManager::callEventFuture(Args&&... args) {
         using CleanEvent = std::remove_cv_t<EventType>;
         static_assert(std::is_base_of_v<Event, CleanEvent>,
-                      "callEventFuture<E>() requires E derived from kc::Event");
+                      "callEventFuture<E>() requires E derived from kc::engine::Event");
         static_assert(!std::is_base_of_v<CancellableEvent, CleanEvent>,
                       "callEventFuture cannot be used with a CancellableEvent; use callEvent instead.");
 

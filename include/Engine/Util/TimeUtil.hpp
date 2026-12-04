@@ -1,12 +1,15 @@
 #pragma once
 #include <chrono>
+#include <cstdint>
 #include <ctime>
 #include <string>
 
-namespace kc {
+#include "Platform/Time.hpp"
 
-enum class TimeFormat{
-    Logger,
+namespace kc::engine {
+
+enum class TimeFormat {
+    Console,
     File
 };
 class TimeUtil {
@@ -19,8 +22,22 @@ private:
 
 public:
     static void Init() {
-        startTime = Clock::now();
+        Init(Clock::now());
+    }
+
+    // Used when another process owns the timer: the origin is the absolute
+    // steady-clock time the owner started at, so both processes report uptime
+    // against the same instant.
+    static void Init(TimePoint origin) {
+        startTime = origin;
         initialized = true;
+    }
+
+    // Reconstructs the owner's origin from platform monotonic nanoseconds.
+    // Values come from common::platform::monotonicNanoseconds() and are comparable
+    // across processes on the same machine.
+    static void InitFromNanos(std::int64_t nanoseconds) {
+        Init(common::platform::monotonicTimePoint(nanoseconds));
     }
 
     // raw current time
@@ -54,12 +71,12 @@ public:
         time_t now_time = std::chrono::system_clock::to_time_t(timePoint);
 
         std::tm tm{};
-        localtime_r(&now_time, &tm);
+        common::platform::localTime(now_time, tm);
 
         char buffer[64];
 
         switch (mode) {
-            case TimeFormat::Logger:
+            case TimeFormat::Console:
                 std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", &tm);
                 break;
             case TimeFormat::File:

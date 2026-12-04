@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace kc {
+namespace kc::engine {
 
     class EventManager;
 

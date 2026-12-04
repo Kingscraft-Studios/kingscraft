@@ -1,6 +1,6 @@
 #include "Vulkan/FramebufferManager.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     FramebufferManager::FramebufferManager(Device& device)
         : device_(device) {}
@@ -35,4 +35,4 @@ namespace kc {
         framebuffers_.clear();
     }
 
-} // namespace kc
+} // namespace kc::engine

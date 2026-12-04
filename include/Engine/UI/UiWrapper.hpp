@@ -14,7 +14,7 @@
 #include <vector>
 #include <cstdint>
 
-namespace kc {
+namespace kc::engine {
 
     class Device;
     class DescriptorManager;
@@ -107,4 +107,4 @@ namespace kc {
         const UiWrapper& ui_;
     };
 
-} // namespace kc
+} // namespace kc::engine

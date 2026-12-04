@@ -9,9 +9,8 @@
 #include "Core/Blocks/GravelBlock.hpp"
 #include "Core/Blocks/WaterBlock.hpp"
 #include "Core/RegistryCatalog.hpp"
-#include "Threads/Logger.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     namespace {
         [[maybe_unused]] const RegistryCatalog::Registration<Block> kBlocksRegistration{
@@ -34,4 +33,4 @@ namespace kc {
         loadBlock<WaterBlock>(WATER, "resources/models/block/water_block.json", pending, registry);
     }
 
-} // namespace kc
+} // namespace kc::engine

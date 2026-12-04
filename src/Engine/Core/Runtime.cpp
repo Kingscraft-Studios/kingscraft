@@ -3,7 +3,7 @@
 #include "Threads/Kingscraft.hpp"
 #include "Threads/InputThread.hpp"
 
-namespace kc {
+namespace kc::engine {
     Runtime& Runtime::get() {
         static Runtime instance;
         return instance;

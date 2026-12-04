@@ -4,7 +4,7 @@
 #include <iostream>
 #include <memory>
 
-namespace kc {
+namespace kc::engine {
     Pipeline::Pipeline(Device &device, const std::vector<char>& vertCode, const std::vector<char>& fragCode, const PipelineConfigInfo& configInfo) : device(device) {
         createGraphicsPipeline(vertCode, fragCode, configInfo);
     }

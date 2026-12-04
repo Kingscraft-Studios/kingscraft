@@ -1,7 +1,7 @@
 #pragma once
 #include "Event.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Fired on the GameLogic thread once a chunk finishes loading and is
     // installed into the live world (async pipeline install, or the initial

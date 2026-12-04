@@ -2,11 +2,10 @@
 #include "UI/Engine/UiEngine.hpp"
 #include "UI/Engine/UiFontAtlas.hpp"
 #include "UI/Engine/UiBatchQueue.hpp"
-#include "Threads/Logger.hpp"
 #include "Util/LogUtils.hpp"
 #include "Util/StringUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     float Label::measureWidth(UiEngine& engine) const {
         float scale = fontSize / UiFontAtlas::ATLAS_FONT_SIZE;

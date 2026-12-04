@@ -2,7 +2,7 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     Buffer::Buffer(
         Device& device,
@@ -76,4 +76,4 @@ namespace kc {
         flush(offset, size);
     }
 
-} // namespace kc
+} // namespace kc::engine

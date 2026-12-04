@@ -9,7 +9,7 @@
 #include <chrono>
 #include <thread>
 
-namespace kc {
+namespace kc::engine {
     void InputThread::start() {
 
         window->setResizeHook([this](int w, int h) {

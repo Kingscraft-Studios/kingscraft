@@ -1,7 +1,7 @@
 #pragma once
 #include "Biome.hpp"
 
-namespace kc {
+namespace kc::engine {
     class MountainsBiome : public Biome {
     public:
         MountainsBiome();

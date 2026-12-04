@@ -7,7 +7,7 @@
 
 #include "Core/Observability/Metrics/MetricsTypes.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Triple-buffered handoff of the render thread's metrics to the game logic
     // thread. Same protocol as FrameExchange, carrying the "gpu" half of
@@ -57,4 +57,4 @@ namespace kc {
         mutable std::atomic<uint32_t> inUseIndex_{std::numeric_limits<uint32_t>::max()};
     };
 
-} // namespace kc
+} // namespace kc::engine

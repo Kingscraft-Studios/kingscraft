@@ -3,7 +3,7 @@
 #include <vector>
 #include <cstdint>
 
-namespace kc {
+namespace kc::engine {
 
     class UiElement;
     class UiWrapper;
@@ -28,4 +28,4 @@ namespace kc {
         std::vector<UiElement*> children_;
     };
 
-} // namespace kc
+} // namespace kc::engine

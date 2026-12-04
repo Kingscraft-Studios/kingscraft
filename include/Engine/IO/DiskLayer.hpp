@@ -10,7 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
     enum class MissingFile { Warn, Ignore };
 
     // The single owner of every on-disk access. All <filesystem>/<fstream>
@@ -46,4 +46,4 @@ namespace kc {
         std::unordered_map<std::string, DiskOperations> files_;
         std::mutex filesMutex_;
     };
-} // namespace kc
+} // namespace kc::engine

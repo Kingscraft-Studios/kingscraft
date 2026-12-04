@@ -1,7 +1,7 @@
 #pragma once
 #include "Event.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class CancellableEvent : public Event {
     public:

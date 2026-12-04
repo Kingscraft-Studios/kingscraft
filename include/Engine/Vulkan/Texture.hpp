@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     class Texture {
     public:
@@ -36,4 +36,4 @@ namespace kc {
         std::unique_ptr<Sampler> sampler_;
     };
 
-}  // namespace kc
+}  // namespace kc::engine

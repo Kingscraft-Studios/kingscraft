@@ -3,7 +3,7 @@
 #include "Util/LogUtils.hpp"
 #include "Util/StringUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
     bool ShaderCacheValidator::validate(const ShaderCacheHeader& header,
                                         const std::array<uint8_t, 16>& sourceHash) const {
         if (header.magic != SHADER_CACHE_MAGIC) {

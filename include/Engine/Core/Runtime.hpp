@@ -1,6 +1,6 @@
 #pragma once
 
-namespace kc {
+namespace kc::engine {
     class RenderThread;
     class Kingscraft;
     class InputThread;

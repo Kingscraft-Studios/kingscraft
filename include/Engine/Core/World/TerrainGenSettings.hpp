@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     // Plain-number terrain dials.
     //
@@ -153,4 +153,4 @@ namespace kc {
         TerrainShape shape;
     };
 
-} // namespace kc
+} // namespace kc::engine

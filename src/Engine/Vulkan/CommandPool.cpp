@@ -1,7 +1,7 @@
 #include "Vulkan/CommandPool.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     CommandPool::CommandPool(Device& device, uint32_t queueFamilyIndex,
                              VkCommandPoolCreateFlags flags)
@@ -54,4 +54,4 @@ namespace kc {
         pool_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

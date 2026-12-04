@@ -5,7 +5,7 @@
 
 #include <cmath>
 
-namespace kc {
+namespace kc::engine {
     MountainsBiome::MountainsBiome() {
         layers = {
             {Blocks::GRASS_BLOCK, 1}, // grass cap on the lower slopes

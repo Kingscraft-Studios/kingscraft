@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
     // Stores 32x32 chunks in one binary file. Chunk identity lives in the
     // region directory (index = localX + localZ * 32) plus a per-chunk "KCH"
     // header, replacing the old "#R"/"#C" tag lines of the text format. The
@@ -283,7 +283,7 @@ namespace kc {
                 return;
             }
 
-            BinaryReader r(head->data(), head->size());
+            common::BinaryReader r(head->data(), head->size());
             kcr::KcrHeader h;
             if (!kcr::readRegionHeader(r, h)) {
                 LogUtils::warn(ThreadName::Engine,
@@ -366,7 +366,7 @@ namespace kc {
                 h.chunkCount = s.presentCount;
                 std::vector<char> fresh;
                 fresh.reserve(kcr::REGION_DATA_OFFSET);
-                BinaryWriter w(fresh);
+                common::BinaryWriter w(fresh);
                 kcr::writeRegionHeader(w, h);
                 fresh.insert(fresh.end(), kcr::DIRECTORY_SIZE, 0);
                 if (!writeBytes(path, fresh)) {
@@ -416,7 +416,7 @@ namespace kc {
                 return false;
             }
             std::vector<char> countBytes;
-            BinaryWriter cw(countBytes);
+            common::BinaryWriter cw(countBytes);
             cw.u32(s.presentCount);
             if (!writeBytes(path, kcr::CHUNK_COUNT_OFFSET, countBytes)) {
                 LogUtils::error(ThreadName::Engine,

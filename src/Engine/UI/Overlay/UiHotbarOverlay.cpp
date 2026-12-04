@@ -5,7 +5,7 @@
 #include "Core/Blocks/Block.hpp"
 #include <string>
 
-namespace kc {
+namespace kc::engine {
 
     void UiHotbarOverlay::init(UiWrapper& ui, float screenW, float screenH) {
         screenW_ = screenW;
@@ -164,4 +164,4 @@ namespace kc {
         selection_.updateLayout(screenW_, screenH_);
     }
 
-} // namespace kc
+} // namespace kc::engine

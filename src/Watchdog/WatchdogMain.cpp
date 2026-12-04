@@ -1,31 +1,39 @@
 #include "WatchdogMain.hpp"
+#include "Core/Constants.hpp"
 #include "GameEngineProcess.hpp"
+#include "Platform/Ipc.hpp"
 #include "Watchdog.hpp"
+#include "WatchdogLog.hpp"
 
 #include <KCLink/KCLink.hpp>
 
 #include <exception>
-#include <iostream>
+#include <string>
 
-namespace kc {
+namespace kc::watchdog {
     int WatchdogMain::initialize() {
-        constexpr const char* ipcPath = "/tmp/kingscraft.sock";
+        const std::string ipcPath = common::platform::ipcEndpoint();
+
+        WatchdogLog::initialize();
+        WatchdogLog::writeStartupHeader(engine::ENGINE_NAME, engine::ENGINE_VERSION);
 
         link::Server server;
         try {
             server.start(ipcPath);
         } catch (const std::exception& error) {
-            std::cerr << "[Watchdog] Could not start IPC server: " << error.what() << std::endl;
+            WatchdogLog::error(std::string("Could not start IPC server: ") + error.what());
+            WatchdogLog::shutdown();
             return 1;
         }
 
-        std::cout << "[Watchdog] Starting Game Engine..." << std::endl;
-        pid_t process;
+        WatchdogLog::info("Starting Game Engine...");
+        common::platform::ProcessId process = common::platform::invalidProcessId;
         try {
-            process = GameEngineProcess::start();
+            process = GameEngineProcess::start(WatchdogLog::startTime());
         } catch (const std::exception& error) {
-            std::cerr << "[Watchdog] Could not start Game Engine: " << error.what() << std::endl;
+            WatchdogLog::error(std::string("Could not start Game Engine: ") + error.what());
             server.stop();
+            WatchdogLog::shutdown();
             return 1;
         }
 
@@ -34,13 +42,15 @@ namespace kc {
             Watchdog watchdog;
             exitCode = watchdog.run(server, process);
         } catch (const std::exception& error) {
-            std::cerr << "[Watchdog] Watchdog failure: " << error.what() << std::endl;
+            WatchdogLog::error(std::string("Watchdog failure: ") + error.what());
             GameEngineProcess::terminateAndWait(process);
             exitCode = 1;
         }
 
         server.stop();
-        std::cout << "[Watchdog] Game Engine stopped with exit code " << exitCode << std::endl;
+        WatchdogLog::info("Game Engine stopped with exit code " +
+                          std::to_string(exitCode));
+        WatchdogLog::shutdown();
         return exitCode;
     }
 }

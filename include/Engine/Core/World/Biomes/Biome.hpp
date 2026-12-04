@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     struct Climate;
     struct ClimateWeights;
@@ -104,4 +104,4 @@ namespace kc {
         ) const;
     };
 
-} // namespace kc
+} // namespace kc::engine

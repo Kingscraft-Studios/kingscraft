@@ -3,7 +3,7 @@
 #include "Core/RegistryKey.hpp"
 #include "Core/Registry.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class Biomes {
     public:

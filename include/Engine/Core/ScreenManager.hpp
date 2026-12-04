@@ -6,7 +6,7 @@
 #include <tuple>
 #include <utility>
 
-namespace kc {
+namespace kc::engine {
 
     class ScreenManager {
     public:
@@ -68,4 +68,4 @@ namespace kc {
         std::function<std::unique_ptr<Screen>()> pending_;
     };
 
-} // namespace kc
+} // namespace kc::engine

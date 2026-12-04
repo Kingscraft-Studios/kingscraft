@@ -4,7 +4,7 @@
 #include "Threads/IO.hpp"
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     bool PipelineCacheStorage::load() {
         if (!IO::Get().getBuiltinTemplates().getCacheTemplate().readHeader(PIPELINE_CACHE_FILENAME, header_)) {

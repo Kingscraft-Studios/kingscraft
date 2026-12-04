@@ -4,7 +4,7 @@
 
 #include "Cache/Constants/ShaderCacheConstants.hpp"
 
-namespace kc {
+namespace kc::engine {
     class ShaderCacheValidator {
     public:
         // True if the cached header was produced from `sourceHash` by the

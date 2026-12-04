@@ -3,7 +3,7 @@
 #include "Device.hpp"
 #include <memory>
 
-namespace kc {
+namespace kc::engine {
 
     class DescriptorSetLayout {
     public:
@@ -28,4 +28,4 @@ namespace kc {
         VkDescriptorSetLayout layout_ = VK_NULL_HANDLE;
     };
 
-} // namespace kc
+} // namespace kc::engine

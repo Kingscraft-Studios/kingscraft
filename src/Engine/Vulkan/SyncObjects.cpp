@@ -1,7 +1,7 @@
 #include "Vulkan/SyncObjects.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     SyncObjects::SyncObjects(Device& device, uint32_t swapchainImageCount)
         : device_(device) {
@@ -26,4 +26,4 @@ namespace kc {
         inFlightFences_.clear();
     }
 
-} // namespace kc
+} // namespace kc::engine

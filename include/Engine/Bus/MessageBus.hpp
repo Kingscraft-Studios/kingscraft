@@ -5,14 +5,13 @@
 #include <functional>
 #include <condition_variable>
 #include <chrono>
-#include <stdexcept>
 #include <type_traits>
 
 #include "Bus/Message.hpp"
 #include "Bus/Mailbox.hpp"
-#include "Threads/Logger.hpp"
+#include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
 class MessageBus {
 public:
@@ -53,13 +52,11 @@ public:
                 return true;
             std::this_thread::sleep_for(retryDelay);
         }
-        log(LogLevel::WARN, "MessageBus request timed out: target thread not responding");
+        LogUtils::warn(ThreadName::Engine, "MessageBus", "MessageBus request timed out: target thread not responding");
         return false;
     }
 
 private:
-
-    void log(LogLevel level, const std::string& line);
     bool send(Message msg);
 
     std::shared_mutex rwMutex_;

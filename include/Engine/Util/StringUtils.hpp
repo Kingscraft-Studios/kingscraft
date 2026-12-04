@@ -3,7 +3,7 @@
 #include <sstream>
 #include <string>
 
-namespace kc {
+namespace kc::engine {
     class StringUtils {
     public:
         static std::string toLower(const std::string& value) {

@@ -8,7 +8,7 @@
 
 #include "Core/World/Generation/Random/RandomSource.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Port of vanilla's PerlinNoise (net.minecraft.world.level.levelgen.synth.PerlinNoise).
     //

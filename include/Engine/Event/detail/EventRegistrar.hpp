@@ -5,7 +5,7 @@
 #include "Event/Events/Event.hpp"
 #include "Event/Listener.hpp"
 
-namespace kc::detail {
+namespace kc::engine::detail {
 
     struct EventRegistrar {
         template<typename L, typename E>

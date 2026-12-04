@@ -5,7 +5,7 @@
 #include "IO/IOBuiltInTemplates.hpp"
 
 
-namespace kc {
+namespace kc::engine {
     // The IO thread's owner. It exposes nothing but the built-in templates:
     // every subsystem asks a template for the data it needs and never sees a
     // path, a stream or a serialization format.
@@ -23,4 +23,4 @@ namespace kc {
         IOBuiltInTemplates builtInTemplates{disk_};
         static std::unique_ptr<IO> instance_;
     };
-} // namespace kc
+} // namespace kc::engine

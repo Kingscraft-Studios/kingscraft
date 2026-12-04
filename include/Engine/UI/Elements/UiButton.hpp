@@ -4,7 +4,7 @@
 #include <string>
 #include <functional>
 
-namespace kc {
+namespace kc::engine {
 
     class UiButton : public UiElement {
     public:
@@ -58,4 +58,4 @@ namespace kc {
         std::function<void()> onClick_;
     };
 
-} // namespace kc
+} // namespace kc::engine

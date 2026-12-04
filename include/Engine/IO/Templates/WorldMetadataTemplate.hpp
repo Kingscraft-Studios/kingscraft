@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     // world.kcw holds the persistent world + player metadata as text directives
     // (one per line, '#'-prefixed) — the same style the region files use while
@@ -205,4 +205,4 @@ namespace kc {
         }
     };
 
-} // namespace kc
+} // namespace kc::engine

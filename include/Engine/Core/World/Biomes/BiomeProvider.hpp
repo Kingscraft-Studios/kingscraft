@@ -8,7 +8,7 @@
 #include <limits>
 #include <mutex>
 
-namespace kc {
+namespace kc::engine {
 
     class Biome;
 

@@ -12,7 +12,7 @@
 #include "Threads/RenderThread.hpp"
 #include <algorithm>
 
-namespace kc {
+namespace kc::engine {
 
     namespace {
 
@@ -397,4 +397,4 @@ namespace kc {
         }
     }
 
-} // namespace kc
+} // namespace kc::engine

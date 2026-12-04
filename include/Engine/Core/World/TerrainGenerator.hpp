@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     // Vanilla-shaped generator for the Homelands.
     //
@@ -224,7 +224,7 @@ namespace kc {
                         // riverbed.
                         const int surfaceY = top + HomelandsNoise::minY;
                         const int naturalY = naturalTop + HomelandsNoise::minY;
-                        const kc::Climate climate = biomes_->climateAt(wx, wz, naturalY);
+                        const kc::engine::Climate climate = biomes_->climateAt(wx, wz, naturalY);
                         const bool lakeWater =
                             top < seaLocal && noise_->lakeMask(wx, wz) > 0.0f;
                         const auto biomeKey =
@@ -485,4 +485,4 @@ namespace kc {
         mutable std::shared_mutex mutex_;
     };
 
-} // namespace kc
+} // namespace kc::engine

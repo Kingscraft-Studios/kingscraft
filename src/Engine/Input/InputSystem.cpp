@@ -9,7 +9,7 @@
 #include "Threads/RenderThread.hpp"
 #include "Util/TimeUtil.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     InputSystem::InputSystem(std::shared_ptr<BindingRegistry> registry)
         : registry_(std::move(registry)) {
@@ -158,4 +158,4 @@ namespace kc {
         });
     }
 
-} // namespace kc
+} // namespace kc::engine

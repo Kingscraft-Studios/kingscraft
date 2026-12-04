@@ -4,7 +4,7 @@
 #include <vector>
 #include "Core/World/Location.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Hybrid BlockGrid: dense array in memory for O(1) access + cache locality.
     // Air (0) is the default and should NEVER be treated as a "special sparse entry".

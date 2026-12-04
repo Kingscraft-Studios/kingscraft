@@ -12,7 +12,7 @@
 
 #include "Util/StringUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
     std::atomic<bool> Registries::built_{false};
     std::mutex Registries::mutex_;
     std::condition_variable Registries::cv_;
@@ -76,4 +76,4 @@ namespace kc {
     void Registries::clearAllRegistry() {
         RegistryCatalog::clearAll();
     }
-} // namespace kc
+} // namespace kc::engine

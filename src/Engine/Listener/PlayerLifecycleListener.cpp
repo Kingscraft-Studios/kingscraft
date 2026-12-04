@@ -4,7 +4,7 @@
 #include "Core/World/WorldScreen.hpp"
 #include "Threads/Kingscraft.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void PlayerLifecycleListener::onPlayerDeath(PlayerDeathEvent& event) {
         (void)event;

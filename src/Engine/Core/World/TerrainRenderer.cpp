@@ -9,7 +9,7 @@
 #include <cmath>
 #include <limits>
 
-namespace kc {
+namespace kc::engine {
 
     static constexpr float FRUSTUM_MARGIN = 1.0f;
     static constexpr float OCCLUSION_EPSILON = 1.5f;
@@ -401,4 +401,4 @@ namespace kc {
         scene.ui.enabled = true;
     }
 
-} // namespace kc
+} // namespace kc::engine

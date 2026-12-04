@@ -1,7 +1,7 @@
 #include "Vulkan/Framebuffer.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     Framebuffer::Framebuffer(Device& device, const VkFramebufferCreateInfo& info)
         : device_(device) {
@@ -36,4 +36,4 @@ namespace kc {
         framebuffer_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

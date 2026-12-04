@@ -9,7 +9,7 @@
 #include "Cache/Validators/ShaderCacheValidator.hpp"
 #include "Vulkan/ShaderCompiler.hpp"
 
-namespace kc {
+namespace kc::engine {
     class ShaderCacheStorage {
     public:
         void load();

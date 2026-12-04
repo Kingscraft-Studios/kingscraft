@@ -4,9 +4,10 @@
 #include <fstream>
 #include <stdexcept>
 
+#include "Platform/Path.hpp"
 #include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     bool DiskLayer::exists(const std::string& path) const {
         return std::filesystem::exists(path);
@@ -31,13 +32,7 @@ namespace kc {
     }
 
     std::string DiskLayer::executableDirectory() {
-        std::error_code ec;
-        const auto exe = std::filesystem::read_symlink("/proc/self/exe", ec);
-        if (!ec && !exe.empty())
-            return exe.parent_path().string();
-
-        const auto cwd = std::filesystem::current_path(ec);
-        return ec ? std::string(".") : cwd.string();
+        return common::platform::executableDirectory();
     }
 
     std::optional<std::vector<char>> DiskLayer::read(const std::string& path, MissingFile missing) {
@@ -160,4 +155,4 @@ namespace kc {
 
         return entry->second;
     }
-} // namespace kc
+} // namespace kc::engine

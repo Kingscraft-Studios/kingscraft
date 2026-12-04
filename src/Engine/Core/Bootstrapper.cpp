@@ -9,7 +9,7 @@
 #include "Listener/WorldRegistryReloadListener.hpp"
 #include "Threads/Engine.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     std::unique_ptr<Bootstrapper> Bootstrapper::instance_ = nullptr;
 
@@ -41,4 +41,4 @@ namespace kc {
         EventManager::get().registerListener<ChunkLifecycleListener>();
         EventManager::get().registerListener<ProfilingCaptureListener>();
     }
-} // namespace kc
+} // namespace kc::engine

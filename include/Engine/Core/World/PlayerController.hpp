@@ -10,7 +10,7 @@
 
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     class InputSystem;
     class GLFWWindow;
@@ -95,4 +95,4 @@ namespace kc {
         bool jumpedThisAirTime_ = false;
     };
 
-} // namespace kc
+} // namespace kc::engine

@@ -3,7 +3,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-namespace kc {
+namespace kc::engine {
 
     class Camera {
     public:
@@ -69,4 +69,4 @@ namespace kc {
         float aspectRatio_ = 16.0f / 9.0f;
     };
 
-} // namespace kc
+} // namespace kc::engine

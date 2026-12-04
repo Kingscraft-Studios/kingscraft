@@ -1,6 +1,6 @@
 #pragma once
 
-namespace kc {
+namespace kc::engine {
 
     class UiWrapper;
 
@@ -21,4 +21,4 @@ namespace kc {
         virtual void resize(float screenW, float screenH) {}
     };
 
-} // namespace kc
+} // namespace kc::engine

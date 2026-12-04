@@ -6,7 +6,7 @@
 
 #include "Core/Registry.hpp"
 
-namespace kc {
+namespace kc::engine {
 
 using RegistryBuildFn = void (*)(int&);
 
@@ -47,4 +47,4 @@ private:
     static void insert(Entry entry);
 };
 
-} // namespace kc
+} // namespace kc::engine

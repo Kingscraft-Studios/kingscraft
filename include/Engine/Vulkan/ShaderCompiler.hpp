@@ -6,7 +6,7 @@
 
 #include "Cache/Constants/ShaderCacheConstants.hpp"
 
-namespace kc {
+namespace kc::engine {
     struct ShaderCompilerOptions {
         // TODO: FIX
         uint32_t vulkanVersion = 0;      // 0 => engine default (Vulkan 1.2)

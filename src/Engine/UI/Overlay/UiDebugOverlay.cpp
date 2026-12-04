@@ -6,7 +6,7 @@
 #include "Core/Runtime.hpp"
 #include "Core/Registry.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     void UiDebugOverlay::init(UiWrapper& ui, float screenW, float screenH) {
         (void)screenW;
@@ -163,4 +163,4 @@ namespace kc {
         group_.removeFromWrapper(ui);
     }
 
-} // namespace kc
+} // namespace kc::engine

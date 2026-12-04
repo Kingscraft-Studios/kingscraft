@@ -14,7 +14,7 @@
 #include <memory>
 #include <glm/glm.hpp>
 
-namespace kc {
+namespace kc::engine {
 
     class WorldScreen : public Screen {
     public:
@@ -71,4 +71,4 @@ namespace kc {
         UiStyleHandle crosshairStyle_;
     };
 
-} // namespace kc
+} // namespace kc::engine

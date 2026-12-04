@@ -10,7 +10,7 @@
 #include "Input/Action.hpp"
 #include "Input/BindingRegistry.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Input-thread-owned binding evaluator.
     //
@@ -54,4 +54,4 @@ namespace kc {
         std::atomic<bool> textCapture_{false};
     };
 
-} // namespace kc
+} // namespace kc::engine

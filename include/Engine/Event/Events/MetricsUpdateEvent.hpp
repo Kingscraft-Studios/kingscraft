@@ -3,7 +3,7 @@
 #include "Core/Observability/Metrics/MetricsTypes.hpp"
 #include "Event.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Fired by Observability once it has copied the latest game-logic and render
     // thread metrics into a coherent snapshot. Dispatched fire-and-forget: the

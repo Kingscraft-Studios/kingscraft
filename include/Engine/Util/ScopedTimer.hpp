@@ -2,7 +2,7 @@
 
 #include "Util/TimeUtil.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Times a scope and adds elapsed ms into the given accumulator on exit.
     class ScopedTimer {

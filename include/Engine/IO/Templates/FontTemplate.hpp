@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
     // TrueType fonts handed straight to stb_truetype, which wants an
     // unsigned byte buffer. Reports load failures itself.
     class FontTemplate final : public IOTemplateBase {

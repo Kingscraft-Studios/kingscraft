@@ -9,7 +9,7 @@
 #include "Templates/TextureTemplate.hpp"
 #include "Templates/WorldMetadataTemplate.hpp"
 
-namespace kc {
+namespace kc::engine {
     class DiskLayer;
 
     // Main Processor Which Holds all Templates

@@ -4,7 +4,7 @@
 #include "Core/Resources/BlockModel.hpp"
 #include "Core/Resources/ModelParser.hpp"
 
-namespace kc {
+namespace kc::engine {
     class ModelTemplate final : public IOTemplateBase {
     public:
         explicit ModelTemplate(DiskLayer& disk, TextureTemplate& textureTemplate) : IOTemplateBase(disk), textureTemplate(textureTemplate) {}

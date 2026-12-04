@@ -3,8 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
-namespace kc {
+namespace kc::common {
     // Bounds-checked little-endian reader over a raw byte range. Every read is
     // validated against the remaining length; once an overrun happens ok()
     // latches false and all later reads fail, so a truncated/corrupt buffer can
@@ -63,6 +64,18 @@ namespace kc {
             pos_ += n;
             return true;
         }
+        // Reads a u32 byte count followed by that many raw bytes. The size is
+        // validated against the remaining buffer before allocating.
+        bool str(std::string& value) {
+            uint32_t n = 0;
+            if (!u32(n)) return false;
+            if (static_cast<std::size_t>(n) > remaining()) {
+                ok_ = false;
+                return false;
+            }
+            value.resize(n);
+            return bytes(value.data(), n);
+        }
 
     private:
         bool ensure(std::size_t n) {
@@ -78,4 +91,4 @@ namespace kc {
         std::size_t pos_ = 0;
         bool ok_ = true;
     };
-} // namespace kc
+} // namespace kc::common

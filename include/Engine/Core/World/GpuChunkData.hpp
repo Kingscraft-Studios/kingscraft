@@ -4,7 +4,7 @@
 #include "Vulkan/Buffer.hpp"
 #include "Vulkan/Fence.hpp"
 
-namespace kc {
+namespace kc::engine {
     struct GpuChunkData {
         std::unique_ptr<Buffer> vertexBuffer;
         std::unique_ptr<Buffer> indexBuffer;

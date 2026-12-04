@@ -4,7 +4,7 @@
 #include "Core/World/Physics/AABB.hpp"
 #include "Core/Registry.hpp"
 
-namespace kc {
+namespace kc::engine {
 
 class Block {
 protected:
@@ -48,4 +48,4 @@ public:
     virtual float getHardness() const { return 1.0f; }
 };
 
-} // namespace kc
+} // namespace kc::engine

@@ -2,7 +2,7 @@
 #include <array>
 #include <cstdint>
 
-namespace kc {
+namespace kc::engine {
     constexpr uint32_t SHADER_CACHE_MAGIC = 0x4B534348; // "KSCH"
     constexpr uint32_t SHADER_CACHE_VERSION = 1;        // bump to invalidate all cached SPIR-V
 

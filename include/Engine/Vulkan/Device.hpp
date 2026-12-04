@@ -7,7 +7,7 @@
 #include <vector>
 #include "Renderer/RendererSettings.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     struct SwapChainSupportDetails {
         VkSurfaceCapabilitiesKHR capabilities;
@@ -189,4 +189,4 @@ namespace kc {
         VkPipelineCache pipelineCache_ = VK_NULL_HANDLE;
     };
 
-}  // namespace kc
+}  // namespace kc::engine

@@ -1,8 +1,7 @@
 #include "UI/Engine/UiEngine.hpp"
-#include "Threads/Logger.hpp"
-#include "Util/StringUtils.hpp"
+#include "Util/LogUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     UiEngine::UiEngine(Device& device, DescriptorManager& descriptorManager, VkExtent2D extent)
         : device_(device),
@@ -107,8 +106,7 @@ namespace kc {
                 static bool warned = false;
                 if (!warned) {
                     warned = true;
-                    Logger::Get().log(LogLevel::WARN, ThreadName::Renderer, "UI",
-                        "UI style pool exhausted (UiRenderer::MAX_STYLES); style not registered");
+                    LogUtils::warn(ThreadName::Renderer, "UI", "UI style pool exhausted (UiRenderer::MAX_STYLES); style not registered");
                 }
                 return INVALID_STYLE_SLOT;
             }
@@ -243,4 +241,4 @@ namespace kc {
         if (debugEditor_) debugEditor_->onElementRemoved(element);
     }
 
-} // namespace kc
+} // namespace kc::engine

@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace kc {
+namespace kc::engine {
 
     void ChunkLifecycleListener::onChunkLoaded(ChunkLoadedEvent& event) {
         loadedCount_.fetch_add(1);

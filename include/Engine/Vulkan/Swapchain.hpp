@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace kc {
+namespace kc::engine {
 
     class SwapChain {
     public:
@@ -83,4 +83,4 @@ namespace kc {
         std::shared_ptr<SwapChain> oldSwapchain;
     };
 
-}  // namespace kc
+}  // namespace kc::engine

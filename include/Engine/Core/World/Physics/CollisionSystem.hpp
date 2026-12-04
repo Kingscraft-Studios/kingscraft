@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace kc {
+namespace kc::engine {
 
     class World;
     class Block;
@@ -29,4 +29,4 @@ namespace kc {
         static bool moveEntity(const World& world, AABB& box, glm::vec3& velocity, float dt);
     };
 
-} // namespace kc
+} // namespace kc::engine

@@ -1,7 +1,7 @@
 #include "Vulkan/DescriptorSetLayout.hpp"
 #include <stdexcept>
 
-namespace kc {
+namespace kc::engine {
 
     DescriptorSetLayout::DescriptorSetLayout(Device& device, const VkDescriptorSetLayoutCreateInfo& info)
         : device_(device) {
@@ -45,4 +45,4 @@ namespace kc {
         layout_ = VK_NULL_HANDLE;
     }
 
-} // namespace kc
+} // namespace kc::engine

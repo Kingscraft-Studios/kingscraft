@@ -10,7 +10,7 @@
 #include "Util/LogUtils.hpp"
 #include "Util/StringUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Bounded wait for a handler routed to another thread. A live target drains
     // its mailbox long before this (healthy reloads take tens of ms); the

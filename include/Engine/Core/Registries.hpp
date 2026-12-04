@@ -5,7 +5,7 @@
 #include <future>
 #include <mutex>
 
-namespace kc {
+namespace kc::engine {
     class Registries {
     public:
         static void build();

@@ -1,7 +1,7 @@
 #include "Event/EventSubscription.hpp"
 #include "Event/EventManager.hpp"
 
-namespace kc {
+namespace kc::engine {
     EventSubscription::~EventSubscription() {
         unsubscribe();
     }

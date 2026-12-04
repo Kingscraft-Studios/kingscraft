@@ -6,7 +6,7 @@
 
 #include "UI/Engine/UiLabel.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class UiEngine;
 
@@ -107,4 +107,4 @@ namespace kc {
         Label label_;
     };
 
-} // namespace kc
+} // namespace kc::engine

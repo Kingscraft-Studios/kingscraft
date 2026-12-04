@@ -7,7 +7,7 @@
 
 #include "EventHandler.hpp"
 
-namespace kc {
+namespace kc::engine {
     class Event;
 
     class EventDispatcher {

@@ -2,7 +2,7 @@
 
 #include "UI/Elements/UiElement.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class UiGradientRect : public UiElement {
     public:
@@ -17,4 +17,4 @@ namespace kc {
         bool isFullscreenQuad() const override { return true; }
     };
 
-} // namespace kc
+} // namespace kc::engine

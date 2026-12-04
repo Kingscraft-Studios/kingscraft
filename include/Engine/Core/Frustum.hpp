@@ -3,7 +3,7 @@
 #include <glm/glm.hpp>
 #include <array>
 
-namespace kc {
+namespace kc::engine {
 
 struct Plane {
     glm::vec3 normal;

@@ -2,7 +2,7 @@
 
 #include "UI/Elements/UiElement.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class UiTextBlock : public UiElement {
     public:
@@ -17,4 +17,4 @@ namespace kc {
         float getTextWidth(UiEngine& engine) const;
     };
 
-} // namespace kc
+} // namespace kc::engine

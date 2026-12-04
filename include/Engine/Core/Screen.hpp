@@ -4,7 +4,7 @@
 
 #include "Renderer/FrameScene.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     class Screen {
     public:
@@ -19,4 +19,4 @@ namespace kc {
         virtual void onScroll(double dx, double dy) {}
     };
 
-} // namespace kc
+} // namespace kc::engine

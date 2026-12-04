@@ -2,9 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
-namespace kc {
+namespace kc::common {
     // Explicit little-endian writer. Appends to the vector handed in; the
     // caller owns the buffer. Every multi-byte field is emitted byte by byte so
     // the on-disk layout never depends on host endianness or struct padding —
@@ -37,9 +38,15 @@ namespace kc {
         }
         void magic(const char* m, std::size_t n) { bytes(m, n); }
 
+        // Length-prefixed UTF-8/string payload: u32 byte count + raw bytes.
+        void str(std::string_view value) {
+            u32(static_cast<uint32_t>(value.size()));
+            bytes(value.data(), value.size());
+        }
+
         std::size_t size() const { return out_.size(); }
 
     private:
         std::vector<char>& out_;
     };
-} // namespace kc
+} // namespace kc::common

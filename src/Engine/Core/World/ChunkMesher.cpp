@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <unordered_map>
 
-namespace kc {
+namespace kc::engine {
 
 namespace {
     // Face direction metadata
@@ -505,4 +505,4 @@ void ChunkMesher::emitGateFaces(
     emitGateFaces(subChunk, tmp, N, height, yBase, gate, edgePosX, edgeNegX, edgePosZ, edgeNegZ);
 }
 
-} // namespace kc
+} // namespace kc::engine

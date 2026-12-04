@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace kc {
+namespace kc::engine {
 
     BlockGrid::BlockGrid(int chunkSize, int height)
         : chunkSize(chunkSize), height(height) {
@@ -81,4 +81,4 @@ namespace kc {
         }
     }
 
-} // namespace kc
+} // namespace kc::engine

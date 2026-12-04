@@ -5,7 +5,7 @@
 #include "Util/LogUtils.hpp"
 #include "Util/StringUtils.hpp"
 
-namespace kc {
+namespace kc::engine {
     DiskOperations::DiskOperations(const std::string& path, const std::ios::openmode mode) : path_(path), mode_(mode), file(openFile(path, mode_)) {
         if (!file.is_open()) {
             LogUtils::error(ThreadName::Engine, "IO", StringUtils::build("Read Failed: Unable to Open File (", path, ")"));

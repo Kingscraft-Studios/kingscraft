@@ -5,7 +5,7 @@
 #include "Event/Listener.hpp"
 #include "Event/detail/EventRegistrar.hpp"
 
-namespace kc {
+namespace kc::engine {
 
     // Renderer-side listener: rebuilds the texture array, world renderer, and
     // UI block texture after a registry reload. Routed to the Renderer thread
