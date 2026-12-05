@@ -1,9 +1,7 @@
 #pragma once
 #include <functional>
-#include <iomanip>
 #include <iostream>
 #include <mutex>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -52,11 +50,9 @@ namespace kc::engine {
         static void log(ThreadName sender, std::string_view category, std::string data, common::LogLevel level) {
             std::lock_guard lock(mutex_);
 
-            std::ostringstream uptime;
-            uptime << std::fixed << std::setprecision(3) << TimeUtil::uptimeSeconds();
-
-            const std::string line = StringUtils::build("[", uptime.str(), "/", common::logLevelName(level), "] [",
-                                                        threadToString(sender), "/", category, "] ", data);
+            const std::string line = StringUtils::build("[{:.3f}/{}] [{}/{}] {}", TimeUtil::uptimeSeconds(),
+                                                         common::logLevelName(level), threadToString(sender),
+                                                         category, data);
 
             if (sink_) {
                 try {

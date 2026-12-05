@@ -1,7 +1,9 @@
 #pragma once
+#include "common/Versions.hpp"
+#include "engine/Core/World/ChunkKey.hpp"
 #include "engine/IO/Templates/IOTemplateBase.hpp"
-#include "engine/IO/Templates/ChunkTemplate.hpp"
-#include "engine/IO/Serialization/KcrFormat.hpp"
+#include "engine/Serializer/ChunkSerializer.hpp"
+#include "engine/Serializer/KcrFormat.hpp"
 #include "engine/Renderer/RendererSettings.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
@@ -23,7 +25,7 @@ namespace kc::engine {
     // region directory (index = localX + localZ * 32) plus a per-chunk "KCH"
     // header, replacing the old "#R"/"#C" tag lines of the text format. The
     // chunk payload itself is unchanged: it is exactly the bytes produced by
-    // ChunkTemplate::serialize.
+    // ChunkSerializer::serialize.
     //
     //   world/regions/r.<regX>.<regZ>.kcr:
     //     KcrHeader
@@ -59,8 +61,8 @@ namespace kc::engine {
     public:
         static constexpr int REGION_SIZE = kcr::REGION_SIZE;      // 32 x 32 chunks per region
 
-        explicit RegionTemplate(DiskLayer& disk, ChunkTemplate& chunkTemplate)
-            : IOTemplateBase(disk), chunk_(chunkTemplate) {}
+        explicit RegionTemplate(DiskLayer& disk)
+            : IOTemplateBase(disk) {}
 
         // Coarse contention counters for the region lock (R4). loadCalls is the
         // number of load() calls; lockWaitNs is the total time spent waiting to
@@ -140,8 +142,8 @@ namespace kc::engine {
             stateFor(k);      // pulls the edit into the region state
             if (!flushRegion(k))
                 LogUtils::error(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR save failed (r.", regionXOfKey(k), ".",
-                                        regionZOfKey(k), ".kcr)"));
+                    "Regions", StringUtils::build("KCR save failed (r.{}.{}.kcr)", regionXOfKey(k),
+                                        regionZOfKey(k)));
         }
 
         void queueSave(int gridX, int gridZ, const std::vector<uint64_t>& data) {
@@ -182,7 +184,6 @@ namespace kc::engine {
             bool dirty = false;
         };
 
-        ChunkTemplate& chunk_;
         std::mutex mutex_;
         std::unordered_map<uint64_t, RegionState> states_;
         std::unordered_map<uint64_t, std::unordered_map<uint32_t, std::vector<char>>> pending_;
@@ -190,13 +191,13 @@ namespace kc::engine {
         std::atomic<uint64_t> loadCalls_{0};
         std::atomic<uint64_t> loadLockWaitNs_{0};
 
-        // Encode a chunk's block grid through the (unchanged) text codec and
+        // Encode a chunk's block grid through the (unchanged) chunk codec and
         // wrap it in a KCH record.
         std::vector<char> makeRecord(int gridX, int gridZ, const std::vector<uint64_t>& data) {
-            std::string text = chunk_.serialize(data);
+            std::string text = ChunkSerializer::serialize(data);
             std::vector<char> payload(text.begin(), text.end());
             return kcr::buildChunkRecord(gridX, gridZ, kcr::CHUNK_STATE_MODIFIED,
-                                         2,
+                                         common::Versions::CHUNK_BINARY_SPARSE_VERSION,
                                          payload);
         }
 
@@ -205,22 +206,19 @@ namespace kc::engine {
             std::vector<char> payload;
             if (!kcr::extractChunkPayload(record, recordSize, gridX, gridZ, payload)) {
                 LogUtils::warn(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR bad chunk record, ignoring (", gridX, ",",
-                                        gridZ, ")"));
+                    "Regions", StringUtils::build("KCR bad chunk record, ignoring ({},{})", gridX,
+                                        gridZ));
                 return {};
             }
-            return chunk_.deserialize(payload);
+            return ChunkSerializer::deserialize(payload);
         }
 
         static uint64_t regionKey(int regX, int regZ) {
-            return (static_cast<uint64_t>(static_cast<int64_t>(regX)) << 32) |
-                   (static_cast<uint64_t>(static_cast<int64_t>(regZ)) & 0xFFFFFFFF);
+            return makeChunkKey(regX, regZ);
         }
 
-        static int regionXOfKey(uint64_t k) { return static_cast<int>(static_cast<int64_t>(k >> 32)); }
-        static int regionZOfKey(uint64_t k) {
-            return static_cast<int>(static_cast<int32_t>(k & 0xFFFFFFFF));
-        }
+        static int regionXOfKey(uint64_t k) { return chunkKeyX(k); }
+        static int regionZOfKey(uint64_t k) { return chunkKeyZ(k); }
 
         static uint64_t regionKeyOfChunk(int gridX, int gridZ) {
             return regionKey(floorDiv(gridX, REGION_SIZE), floorDiv(gridZ, REGION_SIZE));
@@ -240,7 +238,7 @@ namespace kc::engine {
         }
 
         std::string builtPath(int regX, int regZ) {
-            return StringUtils::build("world/regions/r.", regX, ".", regZ, ".kcr");
+            return StringUtils::build("world/regions/r.{}.{}.kcr", regX, regZ);
         }
 
         // Lazily materialize a region (header + directory only, 24 KB), pull its
@@ -272,14 +270,14 @@ namespace kc::engine {
             if (size == 0) return;   // brand-new region
             if (size < kcr::REGION_DATA_OFFSET) {
                 LogUtils::warn(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR too small, ignoring (r.", rX, ".", rZ, ".kcr)"));
+                    "Regions", StringUtils::build("KCR too small, ignoring (r.{}.{}.kcr)", rX, rZ));
                 return;
             }
 
             auto head = readBytes(path, 0, kcr::REGION_DATA_OFFSET);
             if (!head || head->size() < kcr::REGION_DATA_OFFSET) {
                 LogUtils::warn(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR header read failed (r.", rX, ".", rZ, ".kcr)"));
+                    "Regions", StringUtils::build("KCR header read failed (r.{}.{}.kcr)", rX, rZ));
                 return;
             }
 
@@ -287,13 +285,13 @@ namespace kc::engine {
             kcr::KcrHeader h;
             if (!kcr::readRegionHeader(r, h)) {
                 LogUtils::warn(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR bad header, ignoring (r.", rX, ".", rZ, ".kcr)"));
+                    "Regions", StringUtils::build("KCR bad header, ignoring (r.{}.{}.kcr)", rX, rZ));
                 return;
             }
             if (h.regionX != rX || h.regionZ != rZ) {
                 LogUtils::warn(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR region coords mismatch, ignoring (r.", rX, ".",
-                                        rZ, ".kcr)"));
+                    "Regions", StringUtils::build("KCR region coords mismatch, ignoring (r.{}.{}.kcr)", rX,
+                                        rZ));
                 return;
             }
             s.headerOk = true;
@@ -304,8 +302,8 @@ namespace kc::engine {
                 if (!kcr::readDirEntry(r, e, crcOk)) break;
                 if (!crcOk) {
                     LogUtils::warn(ThreadName::Engine,
-                        "Regions", StringUtils::build("KCR directory entry CRC mismatch ", i, " (r.", rX, ".",
-                                            rZ, ".kcr)"));
+                        "Regions", StringUtils::build("KCR directory entry CRC mismatch {} (r.{}.{}.kcr)", i, rX,
+                                            rZ));
                     e = kcr::DirEntry{};
                     continue;
                 }
@@ -316,8 +314,8 @@ namespace kc::engine {
                 if (e.offset < kcr::REGION_DATA_OFFSET || e.offset > size ||
                     e.size > size - e.offset) {
                     LogUtils::warn(ThreadName::Engine,
-                        "Regions", StringUtils::build("KCR bad directory entry ", i, " (r.", rX, ".",
-                                            rZ, ".kcr)"));
+                        "Regions", StringUtils::build("KCR bad directory entry {} (r.{}.{}.kcr)", i, rX,
+                                            rZ));
                     e = kcr::DirEntry{};
                     continue;
                 }
@@ -351,12 +349,10 @@ namespace kc::engine {
             if (base < kcr::REGION_DATA_OFFSET || !s.headerOk) {
                 if (base > kcr::REGION_DATA_OFFSET)
                     LogUtils::warn(ThreadName::Engine,
-                        "Regions", StringUtils::build("KCR invalid header, rebuilding (r.", rX, ".", rZ,
-                                            ".kcr)"));
+                        "Regions", StringUtils::build("KCR invalid header, rebuilding (r.{}.{}.kcr)", rX, rZ));
                 else if (base > 0)
                     LogUtils::warn(ThreadName::Engine,
-                        "Regions", StringUtils::build("KCR truncated, rebuilding (r.", rX, ".", rZ,
-                                            ".kcr)"));
+                        "Regions", StringUtils::build("KCR truncated, rebuilding (r.{}.{}.kcr)", rX, rZ));
                 // The cache is rebuilt with the file: unreadable old slots are gone.
                 s.dir = {};
                 s.presentCount = 0;
@@ -371,7 +367,7 @@ namespace kc::engine {
                 fresh.insert(fresh.end(), kcr::DIRECTORY_SIZE, 0);
                 if (!writeBytes(path, fresh)) {
                     LogUtils::error(ThreadName::Engine,
-                        "Regions", StringUtils::build("KCR cannot create region file (r.", rX, ".", rZ, ".kcr)"));
+                        "Regions", StringUtils::build("KCR cannot create region file (r.{}.{}.kcr)", rX, rZ));
                     return false;
                 }
                 base = kcr::REGION_DATA_OFFSET;
@@ -403,7 +399,7 @@ namespace kc::engine {
             }
             if (!writeBytes(path, base, blob)) {
                 LogUtils::error(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR record append failed (r.", rX, ".", rZ, ".kcr)"));
+                    "Regions", StringUtils::build("KCR record append failed (r.{}.{}.kcr)", rX, rZ));
                 return false;
             }
 
@@ -412,7 +408,7 @@ namespace kc::engine {
             if (!writeBytes(path, kcr::REGION_HEADER_SIZE,
                             kcr::serializeDirectory(s.dir.data(), s.dir.size()))) {
                 LogUtils::error(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR directory update failed (r.", rX, ".", rZ, ".kcr)"));
+                    "Regions", StringUtils::build("KCR directory update failed (r.{}.{}.kcr)", rX, rZ));
                 return false;
             }
             std::vector<char> countBytes;
@@ -420,7 +416,7 @@ namespace kc::engine {
             cw.u32(s.presentCount);
             if (!writeBytes(path, kcr::CHUNK_COUNT_OFFSET, countBytes)) {
                 LogUtils::error(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR header count update failed (r.", rX, ".", rZ, ".kcr)"));
+                    "Regions", StringUtils::build("KCR header count update failed (r.{}.{}.kcr)", rX, rZ));
                 return false;
             }
 
@@ -459,9 +455,8 @@ namespace kc::engine {
                 if (it == states_.end()) break;   // only 'keep' left — nothing to drop
                 if (it->second.dirty && !persistRegion(oldestKey, it->second)) {
                     LogUtils::error(ThreadName::Engine,
-                        "Regions", StringUtils::build("KCR region eviction deferred: save failed (r.",
-                                            regionXOfKey(oldestKey), ".", regionZOfKey(oldestKey),
-                                            ".kcr)"));
+                        "Regions", StringUtils::build("KCR region eviction deferred: save failed (r.{}.{}.kcr)",
+                                            regionXOfKey(oldestKey), regionZOfKey(oldestKey)));
                     break;
                 }
                 states_.erase(it);
@@ -483,15 +478,15 @@ namespace kc::engine {
             }
             if (physical > 0 && physical > live) {
                 LogUtils::info(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR regions: ", regions, " physical=",
+                    "Regions", StringUtils::build("KCR regions: {} physical={} live={} garbage={}", regions,
                                         static_cast<unsigned long long>(physical),
-                                        " live=", static_cast<unsigned long long>(live),
-                                        " garbage=", static_cast<unsigned long long>(physical - live)));
+                                        static_cast<unsigned long long>(live),
+                                        static_cast<unsigned long long>(physical - live)));
             } else if (regions > 0) {
                 LogUtils::info(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR regions: ", regions, " physical=",
+                    "Regions", StringUtils::build("KCR regions: {} physical={} live={}", regions,
                                         static_cast<unsigned long long>(physical),
-                                        " live=", static_cast<unsigned long long>(live)));
+                                        static_cast<unsigned long long>(live)));
             }
         }
     };

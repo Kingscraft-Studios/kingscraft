@@ -4,9 +4,9 @@
 
 namespace kc::engine {
 
-    // Engine identity shown in the startup banner and logs.
+    // Engine identity shown in the startup banner and logs. The version itself
+    // lives in common::Versions.
     constexpr const char* ENGINE_NAME = "Kingscraft Engine";
-    constexpr const char* ENGINE_VERSION = "1.0.0-PreAlpha";
 
     // Some Misc Constants
     constexpr int MAX_FRAMES_IN_FLIGHT = 2;

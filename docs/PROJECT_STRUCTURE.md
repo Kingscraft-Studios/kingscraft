@@ -26,3 +26,9 @@ Rules:
   `common/Platform/Windows` are compiled.
 - Headers live next to their `.cpp` files. Internal folder names (`Core`,
   `Renderer`, `IPC`, ...) are kept from the old tree.
+- Every on-disk format version lives in `common/Versions.hpp` (`Versions`) and
+  every custom-file magic lives beside it (`Magics`). Nothing else declares its
+  own format/magic constants.
+- `engine/Serializer/` owns format encoding/decoding only. The matching
+  `engine/IO/Templates/` classes own paths, staging and disk reads/writes, and
+  delegate the bytes they store to a serializer.

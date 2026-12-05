@@ -1,6 +1,7 @@
 #include "engine/Vulkan/Device.hpp"
 #include "engine/Vulkan/Buffer.hpp"
 #include "engine/Core/Bootstrapper.hpp"
+#include "common/Versions.hpp"
 #include "engine/Cache/Constants/PipelineCacheConstants.hpp"
 
 // std headers
@@ -14,6 +15,7 @@
 #include "engine/Threads/Engine.hpp"
 #include "engine/Threads/InputThread.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/StringUtils.hpp"
 
 namespace kc::engine {
 
@@ -113,8 +115,8 @@ namespace kc::engine {
         vkGetPipelineCacheData(device_, pipelineCache_, &dataSize, blob.data());
 
         PipelineCacheHeader header{};
-        header.magic = PIPELINE_CACHE_MAGIC;
-        header.version = PIPELINE_CACHE_VERSION;
+        header.magic = common::Magics::PIPELINE_CACHE_MAGIC;
+        header.version = common::Versions::PIPELINE_CACHE_VERSION;
 
         header.vendorID = properties.vendorID;
         header.deviceID = properties.deviceID;
@@ -122,7 +124,7 @@ namespace kc::engine {
 
         std::copy(properties.pipelineCacheUUID, properties.pipelineCacheUUID + VK_UUID_SIZE, header.pipelineCacheUUID.begin());
 
-        header.engineVersion = ENGINE_CACHE_VERSION;
+        header.engineVersion = common::Versions::ENGINE_CACHE_VERSION;
 
         MessageBus::Get().send(ThreadName::Engine, [header, blob = std::move(blob)]() {
                 Engine::Get().getCacheManager().getPipelineCache().save(header, blob);
@@ -193,7 +195,7 @@ namespace kc::engine {
         if (deviceCount == 0) {
             throw std::runtime_error("failed to find GPUs with Vulkan support!");
         }
-        LogUtils::info(ThreadName::Renderer, "Vulkan", StringUtils::build("Device Count: ", deviceCount));
+        LogUtils::info(ThreadName::Renderer, "Vulkan", StringUtils::build("Device Count: {}", deviceCount));
         std::vector<VkPhysicalDevice> devices(deviceCount);
         vkEnumeratePhysicalDevices(instance, &deviceCount, devices.data());
 
@@ -241,23 +243,23 @@ namespace kc::engine {
         uint32_t patch = VK_API_VERSION_PATCH(properties.apiVersion);
 
         LogUtils::info(ThreadName::Renderer,
-            "Vulkan", StringUtils::build("Selected GPU: ", deviceName));
+            "Vulkan", StringUtils::build("Selected GPU: {}", deviceName));
 
         LogUtils::info(ThreadName::Renderer,
-            "Vulkan", StringUtils::build("API version: ", major, ".", minor, ".", patch));
+            "Vulkan", StringUtils::build("API version: {}.{}.{}", major, minor, patch));
 
         LogUtils::info(ThreadName::Renderer,
-            "Vulkan", StringUtils::build("Driver: ", driverProperties.driverName,
-                " (", driverProperties.driverInfo, ")"));
+            "Vulkan", StringUtils::build("Driver: {} ({})", driverProperties.driverName,
+                driverProperties.driverInfo));
 
         LogUtils::info(ThreadName::Renderer,
-            "Vulkan", StringUtils::build("Driver Type: ", driverIdToString(driverProperties.driverID)));
+            "Vulkan", StringUtils::build("Driver Type: {}", driverIdToString(driverProperties.driverID)));
 
         LogUtils::info(ThreadName::Renderer,
-            "Vulkan", StringUtils::build("Conformance: ",
-                    static_cast<int>(driverProperties.conformanceVersion.major), ".",
-                    static_cast<int>(driverProperties.conformanceVersion.minor), ".",
-                    static_cast<int>(driverProperties.conformanceVersion.subminor), ".",
+            "Vulkan", StringUtils::build("Conformance: {}.{}.{}.{}",
+                    static_cast<int>(driverProperties.conformanceVersion.major),
+                    static_cast<int>(driverProperties.conformanceVersion.minor),
+                    static_cast<int>(driverProperties.conformanceVersion.subminor),
                     static_cast<int>(driverProperties.conformanceVersion.patch)));
     }
 
@@ -553,15 +555,15 @@ namespace kc::engine {
 
         // Print summary
         LogUtils::info(ThreadName::Renderer,
-            "Vulkan", StringUtils::build("Available Instance Extensions: ", extensionCount));
+            "Vulkan", StringUtils::build("Available Instance Extensions: {}", extensionCount));
 
         LogUtils::info(ThreadName::Renderer,
-            "Vulkan", StringUtils::build("Required Instance Extensions: ", requiredExtensions.size()));
+            "Vulkan", StringUtils::build("Required Instance Extensions: {}", requiredExtensions.size()));
 
         // Validation check
         for (const auto& required : requiredExtensions) {
             if (!available.contains(required)) {
-                throw std::runtime_error(StringUtils::build("Missing Required Vulkan Extension: ", required));
+                throw std::runtime_error(StringUtils::build("Missing Required Vulkan Extension: {}", required));
             }
         }
     }
@@ -585,9 +587,9 @@ namespace kc::engine {
 
         if (requiredExtensions.empty()) {
             LogUtils::info(ThreadName::Renderer,
-                "Vulkan", StringUtils::build("Available Device Extensions: ", extensionCount));
+                "Vulkan", StringUtils::build("Available Device Extensions: {}", extensionCount));
             LogUtils::info(ThreadName::Renderer,
-                "Vulkan", StringUtils::build("Required Device Extensions: ", deviceExtensions.size()));
+                "Vulkan", StringUtils::build("Required Device Extensions: {}", deviceExtensions.size()));
         }
 
         return requiredExtensions.empty();

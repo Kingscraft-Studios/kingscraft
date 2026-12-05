@@ -16,7 +16,7 @@ namespace kc::engine {
     class IOBuiltInTemplates {
     public:
         explicit IOBuiltInTemplates(DiskLayer& disk)
-            : chunkTemplate(disk), regionTemplate(disk, chunkTemplate),
+            : chunkTemplate(disk), regionTemplate(disk),
               worldMetadataTemplate(disk), textureTemplate(disk),
               modelTemplate(disk, textureTemplate), cacheTemplate(disk),
               shaderTemplate(disk), fontTemplate(disk), profilerTemplate(disk) {}

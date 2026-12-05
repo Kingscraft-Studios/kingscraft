@@ -2,6 +2,7 @@
 
 #include "engine/Core/Attributes.hpp"
 #include "engine/Core/World/TerrainGenSettings.hpp"
+#include "common/Versions.hpp"
 #include <cstdint>
 #include <glm/glm.hpp>
 
@@ -41,19 +42,14 @@ namespace kc::engine {
     // match older terrain instead of being stuck with it. The width/depth dials
     // are typical values the carve varies per column (+-30% width, 0.45x..1.55x
     // depth), so they steer the river rather than pin it.
-    constexpr uint32_t WORLD_FORMAT_VERSION = 2;      // line layout of world.kcw
-    constexpr uint32_t GENERATOR_ID = 1;              // which generator made the terrain
-    constexpr uint32_t GENERATOR_VERSION = 4;         // version of that generator
-    constexpr uint32_t BLOCK_REGISTRY_VERSION = 1;    // block table worlds are saved against
-
     // Everything about the world and the player that must survive a restart.
     // world.kcw stores this as text directives; unknown directives are ignored
     // on read, so adding a field later only needs a new tag, not a format bump.
     struct WorldMetadata {
         TerrainGenSettings settings;         // generator config: seed, sea level, terrain shape dials
-        uint32_t generatorId = GENERATOR_ID;
-        uint32_t generatorVersion = GENERATOR_VERSION;
-        uint32_t blockRegistryVersion = BLOCK_REGISTRY_VERSION;
+        uint32_t generatorId = common::Versions::GENERATOR_ID;
+        uint32_t generatorVersion = common::Versions::GENERATOR_VERSION;
+        uint32_t blockRegistryVersion = common::Versions::BLOCK_REGISTRY_VERSION;
         uint64_t worldTime = 0;               // ticks since world creation
 
         // Default spawn sits on a sea-level beach rather than at the old y=15,

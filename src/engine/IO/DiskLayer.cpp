@@ -6,6 +6,7 @@
 
 #include "common/Platform/Path.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/StringUtils.hpp"
 
 namespace kc::engine {
 
@@ -40,7 +41,7 @@ namespace kc::engine {
         if (!std::filesystem::exists(path)) {
             if (missing == MissingFile::Warn)
                 LogUtils::warn(ThreadName::Engine,
-                    "IO", "Unable to Read File: File Doesn't Exist (" + path + ")");
+                    "IO", StringUtils::build("Unable to Read File: File Doesn't Exist ({})", path));
             return std::nullopt;
         }
 
@@ -62,7 +63,7 @@ namespace kc::engine {
         if (!std::filesystem::exists(path)) {
             if (missing == MissingFile::Warn)
                 LogUtils::warn(ThreadName::Engine,
-                    "IO", "Unable to Read File: File Doesn't Exist (" + path + ")");
+                    "IO", StringUtils::build("Unable to Read File: File Doesn't Exist ({})", path));
             return false;
         }
 
@@ -75,7 +76,7 @@ namespace kc::engine {
         if (!std::filesystem::exists(path)) {
             if (missing == MissingFile::Warn)
                 LogUtils::warn(ThreadName::Engine,
-                    "IO", "Unable to Read File: File Doesn't Exist (" + path + ")");
+                    "IO", StringUtils::build("Unable to Read File: File Doesn't Exist ({})", path));
 
             return std::nullopt;
         }
@@ -89,7 +90,7 @@ namespace kc::engine {
         if (!std::filesystem::exists(path)) {
             if (missing == MissingFile::Warn)
                 LogUtils::warn(ThreadName::Engine,
-                    "IO", "Unable to Read File: File Doesn't Exist (" + path + ")");
+                    "IO", StringUtils::build("Unable to Read File: File Doesn't Exist ({})", path));
             return std::nullopt;
         }
 
@@ -143,7 +144,7 @@ namespace kc::engine {
         if (it != files_.end()) {
             if (it->second.getMode() != mode) {
                 throw std::runtime_error(
-                    "File already opened with different mode: " + path
+                    StringUtils::build("File already opened with different mode: {}", path)
                 );
             }
 

@@ -51,7 +51,7 @@ namespace kc::engine {
                 if (!clipReported_) {
                     clipReported_ = true;
                     LogUtils::warn(ThreadName::Renderer,
-                        "UI", StringUtils::build("Label clipped: text \"", text, "\" overflows element bounds"));
+                        "UI", StringUtils::build("Label clipped: text \"{}\" overflows element bounds", text));
                 }
                 break;
             }

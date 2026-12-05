@@ -5,6 +5,7 @@
 #include "engine/Core/World/Location.hpp"
 #include "engine/Core/World/World.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/StringUtils.hpp"
 
 #include <cmath>
 #include <string>
@@ -140,8 +141,8 @@ namespace kc::engine {
 
             reset();   // this sweep is finished; the next request starts fresh
             LogUtils::info(ThreadName::GameLogic,
-                "World", "Spawn placed on dry land at (" + std::to_string(wx) + ", " +
-                std::to_string(surfaceY) + ", " + std::to_string(wz) + ")");
+                "World", StringUtils::build("Spawn placed on dry land at ({}, {}, {})",
+                    wx, surfaceY, wz));
 
             Result result;
             result.status = Status::Placed;
@@ -166,11 +167,9 @@ namespace kc::engine {
                 const int inspected = inspected_;
                 reset();
                 LogUtils::warn(ThreadName::GameLogic,
-                    "World", "No dry land within " + std::to_string(spawnSearchChunks) +
-                    " chunks (" + std::to_string(inspected) +
-                    " loaded chunks inspected); settling on the shallowest water at (" +
-                    std::to_string(wx) + ", " + std::to_string(surfaceY) + ", " +
-                    std::to_string(wz) + ")");
+                    "World", StringUtils::build(
+                        "No dry land within {} chunks ({} loaded chunks inspected); settling on the shallowest water at ({}, {}, {})",
+                        spawnSearchChunks, inspected, wx, surfaceY, wz));
 
                 Result result;
                 result.status = Status::Placed;

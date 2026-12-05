@@ -2,11 +2,10 @@
 
 #include "common/Platform/SystemInfo.hpp"
 #include "common/Platform/Time.hpp"
+#include "common/StringUtils.hpp"
 
 #include <cstddef>
 #include <ctime>
-#include <iomanip>
-#include <sstream>
 #include <string>
 
 namespace kc::common {
@@ -24,13 +23,11 @@ namespace kc::common {
 
         std::string compilerName() {
 #if defined(__clang__)
-            return std::string("Clang ") + __clang_version__;
+            return StringUtils::build("Clang {}", __clang_version__);
 #elif defined(__GNUC__)
-            return std::string("GCC ") + __VERSION__;
+            return StringUtils::build("GCC {}", __VERSION__);
 #elif defined(_MSC_VER)
-            std::ostringstream version;
-            version << "MSVC " << (_MSC_VER / 100) << '.' << (_MSC_VER % 100);
-            return version.str();
+            return StringUtils::build("MSVC {}.{}", _MSC_VER / 100, _MSC_VER % 100);
 #else
             return "Unknown compiler";
 #endif
@@ -67,52 +64,43 @@ namespace kc::common {
 
             const long absolute = offset < 0 ? -offset : offset;
 
-            std::ostringstream value;
-            value << "UTC" << (offset < 0 ? '-' : '+')
-                  << std::setfill('0') << std::setw(2) << absolute / 3600
-                  << ':' << std::setw(2) << (absolute % 3600) / 60;
-            return value.str();
+            return StringUtils::build("UTC{}{:02}:{:02}", offset < 0 ? '-' : '+',
+                                       absolute / 3600, (absolute % 3600) / 60);
         }
 
         std::string sessionTime() {
             const std::time_t now = std::time(nullptr);
-
-            std::tm local{};
-            platform::localTime(now, local);
-
-            char date[32]{};
-            std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M:%S", &local);
+            const std::string date =
+                platform::formatLocalTime(now, platform::DATE_TIME_FORMAT);
 
             const std::string offset = utcOffset(now);
-            return offset.empty() ? std::string(date)
-                                  : std::string(date) + " " + offset;
+            return offset.empty() ? date : StringUtils::build("{} {}", date, offset);
         }
 
         std::string field(const char* label, std::string_view value) {
-            std::ostringstream line;
-            line << "  " << std::left << std::setw(labelWidth) << label << value;
-            return line.str();
+            return StringUtils::build("  {:<{}}{}", label, labelWidth, value);
         }
     }
 
     std::string formatStartupHeader(const StartupHeaderInfo& info) {
         const platform::SystemInfo system = platform::systemInfo();
         const std::string architecture = architectureName(system);
+        const std::string separator(bannerWidth, '=');
 
-        std::ostringstream banner;
-        banner << std::string(bannerWidth, '=') << '\n';
-        banner << "  " << info.applicationName << '\n';
-        banner << std::string(bannerWidth, '-') << '\n';
-        banner << field("Version", info.version) << '\n';
-        banner << field("Build", buildConfiguration() + " (" + compilerName() +
-                                     ", " + architecture + ")") << '\n';
-        banner << field("Platform", system.osName + " " + system.osVersion) << '\n';
-        banner << field("Session", sessionTime()) << '\n';
-        banner << field("Process", info.process) << '\n';
-        banner << field("IPC", info.ipcEndpoint) << '\n';
-        banner << field("Log File", info.logFile) << '\n';
-        banner << std::string(bannerWidth, '=');
-        return banner.str();
+        return StringUtils::build(
+            "{}\n  {}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+            separator,
+            info.applicationName,
+            std::string(bannerWidth, '-'),
+            field("Version", info.version),
+            field("Build", StringUtils::build("{} ({}, {})", buildConfiguration(),
+                                               compilerName(), architecture)),
+            field("Platform", StringUtils::build("{} {}", system.osName, system.osVersion)),
+            field("Session", sessionTime()),
+            field("Process", info.process),
+            field("IPC", info.ipcEndpoint),
+            field("Log File", info.logFile),
+            separator);
     }
 
 } // namespace kc::common

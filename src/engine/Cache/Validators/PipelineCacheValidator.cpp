@@ -1,5 +1,7 @@
 #include "engine/Cache/Validators/PipelineCacheValidator.hpp"
 
+#include "common/Versions.hpp"
+
 #include "engine/Cache/Constants/PipelineCacheConstants.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
@@ -8,19 +10,19 @@ namespace kc::engine {
     bool PipelineCacheValidator::validate(const PipelineCacheHeader& header) {
 
         // validate the Magic
-        if (header.magic != PIPELINE_CACHE_MAGIC) {
-            LogUtils::error(ThreadName::Engine, "Pipeline Cache", StringUtils::build("Failed: Invalid Magic. Expected: ", PIPELINE_CACHE_MAGIC));
+        if (header.magic != common::Magics::PIPELINE_CACHE_MAGIC) {
+            LogUtils::error(ThreadName::Engine, "Pipeline Cache", StringUtils::build("Failed: Invalid Magic. Expected: {}", common::Magics::PIPELINE_CACHE_MAGIC));
             return false;
         }
 
         // validate the Pipeline Version
-        if (header.version != PIPELINE_CACHE_VERSION) {
-            LogUtils::error(ThreadName::Engine, "Pipeline Cache", StringUtils::build("Failed: Cache Version Mismatch. Expected: ", PIPELINE_CACHE_VERSION));
+        if (header.version != common::Versions::PIPELINE_CACHE_VERSION) {
+            LogUtils::error(ThreadName::Engine, "Pipeline Cache", StringUtils::build("Failed: Cache Version Mismatch. Expected: {}", common::Versions::PIPELINE_CACHE_VERSION));
             return false;
         }
 
-        if (header.engineVersion != ENGINE_CACHE_VERSION) {
-            LogUtils::error(ThreadName::Engine, "Pipeline Cache", StringUtils::build("Failed: Engine Version Mismatch. Expected: ", ENGINE_CACHE_VERSION));
+        if (header.engineVersion != common::Versions::ENGINE_CACHE_VERSION) {
+            LogUtils::error(ThreadName::Engine, "Pipeline Cache", StringUtils::build("Failed: Engine Version Mismatch. Expected: {}", common::Versions::ENGINE_CACHE_VERSION));
             return false;
         }
 
@@ -59,9 +61,8 @@ namespace kc::engine {
         }
 
         LogUtils::info(ThreadName::Engine, "Pipeline Cache", StringUtils::build(
-            "Validation passed (Device ", validator.deviceName,
-            ", Driver ", validator.driverName,
-            "), reusing cached pipelines."));
+            "Validation passed (Device {}, Driver {}), reusing cached pipelines.",
+            validator.deviceName, validator.driverName));
         return true;
     }
 }

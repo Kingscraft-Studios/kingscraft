@@ -15,6 +15,7 @@
 #include "common/IPC/Messages/ControlMessages.hpp"
 #include "engine/Threads/InputThread.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/StringUtils.hpp"
 
 #include <utility>
 
@@ -88,7 +89,7 @@ namespace kc::engine {
             try {
                 loop_.run();
             } catch (const std::exception& error) {
-                LogUtils::error(ThreadName::Engine, "Core", "KCLink failure: " + std::string(error.what()));
+                LogUtils::error(ThreadName::Engine, "Core", StringUtils::build("KCLink failure: {}", error.what()));
                 handleDisconnect(link::DisconnectReason::PeerLost);
             }
             return;
@@ -125,8 +126,8 @@ namespace kc::engine {
         }
 
         LogUtils::warn(ThreadName::Engine, "Core",
-                       "Unexpected KCLink message: " +
-                           std::string(decoded->typeName()));
+                       StringUtils::build("Unexpected KCLink message: {}",
+                           decoded->typeName()));
     }
 
     void Engine::handleDisconnect(link::DisconnectReason reason) {

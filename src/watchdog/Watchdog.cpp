@@ -1,4 +1,5 @@
 #include "watchdog/Watchdog.hpp"
+#include "common/StringUtils.hpp"
 
 #include "watchdog/GameEngineProcess.hpp"
 #include "common/IPC/KCLinkMessage.hpp"
@@ -15,6 +16,7 @@
 #include <utility>
 
 namespace kc::watchdog {
+    using common::StringUtils;
 
     struct Watchdog::Context {
         link::EventLoop loop;
@@ -100,8 +102,8 @@ namespace kc::watchdog {
             return;
         }
 
-        WatchdogLog::warn(std::string("Unexpected message from Game Engine: ") +
-                          std::string(decoded->typeName()));
+        WatchdogLog::warn(StringUtils::build("Unexpected message from Game Engine: {}",
+                          decoded->typeName()));
     }
 
     void Watchdog::onRequest(Context& context, link::Connection& connection,
@@ -120,8 +122,8 @@ namespace kc::watchdog {
             return;
         }
 
-        WatchdogLog::warn(std::string("Unexpected request from Game Engine: ") +
-                          std::string(decoded->typeName()));
+        WatchdogLog::warn(StringUtils::build("Unexpected request from Game Engine: {}",
+                          decoded->typeName()));
     }
 
     void Watchdog::onDisconnect(Context& context, link::DisconnectReason reason) {

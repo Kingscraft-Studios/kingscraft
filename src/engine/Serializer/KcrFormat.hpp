@@ -1,7 +1,8 @@
 #pragma once
 
-#include "common/Serialization/BinaryReader.hpp"
-#include "common/Serialization/BinaryWriter.hpp"
+#include "common/IO/BinaryReader.hpp"
+#include "common/IO/BinaryWriter.hpp"
+#include "common/Versions.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -24,12 +25,6 @@ namespace kc::engine::kcr {
     //
     // All fields are explicit little-endian; nothing is a raw struct dump.
 
-    inline constexpr char REGION_MAGIC[4] = {'K', 'C', 'R', 0x01};
-    inline constexpr char CHUNK_MAGIC[4]  = {'K', 'C', 'H', 0x01};
-
-    inline constexpr uint16_t REGION_FORMAT_VERSION = 1;
-    inline constexpr uint16_t CHUNK_FORMAT_VERSION  = 1;
-
     inline constexpr int REGION_SIZE  = 32;                              // 32 x 32 chunks
     inline constexpr int CHUNK_STRIDE = REGION_SIZE * REGION_SIZE;       // 1024 slots
 
@@ -46,7 +41,7 @@ namespace kc::engine::kcr {
     inline constexpr std::size_t REGION_DATA_OFFSET = REGION_HEADER_SIZE + DIRECTORY_SIZE;
 
     struct KcrHeader {
-        uint16_t version = REGION_FORMAT_VERSION;
+        uint16_t version = common::Versions::REGION_FORMAT_VERSION;
         int32_t  regionX = 0;
         int32_t  regionZ = 0;
         uint32_t chunkCount = 0;
@@ -60,7 +55,7 @@ namespace kc::engine::kcr {
     };
 
     struct KchHeader {
-        uint16_t version = CHUNK_FORMAT_VERSION;
+        uint16_t version = common::Versions::CHUNK_FORMAT_VERSION;
         int32_t  chunkX = 0;
         int32_t  chunkZ = 0;
         uint8_t  state = 0;
@@ -70,7 +65,7 @@ namespace kc::engine::kcr {
     };
 
     inline void writeRegionHeader(common::BinaryWriter& w, const KcrHeader& h) {
-        w.magic(REGION_MAGIC, 4);
+        w.magic(common::Magics::REGION_MAGIC, 4);
         w.u16(h.version);
         w.i32(h.regionX);
         w.i32(h.regionZ);
@@ -82,8 +77,8 @@ namespace kc::engine::kcr {
     inline bool readRegionHeader(common::BinaryReader& r, KcrHeader& h) {
         char magic[4];
         if (!r.bytes(magic, 4)) return false;
-        if (std::memcmp(magic, REGION_MAGIC, 4) != 0) return false;
-        if (!r.u16(h.version) || h.version != REGION_FORMAT_VERSION) return false;
+        if (std::memcmp(magic, common::Magics::REGION_MAGIC, 4) != 0) return false;
+        if (!r.u16(h.version) || h.version != common::Versions::REGION_FORMAT_VERSION) return false;
         if (!r.i32(h.regionX)) return false;
         if (!r.i32(h.regionZ)) return false;
         if (!r.u32(h.chunkCount)) return false;
@@ -107,12 +102,14 @@ namespace kc::engine::kcr {
     }
 
     inline uint32_t dirEntryCrc(uint64_t offset, uint32_t size, uint32_t rawSize, uint8_t flags) {
-        unsigned char buf[17];
-        for (int i = 0; i < 8; ++i) buf[i]      = static_cast<unsigned char>((offset  >> (8 * i)) & 0xFF);
-        for (int i = 0; i < 4; ++i) buf[8 + i]  = static_cast<unsigned char>((size    >> (8 * i)) & 0xFF);
-        for (int i = 0; i < 4; ++i) buf[12 + i] = static_cast<unsigned char>((rawSize >> (8 * i)) & 0xFF);
-        buf[16] = flags;
-        return crc32(buf, sizeof(buf));
+        std::vector<char> buf;
+        buf.reserve(17);
+        common::BinaryWriter w(buf);
+        w.u64(offset);
+        w.u32(size);
+        w.u32(rawSize);
+        w.u8(flags);
+        return crc32(buf.data(), buf.size());
     }
 
     inline void writeDirEntry(common::BinaryWriter& w, const DirEntry& e) {
@@ -158,16 +155,16 @@ namespace kc::engine::kcr {
         return out;
     }
 
-    // Build a complete chunk record (KCH header + text payload) from the bytes
-    // produced by ChunkTemplate::serialize.
+    // Build a complete chunk record (KCH header + chunk payload) from the bytes
+    // produced by ChunkSerializer::serialize.
     inline std::vector<char> buildChunkRecord(int32_t gx, int32_t gz, uint8_t state,
                                               uint16_t payloadVersion,
                                               const std::vector<char>& payload) {
         std::vector<char> out;
         out.reserve(CHUNK_HEADER_SIZE + payload.size());
         common::BinaryWriter w(out);
-        w.magic(CHUNK_MAGIC, 4);
-        w.u16(CHUNK_FORMAT_VERSION);
+        w.magic(common::Magics::CHUNK_MAGIC, 4);
+        w.u16(common::Versions::CHUNK_FORMAT_VERSION);
         w.i32(gx);
         w.i32(gz);
         w.u8(state);
@@ -190,8 +187,8 @@ namespace kc::engine::kcr {
         char magic[4];
         KchHeader h;
         if (!r.bytes(magic, 4)) return false;
-        if (std::memcmp(magic, CHUNK_MAGIC, 4) != 0) return false;
-        if (!r.u16(h.version) || h.version != CHUNK_FORMAT_VERSION) return false;
+        if (std::memcmp(magic, common::Magics::CHUNK_MAGIC, 4) != 0) return false;
+        if (!r.u16(h.version) || h.version != common::Versions::CHUNK_FORMAT_VERSION) return false;
         if (!r.i32(h.chunkX) || !r.i32(h.chunkZ)) return false;
         if (!r.u8(h.state)) return false;
         if (!r.u8(h.flags)) return false;

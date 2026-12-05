@@ -2,8 +2,8 @@
 
 #include <KCLink/Message.hpp>
 
-#include "common/Serialization/BinaryReader.hpp"
-#include "common/Serialization/BinaryWriter.hpp"
+#include "common/IO/BinaryReader.hpp"
+#include "common/IO/BinaryWriter.hpp"
 
 #include <cstdint>
 #include <memory>

@@ -1,5 +1,7 @@
 #include "engine/IO/Templates/IOTemplateBase.hpp"
 
+#include "engine/Util/StringUtils.hpp"
+
 namespace kc::engine {
     IOTemplateBase::IOTemplateBase(DiskLayer& disk) : disk_(disk) {}
 
@@ -37,16 +39,7 @@ namespace kc::engine {
     }
 
     std::vector<std::string> IOTemplateBase::splitLines(const std::string& text) {
-        std::vector<std::string> lines;
-        size_t pos = 0;
-        while (pos <= text.size()) {
-            size_t eol = text.find('\n', pos);
-            std::string line = (eol == std::string::npos) ? text.substr(pos) : text.substr(pos, eol - pos);
-            if (!line.empty()) lines.push_back(line);
-            if (eol == std::string::npos) break;
-            pos = eol + 1;
-        }
-        return lines;
+        return StringUtils::splitLines(text);
     }
 
     std::string IOTemplateBase::joinLines(const std::vector<std::string>& lines) {

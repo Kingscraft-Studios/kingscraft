@@ -1,4 +1,6 @@
 #pragma once
+#include "common/FileArchive.hpp"
+#include "engine/Util/StringUtils.hpp"
 #include "engine/IO/Templates/IOTemplateBase.hpp"
 
 #include <string>
@@ -10,7 +12,8 @@ namespace kc::engine {
 
     // Persists profiling reports next to the executable. The newest capture is
     // always profiler/latest.txt; every older capture is rotated to
-    // profiler/<date>_<time>.txt when the next one is written.
+    // profiler/<date>.txt (with a _N suffix on same-day collisions) when the
+    // next one is written.
     class ProfilerTemplate final : public IOTemplateBase {
     public:
         explicit ProfilerTemplate(DiskLayer& disk) : IOTemplateBase(disk) {}
@@ -19,7 +22,7 @@ namespace kc::engine {
             const std::string latest = path("latest.txt");
 
             if (disk_.exists(latest)) {
-                const std::string timestamp = TimeUtil::getCurrentSystemTime(TimeFormat::File);
+                const std::string timestamp = TimeUtil::getCurrentFileTimestamp();
                 const std::string archived = archivedPath(latest, timestamp);
                 disk_.rename(latest, archived);
             }
@@ -31,21 +34,17 @@ namespace kc::engine {
 
     private:
         static std::string path(const std::string& filename) {
-            return DiskLayer::executableDirectory() + "/" + DIRECTORY + "/" + filename;
+            return StringUtils::build("{}/{}/{}", DiskLayer::executableDirectory(), DIRECTORY, filename);
         }
 
         std::string archivedPath(const std::string& latest, const std::string& fallbackTimestamp) const {
             std::string timestamp = fallbackTimestamp;
             if (auto modified = disk_.lastWriteTime(latest))
-                timestamp = TimeUtil::format(*modified, TimeFormat::File);
+                timestamp = TimeUtil::formatFileTimestamp(*modified);
 
-            std::string candidate = path(timestamp + ".txt");
-            if (!disk_.exists(candidate)) return candidate;
-
-            for (int suffix = 1; ; ++suffix) {
-                candidate = path(timestamp + "-" + std::to_string(suffix) + ".txt");
-                if (!disk_.exists(candidate)) return candidate;
-            }
+            return common::uniqueArchivePath(
+                StringUtils::build("{}/{}", DiskLayer::executableDirectory(), DIRECTORY),
+                timestamp, ".txt", '_').string();
         }
 
         static constexpr const char* DIRECTORY = "profiler";

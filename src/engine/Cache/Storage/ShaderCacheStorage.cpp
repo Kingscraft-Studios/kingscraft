@@ -1,5 +1,6 @@
 #include "engine/Cache/Storage/ShaderCacheStorage.hpp"
 
+#include "common/Versions.hpp"
 #include "engine/Cache/Constants/ShaderCacheConstants.hpp"
 #include "engine/Threads/IO.hpp"
 #include <stdexcept>
@@ -12,7 +13,7 @@ namespace kc::engine {
 
     namespace {
         std::string makeKey(const std::string& name, ShaderStage stage) {
-            return StringUtils::toLower(name) + "-" + shaderStageSuffix(stage);
+            return StringUtils::build("{}-{}", StringUtils::toLower(name), shaderStageSuffix(stage));
         }
 
         std::string hexDigest(const std::array<uint8_t, 16>& d) {
@@ -33,8 +34,8 @@ namespace kc::engine {
         const auto sources = shaderTemplate.listSources(SHADER_SOURCE_DIR, true);
 
         LogUtils::info(ThreadName::Engine,
-            "Shaders", StringUtils::build("Discovering shaders in ", SHADER_SOURCE_DIR,
-                                 " (", sources.size(), sources.size() == 1 ? " source)" : " sources)"));
+            "Shaders", StringUtils::build("Discovering shaders in {} ({} {})", SHADER_SOURCE_DIR,
+                                 sources.size(), sources.size() == 1 ? "source" : "sources"));
 
         std::size_t compiled = 0;
         std::size_t cached = 0;
@@ -44,27 +45,27 @@ namespace kc::engine {
             const auto stage = ShaderCompiler::stageFromExtension(rel);
             if (!stage) {
                 LogUtils::error(ThreadName::Engine,
-                    "Shaders", StringUtils::build("Unsupported shader extension: ", rel));
+                    "Shaders", StringUtils::build("Unsupported shader extension: {}", rel));
                 ++failed;
                 continue;
             }
 
             const std::string name  = StringUtils::toLower(PathUtils::stem(PathUtils::basename(rel)));
             const std::string key   = makeKey(name, *stage);
-            const std::string sourcePath = std::string(SHADER_SOURCE_DIR) + "/" + rel;
-            const std::string cacheName  = std::string(SHADER_CACHE_DIR) + "/" + key + SHADER_CACHE_FILE_EXTENSION;
+            const std::string sourcePath = StringUtils::build("{}/{}", SHADER_SOURCE_DIR, rel);
+            const std::string cacheName  = StringUtils::build("{}/{}{}", SHADER_CACHE_DIR, key, SHADER_CACHE_FILE_EXTENSION);
 
             if (shaders.contains(key)) {
                 LogUtils::error(ThreadName::Engine,
-                    "Shaders", StringUtils::build("Duplicate shader name '", key,
-                                         "' (from ", rel, "); aborting startup"));
-                throw std::runtime_error("ShaderCache: duplicate shader name: " + key);
+                    "Shaders", StringUtils::build("Duplicate shader name '{}' (from {}); aborting startup",
+                                         key, rel));
+                throw std::runtime_error(StringUtils::build("ShaderCache: duplicate shader name: {}", key));
             }
 
             auto bytes = shaderTemplate.load(sourcePath);
             if (bytes.empty()) {
                 LogUtils::error(ThreadName::Engine,
-                    "Shaders", StringUtils::build("Failed to read source ", sourcePath));
+                    "Shaders", StringUtils::build("Failed to read source {}", sourcePath));
                 ++failed;
                 continue;
             }
@@ -75,8 +76,8 @@ namespace kc::engine {
             std::vector<char> spv;
             if (loadCached(key, cacheName, hash, spv)) {
                 LogUtils::info(ThreadName::Engine,
-                    "Shaders", StringUtils::build(key, " up to date (cached, ",
-                                         spv.size(), " bytes)"));
+                    "Shaders", StringUtils::build("{} up to date (cached, {} bytes)",
+                                         key, spv.size()));
                 shaders[key] = std::move(spv);
                 ++cached;
                 continue;
@@ -89,23 +90,23 @@ namespace kc::engine {
             }
 
             ShaderCacheHeader header{};
-            header.magic = SHADER_CACHE_MAGIC;
-            header.version = SHADER_CACHE_VERSION;
+            header.magic = common::Magics::SHADER_CACHE_MAGIC;
+            header.version = common::Versions::SHADER_CACHE_VERSION;
             header.sourceHash = hash;
 
             IO::Get().getBuiltinTemplates().getCacheTemplate().write(cacheName, header, *compiledSpv);
 
             LogUtils::info(ThreadName::Engine,
-                "Shaders", StringUtils::build("Compiled ", key, " (", compiledSpv->size(),
-                                     " bytes SPIR-V, hash ", hexDigest(hash), ")"));
+                "Shaders", StringUtils::build("Compiled {} ({} bytes SPIR-V, hash {})", key,
+                                     compiledSpv->size(), hexDigest(hash)));
             shaders[key] = std::move(*compiledSpv);
             ++compiled;
         }
 
         LogUtils::info(ThreadName::Engine,
-            "Shaders", StringUtils::build("Ready: ", shaders.size(),
-                                 shaders.size() == 1 ? " shader (" : " shaders (",
-                                 compiled, " compiled, ", cached, " cached, ", failed, " failed)"));
+            "Shaders", StringUtils::build("Ready: {} {}{} compiled, {} cached, {} failed)",
+                                 shaders.size(), shaders.size() == 1 ? "shader (" : "shaders (",
+                                 compiled, cached, failed));
     }
 
     bool ShaderCacheStorage::has(const std::string& name, ShaderStage stage) const {
@@ -117,8 +118,8 @@ namespace kc::engine {
         const auto it = shaders.find(key);
         if (it == shaders.end()) {
             LogUtils::error(ThreadName::Engine,
-                "Shaders", StringUtils::build("Shader not loaded: ", key));
-            throw std::runtime_error("ShaderCache: shader not loaded: " + key);
+                "Shaders", StringUtils::build("Shader not loaded: {}", key));
+            throw std::runtime_error(StringUtils::build("ShaderCache: shader not loaded: {}", key));
         }
         return it->second;
     }
@@ -135,14 +136,14 @@ namespace kc::engine {
 
         if (!validator_.validate(header, hash)) {
             LogUtils::info(ThreadName::Engine,
-                "Shaders", StringUtils::build(key, " stale; recompiling"));
+                "Shaders", StringUtils::build("{} stale; recompiling", key));
             return false;
         }
 
-        auto payload = cacheTemplate.readPayload(cacheName, sizeof(ShaderCacheHeader), MissingFile::Ignore);
+        auto payload = cacheTemplate.readPayload(cacheName, ShaderCacheHeader::kSerializedSize, MissingFile::Ignore);
         if (!payload || payload->empty()) {
             LogUtils::warn(ThreadName::Engine,
-                "Shaders", StringUtils::build(cacheName, " payload missing/empty; recompiling"));
+                "Shaders", StringUtils::build("{} payload missing/empty; recompiling", cacheName));
             return false;
         }
 

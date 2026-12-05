@@ -1,43 +1,30 @@
 #include "watchdog/WatchdogLog.hpp"
+#include "common/StringUtils.hpp"
 
+#include "common/FileArchive.hpp"
 #include "common/Logging/LogHeader.hpp"
 #include "common/Platform/FileMetadata.hpp"
 #include "common/Platform/Ipc.hpp"
 #include "common/Platform/Process.hpp"
 
 #include <ctime>
-#include <iomanip>
 #include <iostream>
-#include <sstream>
 #include <string>
 #include <system_error>
 
 namespace kc::watchdog {
+    using common::StringUtils;
     namespace {
         constexpr const char* logDirectory = "logs";
         constexpr const char* latestName = "latest.log";
 
         std::string formatTimestamp(std::time_t time) {
-            std::tm local{};
-            common::platform::localTime(time, local);
-
-            char buffer[32];
-            std::strftime(buffer, sizeof(buffer), "%Y-%m-%d_%H-%M-%S", &local);
-            return buffer;
+            return common::platform::formatLocalTime(
+                time, common::platform::FILE_TIMESTAMP_FORMAT);
         }
 
         std::filesystem::path archivePath(const std::string& timestamp) {
-            std::filesystem::path archive =
-                std::filesystem::path(logDirectory) / (timestamp + ".log");
-
-            std::error_code error;
-            for (unsigned suffix = 1; std::filesystem::exists(archive, error); ++suffix) {
-                error.clear();
-                archive = std::filesystem::path(logDirectory) /
-                          (timestamp + "_" + std::to_string(suffix) + ".log");
-            }
-
-            return archive;
+            return common::uniqueArchivePath(logDirectory, timestamp, ".log", '_');
         }
     }
 
@@ -60,7 +47,7 @@ namespace kc::watchdog {
         std::filesystem::create_directories(directory(), error);
         if (error) {
             std::cerr << formatLine(
-                common::ERROR, "Could not create logs directory: " + error.message())
+                common::ERROR, StringUtils::build("Could not create logs directory: {}", error.message()))
                       << std::endl;
             return;
         }
@@ -85,7 +72,7 @@ namespace kc::watchdog {
     void WatchdogLog::writeStartupHeader(std::string_view applicationName,
                                          std::string_view version) {
         const std::string process =
-            std::string("Watchdog ") + std::to_string(common::platform::currentProcessId());
+            StringUtils::build("Watchdog {}", common::platform::currentProcessId());
 
         std::error_code error;
         const std::filesystem::path absolute =
@@ -143,19 +130,17 @@ namespace kc::watchdog {
         std::filesystem::rename(latest, archive, error);
         if (error) {
             std::cerr << formatLine(
-                common::ERROR, "Could not rotate logs/latest.log: " + error.message())
+                common::ERROR, StringUtils::build("Could not rotate logs/latest.log: {}", error.message()))
                       << std::endl;
         }
     }
 
     std::string WatchdogLog::formatLine(common::LogLevel level, std::string_view message) {
-        std::ostringstream uptime;
         const auto elapsedNs = common::platform::monotonicNanoseconds() - startNanos_;
-        uptime << std::fixed << std::setprecision(3)
-               << (static_cast<double>(elapsedNs) / 1000000000.0);
+        const double seconds = static_cast<double>(elapsedNs) / 1000000000.0;
 
-        return std::string("[") + uptime.str() + "/" + common::logLevelName(level) +
-               "] [Watchdog] " + std::string(message);
+        return StringUtils::build("[{:.3f}/{}] [Watchdog] {}", seconds,
+                                   common::logLevelName(level), message);
     }
 
     void WatchdogLog::info(std::string_view message) {

@@ -1,4 +1,5 @@
 #include "engine/UI/Overlay/UiHotbarOverlay.hpp"
+#include "engine/Util/StringUtils.hpp"
 #include "engine/UI/UiWrapper.hpp"
 #include "engine/UI/Engine/UiStyle.hpp"
 #include "engine/Core/Blocks/Blocks.hpp"
@@ -93,23 +94,23 @@ namespace kc::engine {
             slots_[i].setAnchor({0.5f, 1.0f}, {offsetX, -SLOT_SIZE - BOTTOM_MARGIN});
             slots_[i].setSize({SLOT_SIZE, SLOT_SIZE});
             slots_[i].setStyleIndex(slotStyle_.index());
-            slots_[i].setName("HotbarSlot_" + std::to_string(i));
+            slots_[i].setName(StringUtils::build("HotbarSlot_{}", i));
             group_.add(&slots_[i]);
 
             slotIcons_[i].setAnchor({0.5f, 1.0f}, {offsetX + 2, -SLOT_SIZE - BOTTOM_MARGIN + 2});
             slotIcons_[i].setSize({SLOT_SIZE - 4, SLOT_SIZE - 4});
             slotIcons_[i].setStyleIndex(iconStyles_[i].index());
-            slotIcons_[i].setName("HotbarIcon_" + std::to_string(i));
+            slotIcons_[i].setName(StringUtils::build("HotbarIcon_{}", i));
             group_.add(&slotIcons_[i]);
 
             slotNumbers_[i].setAnchor({0.5f, 1.0f}, {offsetX + 4, -SLOT_SIZE - BOTTOM_MARGIN + 4});
             slotNumbers_[i].setSize({16, 16});
-            slotNumbers_[i].setText(std::to_string((i + 1) % 10));
+            slotNumbers_[i].setText(StringUtils::build("{}", (i + 1) % 10));
             slotNumbers_[i].setFont("default");
             slotNumbers_[i].setFontSize(12.0f);
             slotNumbers_[i].setColor({1.0f, 1.0f, 1.0f, 0.7f});
             slotNumbers_[i].setStyleIndex(slotStyle_.index());
-            slotNumbers_[i].setName("HotbarNum_" + std::to_string(i));
+            slotNumbers_[i].setName(StringUtils::build("HotbarNum_{}", i));
             group_.add(&slotNumbers_[i]);
         }
 

@@ -3,6 +3,7 @@
 #include "engine/Core/Runtime.hpp"
 #include "engine/Event/detail/CurrentThread.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/StringUtils.hpp"
 
 namespace kc::engine {
     void WorkerPool::start() {
@@ -90,7 +91,7 @@ namespace kc::engine {
                 try {
                     task();
                 } catch (const std::exception& e) {
-                    LogUtils::error(ThreadName::Worker, "Worker Pool", "Worker task threw: " + std::string(e.what()));
+                    LogUtils::error(ThreadName::Worker, "Worker Pool", StringUtils::build("Worker task threw: {}", e.what()));
                 } catch (...) {
                     LogUtils::error(ThreadName::Worker, "Worker Pool", "Worker task threw an unknown exception");
                 }

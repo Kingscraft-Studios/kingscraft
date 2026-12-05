@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include "engine/Util/StringUtils.hpp"
 #include <array>
 #include <cmath>
 #include <string>
@@ -964,7 +965,7 @@ namespace kc::engine {
         int riverStencil_ = 4;
 
         int addNoise(const PositionalRandomFactory& rootFactory, const std::string& id) {
-            const std::unique_ptr<RandomSource> seeded = rootFactory.fromHashOf("minecraft:" + id);
+            const std::unique_ptr<RandomSource> seeded = rootFactory.fromHashOf(StringUtils::build("minecraft:{}", id));
             NormalNoise noise(parameters(id));
             noise.create(*seeded);
             return graph.addNoise(std::move(noise));

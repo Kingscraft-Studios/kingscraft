@@ -1,4 +1,5 @@
 #include "common/Platform/SystemInfo.hpp"
+#include "common/StringUtils.hpp"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -18,9 +19,8 @@ namespace kc::common::platform {
                     OSVERSIONINFOW info{};
                     info.dwOSVersionInfoSize = sizeof(info);
                     if (function(&info) == 0) {
-                        return std::to_string(info.dwMajorVersion) + "." +
-                               std::to_string(info.dwMinorVersion) + " (build " +
-                               std::to_string(info.dwBuildNumber) + ")";
+                        return StringUtils::build("{}.{} (build {})",
+                               info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber);
                     }
                 }
             }

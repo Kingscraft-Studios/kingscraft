@@ -8,10 +8,6 @@
 
 namespace kc::engine {
 
-enum class TimeFormat {
-    Console,
-    File
-};
 class TimeUtil {
 public:
     using Clock = std::chrono::steady_clock;
@@ -63,28 +59,15 @@ public:
         return duration<float>(now() - startTime).count();
     }
 
-    static std::string getCurrentSystemTime(TimeFormat mode) {
-        return format(std::chrono::system_clock::now(), mode);
+    // Date-only timestamp used for archived files (e.g. "2026-12-05").
+    static std::string getCurrentFileTimestamp() {
+        return formatFileTimestamp(std::chrono::system_clock::now());
     }
 
-    static std::string format(std::chrono::system_clock::time_point timePoint, TimeFormat mode) {
-        time_t now_time = std::chrono::system_clock::to_time_t(timePoint);
-
-        std::tm tm{};
-        common::platform::localTime(now_time, tm);
-
-        char buffer[64];
-
-        switch (mode) {
-            case TimeFormat::Console:
-                std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", &tm);
-                break;
-            case TimeFormat::File:
-                std::strftime(buffer, sizeof(buffer), "%Y-%m-%d_%H-%M-%S", &tm);
-                break;
-        }
-
-        return std::string(buffer);
+    static std::string formatFileTimestamp(std::chrono::system_clock::time_point timePoint) {
+        const std::time_t time = std::chrono::system_clock::to_time_t(timePoint);
+        return common::platform::formatLocalTime(
+            time, common::platform::FILE_TIMESTAMP_FORMAT);
     }
 
     static bool isInitialized() {

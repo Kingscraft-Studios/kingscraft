@@ -60,9 +60,9 @@ namespace kc::engine {
 
                 const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
 
-                LogUtils::info(ThreadName::Worker, "Registry", StringUtils::build("Registry reload completed in ", elapsed, "ms."));
+                LogUtils::info(ThreadName::Worker, "Registry", StringUtils::build("Registry reload completed in {}ms.", elapsed));
             } catch (const std::runtime_error& e) {
-                LogUtils::error(ThreadName::Worker, "Registry", StringUtils::build("Registry reload failed: ", e.what()));
+                LogUtils::error(ThreadName::Worker, "Registry", StringUtils::build("Registry reload failed: {}", e.what()));
             } catch (...) {
                 LogUtils::error(ThreadName::Worker, "Registry", "Registry reload failed with an unknown exception.");
             }

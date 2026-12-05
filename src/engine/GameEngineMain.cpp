@@ -7,6 +7,7 @@
 #include "engine/Threads/Engine.hpp"
 #include "engine/Threads/IO.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/StringUtils.hpp"
 
 #include <exception>
 #include <stdexcept>
@@ -21,7 +22,7 @@ namespace kc::engine {
             connection = client.connect(ipcPath);
         } catch (const std::exception& error) {
             throw std::runtime_error(
-                std::string("[Game Engine] KCLink connect failed: ") + error.what());
+                StringUtils::build("[Game Engine] KCLink connect failed: {}", error.what()));
         }
 
         if (uptimeOriginNs) {

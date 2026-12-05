@@ -1,4 +1,5 @@
 #include "engine/UI/Overlay/UiDebugOverlay.hpp"
+#include "engine/Util/StringUtils.hpp"
 #include "engine/UI/UiWrapper.hpp"
 #include "engine/UI/Engine/UiStyle.hpp"
 #include "engine/Threads/Engine.hpp"
@@ -122,8 +123,8 @@ namespace kc::engine {
             auto sep = biomeName.find(':');
             if (sep != std::string::npos) biomeName = biomeName.substr(sep + 1);
             if (biomeName.empty()) biomeName = "--";
-            std::string line4 = "Biome: " + biomeName;
-            if (Runtime::get().kingscraft->isPlayerFlying()) line4 += "  [FLY]";
+            std::string line4 = StringUtils::build("Biome: {}{}", biomeName,
+                Runtime::get().kingscraft->isPlayerFlying() ? "  [FLY]" : "");
             line4_.setText(line4);
 
             elapsed_ = 0.0;

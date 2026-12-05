@@ -4,8 +4,9 @@
 #include <memory>
 #include <string>
 
-#include "engine/Util/Md5.hpp"
+#include "common/IO/BinaryReader.hpp"
 #include "engine/Core/World/Generation/Random/RandomSource.hpp"
+#include "engine/Util/Md5.hpp"
 
 namespace kc::engine {
 
@@ -43,12 +44,13 @@ namespace kc::engine {
     // MD5 of the UTF-8 name, read as two little-endian 64-bit words.
     inline Seed128bit seedFromHashOf(const std::string& input) {
         const auto digest = Md5::hash(input);
-        auto le64 = [&](size_t offset) {
-            uint64_t v = 0;
-            for (size_t i = 0; i < 8; ++i) v |= static_cast<uint64_t>(digest[offset + i]) << (8 * i);
-            return static_cast<int64_t>(v);
-        };
-        return Seed128bit{le64(0), le64(8)};
+        common::BinaryReader reader(
+            reinterpret_cast<const char*>(digest.data()), digest.size());
+
+        std::uint64_t lo = 0;
+        std::uint64_t hi = 0;
+        if (!reader.u64(lo) || !reader.u64(hi)) return Seed128bit{};
+        return Seed128bit{static_cast<int64_t>(lo), static_cast<int64_t>(hi)};
     }
 
     // Xoroshiro128PlusPlus: the state machine behind the modern worldgen RNG.

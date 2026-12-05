@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/Cache/Constants/ShaderCacheConstants.hpp"
 #include "engine/IO/Templates/IOTemplateBase.hpp"
 
 #include "engine/Util/LogUtils.hpp"
@@ -19,7 +20,7 @@ namespace kc::engine {
             auto bytes = readBytes(path, MissingFile::Warn);
             if (!bytes || bytes->empty()) {
                 LogUtils::error(ThreadName::Engine,
-                    "Shaders", StringUtils::build("Failed to load shader (", path, ")"));
+                    "Shaders", StringUtils::build("Failed to load shader ({})", path));
                 return {};
             }
             return std::move(*bytes);
@@ -29,7 +30,7 @@ namespace kc::engine {
         std::vector<std::string> listSources(const std::string& root, bool recursive = true) const {
             std::vector<std::string> sources;
             for (const auto& rel : listFiles(root, recursive)) {
-                if (rel.ends_with(".vert") || rel.ends_with(".frag") || rel.ends_with(".comp"))
+                if (shaderStageFromExtension(rel))
                     sources.push_back(rel);
             }
 

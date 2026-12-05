@@ -26,7 +26,7 @@ namespace kc::engine {
         hoveredElement_ = nullptr;
         isDragging_ = false;
         activeHandle_ = DragHandle::None;
-        LogUtils::info(ThreadName::Renderer, "Debug", StringUtils::build("Editing mode: ", enabled_ ? "ON" : "OFF"));
+        LogUtils::info(ThreadName::Renderer, "Debug", StringUtils::build("Editing mode: {}", enabled_ ? "ON" : "OFF"));
     }
 
     bool UiDebugEditor::isDebugOverlay(const UiElement* el) const {
@@ -263,30 +263,31 @@ namespace kc::engine {
             "Debug", StringUtils::build("--- Element State ---"));
 
         LogUtils::debug(ThreadName::Renderer,
-            "Debug", StringUtils::build("Name: \"", el->getName(), "\""));
+            "Debug", StringUtils::build("Name: \"{}\"", el->getName()));
 
         LogUtils::debug(ThreadName::Renderer,
-            "Debug", StringUtils::build(".setAnchor({", n.x, "f, ", n.y, "f}, {", off.x, "f, ", off.y, "f});"));
+            "Debug", StringUtils::build(".setAnchor({{{:.6g}f, {:.6g}f}}, {{{:.6g}f, {:.6g}f}});",
+                                 n.x, n.y, off.x, off.y));
 
         LogUtils::debug(ThreadName::Renderer,
-            "Debug", StringUtils::build(".setNormalizedSize({", ns.x, "f, ", ns.y, "f});"));
+            "Debug", StringUtils::build(".setNormalizedSize({{{:.6g}f, {:.6g}f}});", ns.x, ns.y));
 
         LogUtils::debug(ThreadName::Renderer,
-            "Debug", StringUtils::build(".setSize({", sz.x, "f, ", sz.y, "f})  (current pixel)"));
+            "Debug", StringUtils::build(".setSize({{{:.6g}f, {:.6g}f}})  (current pixel)", sz.x, sz.y));
 
         LogUtils::debug(ThreadName::Renderer,
-            "Debug", StringUtils::build("Visible: ", el->isVisible() ? "true" : "false"));
+            "Debug", StringUtils::build("Visible: {}", el->isVisible() ? "true" : "false"));
 
         LogUtils::debug(ThreadName::Renderer,
-            "Debug", StringUtils::build("Style index: ", el->getStyleIndex(),
-                                 "  Active: ", el->getActiveStyleIndex()));
+            "Debug", StringUtils::build("Style index: {}  Active: {}", el->getStyleIndex(),
+                                 el->getActiveStyleIndex()));
 
         if (!el->getText().empty()) {
             LogUtils::debug(ThreadName::Renderer,
-                "Debug", StringUtils::build("Text: \"", el->getText(), "\""));
+                "Debug", StringUtils::build("Text: \"{}\"", el->getText()));
 
             LogUtils::debug(ThreadName::Renderer,
-                "Debug", StringUtils::build("Centered: ", el->isTextCentered() ? "true" : "false"));
+                "Debug", StringUtils::build("Centered: {}", el->isTextCentered() ? "true" : "false"));
         }
 
         LogUtils::debug(ThreadName::Renderer,

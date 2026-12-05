@@ -11,6 +11,7 @@
 #include "engine/Renderer/RendererSettings.hpp"
 #include "engine/Threads/IO.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/StringUtils.hpp"
 
 namespace kc::engine {
     WorldManager::~WorldManager() {
@@ -78,11 +79,11 @@ namespace kc::engine {
                         metadata.spawnPos = spawnPosition;
                         metadata.playerPos = spawnPosition;
 
-                        LogUtils::info(ThreadName::GameLogic, "World", "New spawn placed on land at (" + std::to_string(landX) + ", " +
-                                std::to_string(landY) + ", " + std::to_string(landZ) + ")");
+                        LogUtils::info(ThreadName::GameLogic, "World", StringUtils::build(
+                                "New spawn placed on land at ({}, {}, {})", landX, landY, landZ));
                     } else {
-                        LogUtils::warn(ThreadName::GameLogic, "World", "No dry land found within " +
-                                std::to_string(spawnSearchRadius) + " blocks; keeping configured spawn");
+                        LogUtils::warn(ThreadName::GameLogic, "World", StringUtils::build(
+                                "No dry land found within {} blocks; keeping configured spawn", spawnSearchRadius));
                     }
                 }
 
@@ -100,7 +101,7 @@ namespace kc::engine {
                 success = true;
 
             } catch (const std::exception& e) {
-                LogUtils::error(ThreadName::GameLogic,"World", "Failed to create world: " + std::string(e.what()));
+                LogUtils::error(ThreadName::GameLogic,"World", StringUtils::build("Failed to create world: {}", e.what()));
             }
 
             if (callback) {

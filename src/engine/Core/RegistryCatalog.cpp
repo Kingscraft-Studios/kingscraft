@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/StringUtils.hpp"
 
 namespace kc::engine {
 
@@ -38,12 +39,13 @@ void RegistryCatalog::buildAll(int& pending) {
         std::string joined;
         for (const auto& name : names) {
             if (!joined.empty()) joined += ", ";
-            joined += "'" + name + "'";
+            joined += StringUtils::build("'{}'", name);
         }
 
         LogUtils::warn(ThreadName::Worker,
-            "Registry", "build order " + std::to_string(order) +
-            " is shared by " + joined + "; relative build order is unspecified.");
+            "Registry", StringUtils::build(
+                "build order {} is shared by {}; relative build order is unspecified.",
+                order, joined));
     }
 
     std::stable_sort(entries.begin(), entries.end(),

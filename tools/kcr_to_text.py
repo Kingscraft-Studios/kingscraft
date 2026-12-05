@@ -2,8 +2,10 @@
 import sys
 import struct
 
+# Mirrors kc::common::Magics in src/common/Versions.hpp.
 REGION_MAGIC = b'KCR\x01'
 CHUNK_MAGIC = b'KCH\x01'
+CHUNK_BINARY_MAGIC = b'KCSB'
 REGION_SIZE = 32
 CHUNK_STRIDE = REGION_SIZE * REGION_SIZE
 REGION_HEADER_SIZE = 32
@@ -100,8 +102,7 @@ def main():
                     payload = rec[roff:roff+psize]
                     lines.append(f"  PAYLOAD ({len(payload)} bytes):")
                     if len(payload) >= 10:
-                        pmagic = struct.unpack('<I', payload[0:4])[0]
-                        if pmagic == 0x4B435342:
+                        if payload[0:4] == CHUNK_BINARY_MAGIC:
                             pver2 = struct.unpack('<H', payload[4:6])[0]
                             pcount = struct.unpack('<I', payload[6:10])[0]
                             lines.append(f"    [BINARY SPARSE] magic=KCSB version={pver2} count={pcount}")

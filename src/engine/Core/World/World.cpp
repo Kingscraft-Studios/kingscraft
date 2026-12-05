@@ -187,8 +187,8 @@ namespace kc::engine {
             for (const auto& [key, data] : blockCache_) {
                 if (!saveAll && !unsavedChunks_.count(key)) continue;
                 if (!data) continue;
-                int gx = static_cast<int>(key >> 32);
-                int gz = static_cast<int>(key & 0xFFFFFFFF);
+                int gx = chunkKeyX(key);
+                int gz = chunkKeyZ(key);
                 regions.queueSave(gx, gz, data->toVector());
             }
         }
@@ -216,8 +216,8 @@ namespace kc::engine {
         // session, and it would mutate the containers while iterating.
         for (const auto& [key, chunk] : chunks_) {
             (void)chunk;
-            const int gx = static_cast<int>(key >> 32);
-            const int gz = static_cast<int>(static_cast<int32_t>(key & 0xFFFFFFFF));
+            const int gx = chunkKeyX(key);
+            const int gz = chunkKeyZ(key);
 
             MessageBus::Get().send(ThreadName::Renderer, [key]() {
                 if (auto* renderer = Runtime::get().renderThread)
@@ -461,8 +461,8 @@ namespace kc::engine {
         auto& regions = IO::Get().getBuiltinTemplates().getRegionTemplate();
         for (const auto& [key, data] : blockCache_) {
             if (!data) continue;
-            int gx = static_cast<int>(key >> 32);
-            int gz = static_cast<int>(static_cast<int32_t>(key & 0xFFFFFFFF));
+            int gx = chunkKeyX(key);
+            int gz = chunkKeyZ(key);
             regions.queueSave(gx, gz, data->toVector());
         }
     }
@@ -608,8 +608,8 @@ namespace kc::engine {
                 }
             }
 
-            int gx = static_cast<int>(key >> 32);
-            int gz = static_cast<int>(key & 0xFFFFFFFF);
+            int gx = chunkKeyX(key);
+            int gz = chunkKeyZ(key);
 
             if (isEdit) {
                 SubChunkMask mask;
@@ -1028,8 +1028,8 @@ namespace kc::engine {
         // Unload chunks outside render distance
         std::vector<uint64_t> toUnload;
         for (auto& [key, chunk] : chunks_) {
-            int gx = static_cast<int>(key >> 32);
-            int gz = static_cast<int>(key & 0xFFFFFFFF);
+            int gx = chunkKeyX(key);
+            int gz = chunkKeyZ(key);
             if (std::abs(gx - centerX) > renderDistance ||
                 std::abs(gz - centerZ) > renderDistance) {
                 toUnload.push_back(key);
@@ -1058,8 +1058,8 @@ namespace kc::engine {
             }
         }
         for (uint64_t key : toUnload) {
-            int gx = static_cast<int>(key >> 32);
-            int gz = static_cast<int>(key & 0xFFFFFFFF);
+            int gx = chunkKeyX(key);
+            int gz = chunkKeyZ(key);
             unloadChunk(gx, gz);
         }
 
@@ -1071,8 +1071,8 @@ namespace kc::engine {
             std::lock_guard<std::mutex> plock(prefetchMutex_);
             const int pr = renderDistance + 1;
             for (auto it = prefetchKeys_.begin(); it != prefetchKeys_.end();) {
-                int gx = static_cast<int>(*it >> 32);
-                int gz = static_cast<int>(static_cast<int32_t>(*it & 0xFFFFFFFF));
+                int gx = chunkKeyX(*it);
+                int gz = chunkKeyZ(*it);
                 if (std::abs(gx - centerX) > pr || std::abs(gz - centerZ) > pr) {
                     prefetchCache_.erase(*it);
                     it = prefetchKeys_.erase(it);
@@ -1084,8 +1084,8 @@ namespace kc::engine {
             const int cap = RendererSettings::get().prefetchCacheLimit;
             if (cap > 0 && static_cast<int>(prefetchKeys_.size()) > cap) {
                 auto dist = [centerX, centerZ](uint64_t k) {
-                    int gx = static_cast<int>(k >> 32);
-                    int gz = static_cast<int>(static_cast<int32_t>(k & 0xFFFFFFFF));
+                    int gx = chunkKeyX(k);
+                    int gz = chunkKeyZ(k);
                     return std::max(std::abs(gx - centerX), std::abs(gz - centerZ));
                 };
                 std::vector<uint64_t> keys(prefetchKeys_.begin(), prefetchKeys_.end());
@@ -1252,7 +1252,7 @@ namespace kc::engine {
                 std::sort(toMesh_.begin(), toMesh_.end(),
                     [rankChunk](uint64_t a, uint64_t b) {
                         auto unpack = [](uint64_t k) {
-                            return std::pair<int, int>{static_cast<int>(k >> 32), static_cast<int>(k & 0xFFFFFFFF)};
+                            return std::pair<int, int>{chunkKeyX(k), chunkKeyZ(k)};
                         };
                         auto pa = unpack(a);
                         auto pb = unpack(b);

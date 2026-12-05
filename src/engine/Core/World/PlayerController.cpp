@@ -8,6 +8,7 @@
 #include "engine/Input/InputSystem.hpp"
 #include "engine/Threads/InputThread.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/StringUtils.hpp"
 #include "engine/Vulkan/GLFWWindow.hpp"
 #include <algorithm>
 #include <cmath>
@@ -122,7 +123,7 @@ namespace kc::engine {
                                                      Attributes::EYE_HEIGHT,
                                                      Attributes::PLAYER_WIDTH * 0.5f));
             LogUtils::warn(ThreadName::GameLogic,
-                "Player", "Recovered from being stuck, lifted to y=" + std::to_string(y));
+                "Player", StringUtils::build("Recovered from being stuck, lifted to y={}", y));
             return true;
         }
 
@@ -309,10 +310,10 @@ namespace kc::engine {
             if (stuckSeconds_ >= stuckSeconds && !stuckLogged_) {
                 stuckLogged_ = true;
                 LogUtils::warn(ThreadName::GameLogic,
-                    "Player", "Unable to move for "
-                    + std::to_string(static_cast<int>(stuckSeconds))
-                    + "s (freed=" + (freed ? "yes" : "no")
-                    + ", embedded=" + (embedded ? "yes" : "no") + ")");
+                    "Player", StringUtils::build(
+                        "Unable to move for {}s (freed={}, embedded={})",
+                        static_cast<int>(stuckSeconds), freed ? "yes" : "no",
+                        embedded ? "yes" : "no"));
             }
             if (stuckSeconds_ >= stuckSeconds) recoverFromStuck(world);
         } else {

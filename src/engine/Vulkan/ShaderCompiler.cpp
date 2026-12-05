@@ -21,10 +21,7 @@ namespace kc::engine {
     }
 
     std::optional<ShaderStage> ShaderCompiler::stageFromExtension(const std::string& path) {
-        if (path.ends_with(".vert")) return ShaderStage::Vertex;
-        if (path.ends_with(".frag")) return ShaderStage::Fragment;
-        if (path.ends_with(".comp")) return ShaderStage::Compute;
-        return std::nullopt;
+        return shaderStageFromExtension(path);
     }
 
     std::optional<std::vector<char>> ShaderCompiler::compile(const std::string& source,
@@ -50,15 +47,15 @@ namespace kc::engine {
 
         if (result.GetCompilationStatus() != shaderc_compilation_status_success) {
             LogUtils::error(ThreadName::Engine,
-                "Shaders", StringUtils::build("Failed to compile ", name, ": ",
-                                     result.GetErrorMessage()));
+                "Shaders", StringUtils::build("Failed to compile {}: {}",
+                                     name, result.GetErrorMessage()));
             return std::nullopt;
         }
 
         if (result.GetNumWarnings() > 0) {
             LogUtils::warn(ThreadName::Engine,
-                "Shaders", StringUtils::build(name, " compiled with ",
-                                     result.GetNumWarnings(), " warning(s)"));
+                "Shaders", StringUtils::build("{} compiled with {} warning(s)",
+                                     name, result.GetNumWarnings()));
         }
 
         const std::vector<uint32_t> spirv(result.cbegin(), result.cend());

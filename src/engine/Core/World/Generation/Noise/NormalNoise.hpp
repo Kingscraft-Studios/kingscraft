@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include "engine/Util/StringUtils.hpp"
 #include <memory>
 #include <string>
 #include <vector>
@@ -40,7 +41,7 @@ namespace kc::engine {
             double amplitude = 1.0;
 
             double absAmplitude() const { return std::fabs(amplitude); }
-            std::string seed() const { return "octave_" + std::to_string(octaveIndex); }
+            std::string seed() const { return StringUtils::build("octave_{}", octaveIndex); }
         };
 
         explicit NormalNoise(Parameters params) : params_(std::move(params)) { build(); }

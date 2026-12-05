@@ -1,11 +1,13 @@
 #pragma once
+#include "common/IO/BinaryReader.hpp"
+#include "engine/Util/StringUtils.hpp"
+#include "common/IO/BinaryWriter.hpp"
 #include "engine/IO/Templates/IOTemplateBase.hpp"
 
-#include <cstring>
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <type_traits>
 #include <vector>
 
 namespace kc::engine {
@@ -14,11 +16,17 @@ namespace kc::engine {
     public:
         explicit GenericCacheTemplate(DiskLayer& disk) : IOTemplateBase(disk) {}
 
-        // Typed header read against the cache directory.
+        // Typed header read against the cache directory. Header must expose
+        // kSerializedSize and a static decode(BinaryReader&, Header&), so the
+        // on-disk bytes are never a raw struct dump.
         template <typename Header>
         bool readHeader(const std::string& filename, Header& header, MissingFile missing = MissingFile::Warn) {
-            static_assert(std::is_trivially_copyable_v<Header>, "Header must be trivially copyable");
-            return IOTemplateBase::readHeader(path(filename), header, missing);
+            std::array<char, Header::kSerializedSize> raw{};
+            if (!IOTemplateBase::readHeader(path(filename), raw.data(), raw.size(), missing))
+                return false;
+
+            common::BinaryReader reader(raw.data(), raw.size());
+            return Header::decode(reader, header);
         }
 
         // Payload that follows a headerSize-byte header. Missing/short -> nullopt.
@@ -28,23 +36,23 @@ namespace kc::engine {
             return std::vector(bytes->begin() + headerSize, bytes->end());
         }
 
-        // Replace the whole cache file: header immediately followed by payload.
-        void write(const std::string& filename, const void* header, std::size_t headerSize, const std::vector<char>& payload) {
-            std::vector<char> out(headerSize + payload.size());
-            if (headerSize)       std::memcpy(out.data(), header, headerSize);
-            if (!payload.empty()) std::memcpy(out.data() + headerSize, payload.data(), payload.size());
-            writeBytes(path(filename), out);
-        }
-
+        // Replace the whole cache file: encoded header immediately followed by
+        // payload.
         template <typename Header>
         void write(const std::string& filename, const Header& header, const std::vector<char>& payload) {
-            static_assert(std::is_trivially_copyable_v<Header>, "Header must be trivially copyable");
-            write(filename, &header, sizeof(Header), payload);
+            std::vector<char> out;
+            out.reserve(Header::kSerializedSize + payload.size());
+
+            common::BinaryWriter writer(out);
+            header.encode(writer);
+            out.insert(out.end(), payload.begin(), payload.end());
+
+            writeBytes(path(filename), out);
         }
 
     private:
         static std::string path(const std::string& filename) {
-            return std::string(DIRECTORY) + "/" + filename;
+            return StringUtils::build("{}/{}", DIRECTORY, filename);
         }
 
         static constexpr std::string_view DIRECTORY = "cache";

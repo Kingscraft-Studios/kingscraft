@@ -1,4 +1,5 @@
 #include "watchdog/GameEngineProcess.hpp"
+#include "common/StringUtils.hpp"
 
 #include "common/Platform/Ipc.hpp"
 #include "common/Platform/Path.hpp"
@@ -11,9 +12,10 @@
 #include <vector>
 
 namespace kc::watchdog {
+    using common::StringUtils;
     namespace {
         void logError(const char* action, const std::system_error& error) {
-            WatchdogLog::error(std::string(action) + ": " + error.what());
+            WatchdogLog::error(StringUtils::build("{}: {}", action, error.what()));
         }
     }
 
@@ -26,8 +28,8 @@ namespace kc::watchdog {
         const std::vector<std::string> arguments = {
             executable,
             "--gamengine",
-            "--ipcfile=" + common::platform::ipcEndpoint(),
-            "--uptimeorigin=" + std::to_string(uptimeOriginNs)
+            StringUtils::build("--ipcfile={}", common::platform::ipcEndpoint()),
+            StringUtils::build("--uptimeorigin={}", uptimeOriginNs)
         };
 
         return common::platform::spawn(executable, arguments);

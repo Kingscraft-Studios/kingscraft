@@ -7,7 +7,7 @@ exposed surface material composition, cliff detector, ASCII heightmap/material
 maps and cross-section strips. No image output, and no third-party packages --
 this only uses the Python standard library, so it runs anywhere the game runs.
 
-FILE FORMAT (KCR-1, see include/IO/Serialization/KcrFormat.hpp)
+FILE FORMAT (KCR-1, see src/engine/Serializer/KcrFormat.hpp)
     r.<regX>.<regZ>.kcr =
         KcrHeader (32 bytes: magic "KCR\\x01", u16 version, i32 regionX,
                    i32 regionZ, u32 chunkCount, reserved[3], u16 pad)
@@ -57,7 +57,8 @@ import os
 import struct
 import sys
 
-# KCR-1 container layout (must match include/IO/Serialization/KcrFormat.hpp).
+# KCR-1 container layout (must match src/engine/Serializer/KcrFormat.hpp).
+# Magics mirror kc::common::Magics in src/common/Versions.hpp.
 KCR_MAGIC = b"KCR\x01"
 KCH_MAGIC = b"KCH\x01"
 REGION_HEADER_SIZE = 32

@@ -11,6 +11,7 @@
 #include "engine/Core/Registry.hpp"
 #include "engine/Core/Resources/BlockModel.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/StringUtils.hpp"
 #include <stb_image.h>
 #include <algorithm>
 #include <cmath>
@@ -193,18 +194,19 @@ namespace kc::engine {
             if (layer.failure) {
                 layerPixels.push_back(fallbackPixels);
                 ++fallbackCount;
-                warn((layer.path.empty() ? std::string("texture slot")
-                                         : layer.path) +
-                     ": " + layer.failure + " -> missing-texture placeholder");
+                const std::string_view name = layer.path.empty()
+                    ? std::string_view("texture slot")
+                    : std::string_view(layer.path);
+                warn(StringUtils::build("{}: {} -> missing-texture placeholder", name, layer.failure));
                 continue;
             }
 
             if (layer.width != texW || layer.height != texH) {
-                const std::string from = std::to_string(layer.width) + "x" + std::to_string(layer.height);
-                const std::string to = std::to_string(texW) + "x" + std::to_string(texH);
+                const std::string from = StringUtils::build("{}x{}", layer.width, layer.height);
+                const std::string to = StringUtils::build("{}x{}", texW, texH);
                 layerPixels.push_back(resizeRgba(layer.pixels, layer.width, layer.height, texW, texH));
                 ++resizedCount;
-                warn(layer.path + ": " + from + " -> resized to " + to);
+                warn(StringUtils::build("{}: {} -> resized to {}", layer.path, from, to));
             } else {
                 layerPixels.push_back(std::move(layer.pixels));
             }
@@ -216,19 +218,17 @@ namespace kc::engine {
         try {
             built = buildAtlas(layerPixels, texW, texH);
         } catch (const std::runtime_error& e) {
-            error(std::string("atlas build failed (") + e.what() + ")");
+            error(StringUtils::build("atlas build failed ({})", e.what()));
 
             if (atlas_) {
-                error("keeping previous atlas (" + std::to_string(atlas_->layerCount) +
-                      " layers " + std::to_string(atlas_->width) + "x" +
-                      std::to_string(atlas_->height) + ")");
+                error(StringUtils::build("keeping previous atlas ({} layers {}x{})",
+                      atlas_->layerCount, atlas_->width, atlas_->height));
                 return;
             }
 
             // Nothing has ever been bound: build a checkerboard atlas with the
             // same layer count so every mesh layer index stays in range.
-            warn("no previous atlas, using fallback atlas (" + std::to_string(layerCount) +
-                 " layers)");
+            warn(StringUtils::build("no previous atlas, using fallback atlas ({} layers)", layerCount));
             const std::vector<std::vector<unsigned char>> allFallback(
                 layerCount, FallbackTexture::checkerboard(FallbackTexture::SIZE, FallbackTexture::SIZE));
             try {
@@ -236,7 +236,7 @@ namespace kc::engine {
             } catch (const std::runtime_error& fatal) {
                 // Device lost or out of memory: there is nothing sensible left
                 // to render with, and retrying would only hide the failure.
-                error(std::string("fallback atlas build failed (") + fatal.what() + ")");
+                error(StringUtils::build("fallback atlas build failed ({})", fatal.what()));
                 throw;
             }
             fallbackCount = static_cast<int>(layerCount);
@@ -244,10 +244,9 @@ namespace kc::engine {
         }
 
         LogUtils::info(ThreadName::Renderer,
-            "Textures", "atlas rebuilt: " + std::to_string(built->layerCount) + " layers (" +
-            std::to_string(fallbackCount) + " fallback, " + std::to_string(resizedCount) +
-            " resized) " + std::to_string(built->width) + "x" + std::to_string(built->height) +
-            " mips " + std::to_string(built->mipLevels));
+            "Textures", StringUtils::build("atlas rebuilt: {} layers ({} fallback, {} resized) {}x{} mips {}",
+            built->layerCount, fallbackCount, resizedCount, built->width, built->height,
+            built->mipLevels));
 
         atlas_ = std::move(built);
     }
@@ -281,9 +280,8 @@ namespace kc::engine {
         for (size_t i = 0; i < layers.size(); ++i) {
             if (layers[i].size() != static_cast<size_t>(layerSize)) {
                 // A short layer would read past the end of its vector.
-                throw std::runtime_error("layer " + std::to_string(i) + " has " +
-                                         std::to_string(layers[i].size()) +
-                                         " bytes, expected " + std::to_string(layerSize));
+                throw std::runtime_error(StringUtils::build("layer {} has {} bytes, expected {}",
+                                         i, layers[i].size(), layerSize));
             }
             staging.write(layers[i].data(), static_cast<VkDeviceSize>(i) * layerSize, layerSize);
         }

@@ -16,7 +16,7 @@ namespace kc::engine {
             return false;
         }
 
-        auto payload = IO::Get().getBuiltinTemplates().getCacheTemplate().readPayload(PIPELINE_CACHE_FILENAME, sizeof(PipelineCacheHeader));
+        auto payload = IO::Get().getBuiltinTemplates().getCacheTemplate().readPayload(PIPELINE_CACHE_FILENAME, PipelineCacheHeader::kSerializedSize);
         if (!payload || payload->empty()) {
             LogUtils::warn(ThreadName::Engine, "Pipeline Cache", "Cache payload is missing or empty.");
             return false;
