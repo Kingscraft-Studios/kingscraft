@@ -24,9 +24,16 @@ namespace kc::engine {
 
     class Block;
 
+    // How a new World should begin. Metadata is either restored from disk or
+    // the world starts fresh; terrain initialisation happens in both cases.
+    enum class WorldStartMode {
+        Loaded,
+        New,
+    };
+
     class World {
     public:
-        World(ITerrainGenerator& terrainGen, int chunkSize, int height, const WorldMetadata& metadata, bool persistMetadata, bool snapPlayerToSurface);
+        World(ITerrainGenerator& terrainGen, const WorldMetadata& metadata, WorldStartMode mode);
         ~World();
 
         void unloadChunk(int gridX, int gridZ);
@@ -46,8 +53,6 @@ namespace kc::engine {
         // getSurfaceHeight reports minY - 1 for an unloaded column, so compare
         // against getMinY() rather than against 0.
         static constexpr int UNLOADED_SURFACE = std::numeric_limits<int>::min();
-
-        uint64_t getWorldTime() const { return worldTime_; }
 
         // Incremented whenever block data that the occlusion heightmap reads
         // could change (block edits, heightmap rebuilds). Consumers use this to
@@ -145,10 +150,6 @@ namespace kc::engine {
         int height_;
         int minY_;
         WorldMetadata metadata_;
-        // False when world.kcw failed to load (corrupt / future version): the
-        // unreadable file is left untouched on shutdown instead of overwritten.
-        bool persistMetadata_ = false;
-        uint64_t worldTime_ = 0;
         std::unordered_map<uint64_t, std::unique_ptr<Chunk>> chunks_;
         std::array<std::vector<std::unique_ptr<Chunk>>, CLEANUP_DELAY + 1> pendingCleanup_;
         uint64_t frameCount_ = 0;

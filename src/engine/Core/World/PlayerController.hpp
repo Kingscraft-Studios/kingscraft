@@ -15,12 +15,26 @@ namespace kc::engine {
     class InputSystem;
     class GLFWWindow;
     class World;
+    class ITerrainGenerator;
+    struct WorldMetadata;
 
     class PlayerController {
     public:
 
-        void init(ActionRouter& actions, InputSystem& input);
-        void tick(World& world, double dt);
+        // World, input and action routing are lifetime-stable dependencies: a
+        // controller belongs to exactly one of each, so they are injected once
+        // instead of being passed through tick() or a late init().
+        PlayerController(World& world, InputSystem& input, ActionRouter& actions);
+
+        // Runtime reset and event wiring. The dependencies above are already
+        // stored; call after World's constructor body has finished its setup.
+        void begin();
+
+        // New-world spawn: runs the generator-backed search, then leaves the
+        // streaming spawn sweep pending so tick() confirms the floor is loaded.
+        void beginNewWorld(ITerrainGenerator& generator, const WorldMetadata& metadata);
+
+        void tick(double dt);
         void updateProjection(VkExtent2D extent, float fov, float nearPlane, float farPlane);
 
         Camera& getCamera() { return camera_; }
@@ -62,7 +76,9 @@ namespace kc::engine {
         bool recoverFromStuck(World& world);
 
         Camera camera_;
-        InputSystem* input_ = nullptr;
+        World& world_;
+        InputSystem& input_;
+        ActionRouter& actions_;
         ContextHandle moveContext_;
         ActionRouter::Subscription jumpSub_;
         double lastMouseX_ = 0.0;

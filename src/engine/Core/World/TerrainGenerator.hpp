@@ -52,7 +52,17 @@ namespace kc::engine {
     // biomes this project ships. See the .cpp comments for the rule names.
     class DefaultTerrainGenerator : public ITerrainGenerator {
     public:
-        explicit DefaultTerrainGenerator(const TerrainGenSettings& settings) {
+        DefaultTerrainGenerator() = default;
+
+        void initialize(const WorldMetadata& metadata) override {
+            // Terrain shape, sea level and solid threshold stay code constants;
+            // only the seed is world-specific.
+            TerrainGenSettings settings;
+            settings.seed = metadata.seed;
+
+            // Exclusive: reseed() rebuilds noise_ and biomes_, so it must not
+            // overlap any generation still reading them.
+            std::unique_lock<std::shared_mutex> lock(mutex_);
             reseed(settings);
         }
 
@@ -204,7 +214,7 @@ namespace kc::engine {
                     //               filler and the water fill all see this one.
                     //
                     // Both come from carveRiverTop(), which is also what
-                    // getSurfaceY/getBiomeAt/findSpawnColumn call, so a query
+                    // getSurfaceY/getBiomeAt/spawnSurfaceY call, so a query
                     // made before generation and the chunk that generation
                     // produces cannot disagree about a column.
                     const int naturalTop = columnTop(wx, wz, topLimit, solid);
@@ -268,110 +278,24 @@ namespace kc::engine {
             return blocks;
         }
 
-        // How far above the waterline a column has to sit before the spawn scan
-        // will accept it. Two blocks of freeboard keeps the player out of the
-        // shallows where waves and any future water motion would reach them.
-        static constexpr int spawnDryMargin = 2;
-
-        // How far the surface is allowed to differ between a spawn candidate and
-        // the blocks right beside it. One block is enough to walk off; anything
-        // more means a cliff or a spire, which is what used to drop the player
-        // into a hole the moment they moved.
-        static constexpr int spawnPadStepTolerance = 1;
-
-        // Picks the closest patch of dry land to (originX, originZ) so a new
-        // world does not start the player in the middle of an ocean.
+        // World Y of the carved surface (top solid block) at a column, or a
+        // value below the world when the column is open water all the way down.
         //
-        // This used to be a hardcoded (67, 67), which is fine for some seeds and
-        // hopeless for others: with seed 1337 the nearest dry land is 384 blocks
-        // away, well outside the render distance, so the in-game chunk search
-        // could never win and the player simply spawned on the seabed. Vanilla
-        // instead scans the terrain for somewhere sensible, which is what this
-        // does, using the same density query as generateBlocks() so the answer
-        // matches the terrain that will actually be built.
-        //
-        // Candidates step one chunk at a time to keep the scan cheap, and each one
-        // is only accepted when it sits on a small flat dry pad, so the player
-        // never lands on a lone islet, a spire or the lip of a cliff. Returns false
-        // when no such ground fits inside the radius, which leaves the caller to
-        // keep its own spawn and fall back to the gentlest water it can find.
-        bool findSpawnColumn(int originX, int originZ, int maxRadiusBlocks,
-                             int& outX, int& outY, int& outZ) {
+        // Carved: a river's bed is what stands here, not the hillside the
+        // density graph drew before the channel was cut in. SpawnFinder owns
+        // the search policy; this exposes only the terrain answer so the noise
+        // graph and settings stay private.
+        int spawnSurfaceY(int worldX, int worldZ) const override {
             std::shared_lock<std::shared_mutex> lock(mutex_);
-
-            const int sea = seaWorldY();
-            const float solid = settings_.solidThreshold;
             const int topLimit = HomelandsNoise::height - 1;
-            const int step = 16; // one chunk
+            const int local = columnTop(worldX, worldZ, topLimit, settings_.solidThreshold);
+            if (local < 0) return HomelandsNoise::minY - 1;
+            return noise_->carveWaterTop(worldX, worldZ, local, seaLocalY()) + HomelandsNoise::minY;
+        }
 
-            // World Y of the top solid block, or a value below the world when the
-            // column is open water all the way down.
-            //
-            // Carved: a river's bed is what stands here, which sits below
-            // sea + spawnDryMargin and so can never win the scan. That is the
-            // point -- the scan is looking for dry ground, and a river is not
-            // dry, however level its banks look.
-            const auto surfaceY = [&](int wx, int wz) {
-                const int local = columnTop(wx, wz, topLimit, solid);
-                if (local < 0) return HomelandsNoise::minY - 1;
-                return noise_->carveWaterTop(wx, wz, local, seaLocalY()) + HomelandsNoise::minY;
-            };
-            // A candidate also has to be part of a small flat dry pad, not just a
-            // single dry column. The player is 0.6 blocks wide and centred on the
-            // chosen block, so anything a block higher or lower right beside them
-            // would spawn them embedded in it or half over a drop -- the surface
-            // level alone cannot see that, so the neighbours are checked too.
-            //
-            // The four sides are checked first because a cliff usually shows up
-            // there; the diagonals are only paid for once those pass, which keeps
-            // the scan about as expensive as the single-column version it replaces.
-            const auto flatPad = [&](int wx, int wz, int centreY) {
-                const int offsets[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1},
-                                           {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
-                for (int i = 0; i < 8; ++i) {
-                    const int ny = surfaceY(wx + offsets[i][0], wz + offsets[i][1]);
-                    const bool dry = ny > sea + spawnDryMargin;
-                    const bool level = std::abs(ny - centreY) <= spawnPadStepTolerance;
-                    if (!dry || !level) return false;
-                    if (i == 3) {   // sides are fine, now the corners
-                        for (int j = 4; j < 8; ++j) {
-                            const int cy = surfaceY(wx + offsets[j][0], wz + offsets[j][1]);
-                            if (cy <= sea + spawnDryMargin
-                                || std::abs(cy - centreY) > spawnPadStepTolerance) {
-                                return false;
-                            }
-                        }
-                        return true;
-                    }
-                }
-                return true;
-            };
-
-            for (int radius = 0; radius <= maxRadiusBlocks; radius += step) {
-                for (int dx = -radius; dx <= radius; dx += step) {
-                    for (int dz = -radius; dz <= radius; dz += step) {
-                        // Only the border of each ring, so the scan stays a spiral
-                        // outwards instead of re-checking everything inside it.
-                        const bool onBorder = radius == 0 || dx == -radius || dx == radius
-                                              || dz == -radius || dz == radius;
-                        if (!onBorder) continue;
-
-                        const int wx = originX + dx;
-                        const int wz = originZ + dz;
-                        const int centreY = surfaceY(wx, wz);
-                        if (centreY <= sea + spawnDryMargin) continue;
-                        if (!flatPad(wx, wz, centreY)) continue;
-
-                        outX = wx;
-                        outZ = wz;
-                        // +1 stands the player on top of the surface block instead
-                        // of inside it.
-                        outY = centreY + 1;
-                        return true;
-                    }
-                }
-            }
-            return false;
+        int spawnSeaLevel() const override {
+            std::shared_lock<std::shared_mutex> lock(mutex_);
+            return seaWorldY();
         }
 
 

@@ -3,7 +3,6 @@
 #include "engine/IO/Templates/IOTemplateBase.hpp"
 #include "engine/Serializer/WorldMetadataSerializer.hpp"
 
-#include <string>
 #include <vector>
 
 namespace kc::engine {
@@ -23,12 +22,11 @@ namespace kc::engine {
 
             // A staged write is newer than the file: flush() only runs at IO
             // shutdown, so without this every pause -> re-enter would resurrect
-            // the previous session's player/spawn/time (or, on a first-ever
+            // the previous session's player/spawn state (or, on a first-ever
             // world, run the new-world spawn sweep again). Same rule as
             // RegionTemplate::load().
             if (pending_) {
                 outcome.metadata = metadata_;
-                outcome.metadata.settings.shape.clampToValidRanges();
                 outcome.result = LoadResult::Ok;
                 return outcome;
             }
@@ -37,8 +35,7 @@ namespace kc::engine {
             auto fileData = readBytes(worldPath, MissingFile::Ignore);
             if (!fileData || fileData->empty()) return outcome;
 
-            std::string text(fileData->begin(), fileData->end());
-            return WorldMetadataSerializer::deserialize(text);
+            return WorldMetadataSerializer::deserialize(*fileData);
         }
 
         // Queue a metadata write; flush() is the only place disk is touched,
@@ -51,8 +48,7 @@ namespace kc::engine {
         bool flush() {
             if (!pending_) return true;
 
-            std::string text = WorldMetadataSerializer::serialize(metadata_);
-            if (!writeBytes(worldPath, std::vector<char>(text.begin(), text.end())))
+            if (!writeBytes(worldPath, WorldMetadataSerializer::serialize(metadata_)))
                 return false;   // keep pending_ so the metadata is retried
             pending_ = false;
             return true;

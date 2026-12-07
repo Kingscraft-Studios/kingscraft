@@ -127,8 +127,26 @@ namespace {
 
 namespace kc::engine {
 
-    World::World(ITerrainGenerator& terrainGen,int chunkSize,int height,const WorldMetadata& metadata,bool persistMetadata,bool snapPlayerToSurface) :
-    terrainGen_(terrainGen), chunkSize_(chunkSize), height_(height), minY_(RendererSettings::get().minY), metadata_(metadata), persistMetadata_(persistMetadata) {
+    World::World(ITerrainGenerator& terrainGen, const WorldMetadata& metadata, WorldStartMode mode) :
+    terrainGen_(terrainGen), chunkSize_(RendererSettings::get().chunkSize), height_(RendererSettings::get().worldHeight),
+    minY_(RendererSettings::get().minY), metadata_(metadata),
+    playerController_(*this, Runtime::get().inputThread->getInputSystem(),
+                      Runtime::get().kingscraft->getActionRouter()) {
+
+        // Start the generator before any worker can queue a chunk. This is the
+        // only place the generator is seeded; its constructor is inert.
+        terrainGen_.initialize(metadata_);
+
+        playerController_.begin();
+
+        if (mode == WorldStartMode::Loaded) {
+            playerController_.setSpawn(metadata_.spawnPos);
+            playerController_.restore(metadata_.playerPos, metadata_.yaw, metadata_.pitch, false);
+        } else {
+            playerController_.beginNewWorld(terrainGen_, metadata_);
+            metadata_.spawnPos = playerController_.getSpawn();
+            metadata_.playerPos = metadata_.spawnPos;
+        }
 
         noiseDones_.reserve(GEN_WORKERS);
 
@@ -142,15 +160,6 @@ namespace kc::engine {
 
         throughputLogMicros_.store(static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch())
             .count()), std::memory_order_relaxed);
-
-        playerController_.init(Runtime::get().kingscraft->getActionRouter(),
-                               Runtime::get().inputThread->getInputSystem());
-
-        worldTime_ = metadata_.worldTime;
-
-        playerController_.setSpawn(metadata_.spawnPos);
-
-        playerController_.restore(metadata_.playerPos, metadata_.yaw, metadata_.pitch, snapPlayerToSurface);
     }
 
     World::~World() {
@@ -164,16 +173,13 @@ namespace kc::engine {
         if (prefetchDone_.valid()) prefetchDone_.wait();
         for (auto& done : noiseDones_) if (done.valid()) done.wait();
 
-        if (persistMetadata_) {
-            metadata_.worldTime = worldTime_;
-            metadata_.spawnPos = playerController_.getSpawn();
-            metadata_.playerPos = playerController_.getBodyPosition();
-            metadata_.yaw = playerController_.getCamera().getYaw();
-            metadata_.pitch = playerController_.getCamera().getPitch();
+        metadata_.spawnPos = playerController_.getSpawn();
+        metadata_.playerPos = playerController_.getBodyPosition();
+        metadata_.yaw = playerController_.getCamera().getYaw();
+        metadata_.pitch = playerController_.getCamera().getPitch();
 
-            // TODO: Using IO Sequentially isn't a great idea
-            IO::Get().getBuiltinTemplates().getWorldMetadataTemplate().stageSave(metadata_);
-        }
+        // TODO: Using IO Sequentially isn't a great idea
+        IO::Get().getBuiltinTemplates().getWorldMetadataTemplate().stageSave(metadata_);
 
         // Save the overlay: by default only chunks whose blocks were edited
         // this session. Unedited chunks regenerate from the seed and need no
@@ -1016,7 +1022,6 @@ namespace kc::engine {
 
     void World::tick(double dt) {
         remeshRequestsThisTick_ = 0;
-        ++worldTime_;
 
         float cameraX = playerController_.getCamera().getPosition().x;
         float cameraZ = playerController_.getCamera().getPosition().z;
@@ -1309,7 +1314,7 @@ namespace kc::engine {
             if (!playerController_.isFlying()) {
                 playerController_.setVelocityY(Gravity::apply(playerController_.getVelocityY(), static_cast<float>(dt)));
             }
-            playerController_.tick(*this, dt);
+            playerController_.tick(dt);
         }
     }
 

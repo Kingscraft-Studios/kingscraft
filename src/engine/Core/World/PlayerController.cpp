@@ -131,8 +131,10 @@ namespace kc::engine {
         return false;
     }
 
-    void PlayerController::init(ActionRouter& actions, InputSystem& input) {
-        input_ = &input;
+    PlayerController::PlayerController(World& world, InputSystem& input, ActionRouter& actions)
+        : world_(world), input_(input), actions_(actions) {}
+
+    void PlayerController::begin() {
         lastMouseX_ = Runtime::get().inputThread->getLastX();
         lastMouseY_ = Runtime::get().inputThread->getLastY();
         bodyPos_ = spawnPos_;
@@ -144,7 +146,7 @@ namespace kc::engine {
 
         // Movement state is read from InputSystem on GameLogic; jump taps also
         // arrive as events so the double-tap fly toggle keeps its timing.
-        moveContext_ = actions.addContext(ContextSpec{
+        moveContext_ = actions_.addContext(ContextSpec{
             .name = "player-movement",
             .priority = 20,
             .captureText = false,
@@ -159,15 +161,46 @@ namespace kc::engine {
             },
         });
 
-        jumpSub_ = actions.subscribe(Action::Jump, [this](const ActionEvent& event) {
+        jumpSub_ = actions_.subscribe(Action::Jump, [this](const ActionEvent& event) {
             if (event.phase != Phase::Pressed) return;
             if (!cursorCaptured_) return;
             jumpPresses_.push_back(event.time);
         });
     }
 
-    void PlayerController::tick(World& world, double dt) {
-        if (!input_ || !Runtime::get().inputThread->isInitialized()) return;
+    void PlayerController::beginNewWorld(ITerrainGenerator& generator, const WorldMetadata& metadata) {
+        spawnFinder_.reset();
+
+        // Seed the spawn from metadata first. If the scan finds nothing, this is
+        // the position that is kept (and persisted), so it must be the same
+        // sensible default a loaded world would use -- not this controller's
+        // older hardcoded member default.
+        spawnPos_ = metadata.spawnPos;
+
+        constexpr int spawnSearchRadius = 1536;
+        const int originX = static_cast<int>(std::floor(metadata.spawnPos.x));
+        const int originZ = static_cast<int>(std::floor(metadata.spawnPos.z));
+
+        if (const auto column = spawnFinder_.findInitial(
+                generator, originX, originZ, spawnSearchRadius)) {
+            // surfaceY is the top solid block; the body starts one block above it.
+            spawnPos_ = glm::vec3(
+                centeredMin(column->x, Attributes::PLAYER_WIDTH),
+                static_cast<float>(column->surfaceY) + 1.0f,
+                centeredMin(column->z, Attributes::PLAYER_WIDTH));
+
+        } else {
+            LogUtils::warn(ThreadName::GameLogic, "World", StringUtils::build(
+                "No dry land found within {} blocks; keeping configured spawn",
+                spawnSearchRadius));
+        }
+
+        // A new world always confirms the spawn against the streamed chunks.
+        restore(spawnPos_, metadata.yaw, metadata.pitch, true);
+    }
+
+    void PlayerController::tick(double dt) {
+        if (!Runtime::get().inputThread->isInitialized()) return;
         if (dead_) return;
         if (!cursorCaptured_) return;
 
@@ -176,7 +209,7 @@ namespace kc::engine {
             // land: committing to a half-streamed world is what used to drop the
             // player onto an ocean floor.
             const SpawnFinder::Result found = spawnFinder_.poll(
-                world,
+                world_,
                 static_cast<int>(std::floor(spawnPos_.x)),
                 static_cast<int>(std::floor(spawnPos_.z)));
 
@@ -187,7 +220,7 @@ namespace kc::engine {
                 spawnPos_ = glm::vec3(centeredMin(found.column.x, Attributes::PLAYER_WIDTH),
                                       spawnPos_.y,
                                       centeredMin(found.column.z, Attributes::PLAYER_WIDTH));
-                placeOnSurface(world, found.column.x, found.column.surfaceY,
+                placeOnSurface(world_, found.column.x, found.column.surfaceY,
                                found.column.z);
             }
 
@@ -195,7 +228,7 @@ namespace kc::engine {
             // blocks under the player's feet are actually solid in the world,
             // otherwise the first tick of movement starts with nothing to stand
             // on and the player falls through the terrain.
-            if (!spawnPending_ && !hasSolidFloor(world)) {
+            if (!spawnPending_ && !hasSolidFloor(world_)) {
                 spawnPending_ = true;
                 spawnFinder_.reset();
             }
@@ -238,24 +271,24 @@ namespace kc::engine {
             jumpPresses_.clear();
 
             // Gravity is suppressed by World.cpp while flying; pilot vertical.
-            if (input_->isActionDown(Action::MoveForward)) velocity += forwardH * Attributes::FLY_SPEED;
-            if (input_->isActionDown(Action::MoveBackward)) velocity -= forwardH * Attributes::FLY_SPEED;
-            if (input_->isActionDown(Action::MoveLeft)) velocity -= rightH * Attributes::FLY_SPEED;
-            if (input_->isActionDown(Action::MoveRight)) velocity += rightH * Attributes::FLY_SPEED;
-            if (input_->isActionDown(Action::Jump)) {
+            if (input_.isActionDown(Action::MoveForward)) velocity += forwardH * Attributes::FLY_SPEED;
+            if (input_.isActionDown(Action::MoveBackward)) velocity -= forwardH * Attributes::FLY_SPEED;
+            if (input_.isActionDown(Action::MoveLeft)) velocity -= rightH * Attributes::FLY_SPEED;
+            if (input_.isActionDown(Action::MoveRight)) velocity += rightH * Attributes::FLY_SPEED;
+            if (input_.isActionDown(Action::Jump)) {
                 velocityY_ = Attributes::FLY_CLIMB_SPEED;
-            } else if (input_->isActionDown(Action::FlyDown)) {
+            } else if (input_.isActionDown(Action::FlyDown)) {
                 velocityY_ = -Attributes::FLY_DESCEND_SPEED;
             } else {
                 velocityY_ = 0.0f;
             }
         } else {
-            if (input_->isActionDown(Action::MoveForward)) velocity += forwardH * Attributes::WALK_SPEED;
-            if (input_->isActionDown(Action::MoveBackward)) velocity -= forwardH * Attributes::WALK_SPEED;
-            if (input_->isActionDown(Action::MoveLeft)) velocity -= rightH * Attributes::WALK_SPEED;
-            if (input_->isActionDown(Action::MoveRight)) velocity += rightH * Attributes::WALK_SPEED;
+            if (input_.isActionDown(Action::MoveForward)) velocity += forwardH * Attributes::WALK_SPEED;
+            if (input_.isActionDown(Action::MoveBackward)) velocity -= forwardH * Attributes::WALK_SPEED;
+            if (input_.isActionDown(Action::MoveLeft)) velocity -= rightH * Attributes::WALK_SPEED;
+            if (input_.isActionDown(Action::MoveRight)) velocity += rightH * Attributes::WALK_SPEED;
 
-            bool grounded = CollisionSystem::aabbCollides(world, box.translate(glm::vec3(0.0f, -0.05f, 0.0f)));
+            bool grounded = CollisionSystem::aabbCollides(world_, box.translate(glm::vec3(0.0f, -0.05f, 0.0f)));
             if (grounded) {
                 velocityY_ = 0.0f;
                 jumpedThisAirTime_ = false;
@@ -273,7 +306,7 @@ namespace kc::engine {
         }
         velocity.y = velocityY_;
 
-        const bool freed = CollisionSystem::moveEntity(world, box, velocity, dtf);
+        const bool freed = CollisionSystem::moveEntity(world_, box, velocity, dtf);
         velocityY_ = velocity.y;
         bodyPos_ = box.min;
 
@@ -298,9 +331,9 @@ namespace kc::engine {
         const glm::vec3 bodySize(Attributes::PLAYER_WIDTH, Attributes::PLAYER_HEIGHT,
                                  Attributes::PLAYER_WIDTH);
         const bool embedded =
-            CollisionSystem::aabbCollides(world, AABB::fromPosition(bodyPos_, bodySize));
+            CollisionSystem::aabbCollides(world_, AABB::fromPosition(bodyPos_, bodySize));
         const bool grounded =
-            CollisionSystem::aabbCollides(world, AABB::fromPosition(bodyPos_, bodySize)
+            CollisionSystem::aabbCollides(world_, AABB::fromPosition(bodyPos_, bodySize)
                                                              .translate(glm::vec3(0.0f, -0.05f, 0.0f)));
         const bool stationary = bodyPos_ == lastBodyPos_;
         const bool hanging = stationary && velocityY_ == 0.0f && !grounded;
@@ -315,7 +348,7 @@ namespace kc::engine {
                         static_cast<int>(stuckSeconds), freed ? "yes" : "no",
                         embedded ? "yes" : "no"));
             }
-            if (stuckSeconds_ >= stuckSeconds) recoverFromStuck(world);
+            if (stuckSeconds_ >= stuckSeconds) recoverFromStuck(world_);
         } else {
             stuckSeconds_ = 0.0f;
             stuckLogged_ = false;

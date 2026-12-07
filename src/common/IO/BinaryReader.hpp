@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -51,6 +52,20 @@ namespace kc::common {
             uint32_t tmp = 0;
             if (!u32(tmp)) return false;
             v = static_cast<int32_t>(tmp);
+            return true;
+        }
+        bool i64(int64_t& v) {
+            uint64_t tmp = 0;
+            if (!u64(tmp)) return false;
+            v = static_cast<int64_t>(tmp);
+            return true;
+        }
+        // Floats travel as their exact IEEE-754 bit pattern, so -0, NaN payloads
+        // and every finite value survive a round trip unchanged.
+        bool f32(float& v) {
+            uint32_t bits = 0;
+            if (!u32(bits)) return false;
+            v = std::bit_cast<float>(bits);
             return true;
         }
         bool bytes(void* dst, std::size_t n) {

@@ -2,12 +2,14 @@
 
 #include "engine/Core/Blocks/Blocks.hpp"
 #include "engine/Core/World/Chunk.hpp"
+#include "engine/Core/World/ITerrainGenerator.hpp"
 #include "engine/Core/World/Location.hpp"
 #include "engine/Core/World/World.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
 
 #include <cmath>
+#include <cstdlib>
 #include <string>
 
 namespace kc::engine {
@@ -30,6 +32,20 @@ namespace kc::engine {
         // shallowest column. Without this the search can finish sweeping unloaded
         // chunks and drop the player on the seabed mid-load.
         constexpr int spawnMinInspectedChunks = 32;
+
+        // How far above the waterline a column has to sit before the initial
+        // scan will accept it. Two blocks of freeboard keeps the player out of
+        // the shallows where waves and any future water motion would reach them.
+        constexpr int spawnDryMargin = 2;
+
+        // How far the surface is allowed to differ between a spawn candidate and
+        // the blocks right beside it. One block is enough to walk off; anything
+        // more means a cliff or a spire, which is what used to drop the player
+        // into a hole the moment they moved.
+        constexpr int spawnPadStepTolerance = 1;
+
+        // Candidate spacing for the pre-world scan: one chunk.
+        constexpr int spawnCandidateStep = 16;
     }
 
     void SpawnFinder::reset() {
@@ -40,6 +56,83 @@ namespace kc::engine {
         bestSurface_ = 0;
         bestX_ = 0;
         bestZ_ = 0;
+    }
+
+    // Picks the closest patch of dry land to (originX, originZ) so a new world
+    // does not start the player in the middle of an ocean.
+    //
+    // This used to be a hardcoded (67, 67), which is fine for some seeds and
+    // hopeless for others: with seed 1337 the nearest dry land is 384 blocks
+    // away, well outside the render distance. Vanilla instead scans the terrain
+    // for somewhere sensible, using the same density query as generateBlocks()
+    // so the answer matches the terrain that will actually be built.
+    //
+    // The search policy lives here; the generator only answers "what is the
+    // carved surface Y at this column?". Candidates step one chunk at a time to
+    // keep the scan cheap, and each is accepted only when it sits on a small
+    // flat dry pad, so the player never lands on a lone islet, a spire or the
+    // lip of a cliff.
+    std::optional<SpawnFinder::Column> SpawnFinder::findInitial(
+        ITerrainGenerator& generator, int originX, int originZ, int maxRadiusBlocks) {
+        const int sea = generator.spawnSeaLevel();
+
+        const auto surfaceY = [&](int wx, int wz) {
+            return generator.spawnSurfaceY(wx, wz);
+        };
+
+        // A candidate also has to be part of a small flat dry pad, not just a
+        // single dry column. The player is 0.6 blocks wide and centred on the
+        // chosen block, so anything a block higher or lower right beside them
+        // would spawn them embedded in it or half over a drop -- the surface
+        // level alone cannot see that, so the neighbours are checked too.
+        //
+        // The four sides are checked first because a cliff usually shows up
+        // there; the diagonals are only paid for once those pass, which keeps
+        // the scan about as expensive as the single-column version it replaces.
+        const auto flatPad = [&](int wx, int wz, int centreY) {
+            const int offsets[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1},
+                                       {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+            for (int i = 0; i < 8; ++i) {
+                const int ny = surfaceY(wx + offsets[i][0], wz + offsets[i][1]);
+                const bool dry = ny > sea + spawnDryMargin;
+                const bool level = std::abs(ny - centreY) <= spawnPadStepTolerance;
+                if (!dry || !level) return false;
+                if (i == 3) {   // sides are fine, now the corners
+                    for (int j = 4; j < 8; ++j) {
+                        const int cy = surfaceY(wx + offsets[j][0], wz + offsets[j][1]);
+                        if (cy <= sea + spawnDryMargin
+                            || std::abs(cy - centreY) > spawnPadStepTolerance) {
+                            return false;
+                        }
+                    }
+                    return true;
+                }
+            }
+            return true;
+        };
+
+        for (int radius = 0; radius <= maxRadiusBlocks; radius += spawnCandidateStep) {
+            for (int dx = -radius; dx <= radius; dx += spawnCandidateStep) {
+                for (int dz = -radius; dz <= radius; dz += spawnCandidateStep) {
+                    // Only the border of each ring, so the scan stays a spiral
+                    // outwards instead of re-checking everything inside it.
+                    const bool onBorder = radius == 0 || dx == -radius || dx == radius
+                                          || dz == -radius || dz == radius;
+                    if (!onBorder) continue;
+
+                    const int wx = originX + dx;
+                    const int wz = originZ + dz;
+                    const int centreY = surfaceY(wx, wz);
+                    if (centreY <= sea + spawnDryMargin) continue;
+                    if (!flatPad(wx, wz, centreY)) continue;
+
+                    // surfaceY is the top solid block; the caller stands the
+                    // player one block above it.
+                    return Column{wx, centreY, wz, true};
+                }
+            }
+        }
+        return std::nullopt;
     }
 
     // The old code took surface + 1 at a fixed column. Water is not collidable

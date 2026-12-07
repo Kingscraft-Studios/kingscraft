@@ -175,38 +175,63 @@ JSON document.
 
 ### 3.1 Layout
 
+An explicit little-endian binary record. Nothing is a raw struct dump: every
+field is written byte by byte, so the layout never depends on host endianness,
+padding or compiler.
+
+#### Header
+
 ```text
 Offset  Size  Field                          Notes
 ──────  ────  ──────────────────────────────  ──────────────────────────────
 0       4     magic                          "KCW\x01"
-4       2     worldFormatVersion             currently 1
-6       8     worldSeed                      int64, drives terrain generation
-14      4     generatorId                    uint32, which generator produced terrain
-18      4     generatorVersion               uint32, version of that generator
-22      4     spawnX                         int32, block coordinates
-26      4     spawnY                         int32
-30      4     spawnZ                         int32
-34      8     worldTime                      uint64, ticks since world creation
-42      4     blockRegistryVersion           uint32, block table the world was saved against
-46      16    reserved0..3                   4 × uint32, zeroed, for future use
+4       2     worldFormatVersion             uint16, currently 2
+6       2     headerSize                     uint16, bytes of header (8)
 ──────  ────  ──────────────────────────────  ──────────────────────────────
-       62     total size (V1)
+        8     header size
+```
+
+#### Payload
+
+```text
+Offset   Size  Field             Type                 Notes
+───────  ────  ────────────────  ───────────────────  ──────────────────────────
+8        8     seed              int64                drives terrain generation
+16       4     generatorVersion  uint32               terrain rules/density/rivers
+20       4     registryVersion   uint32               all registries, not just blocks
+24       4     engineVersionLen  uint32               byte count of the string below
+28       N     engineVersion     UTF-8                last engine build that saved
+28+N     12    spawnPos          float32 × 3          x, y, z, block coordinates
+40+N     12    playerPos         float32 × 3          x, y, z
+52+N     4     yaw               float32
+56+N     4     pitch             float32
+───────  ────  ────────────────  ───────────────────  ──────────────────────────
+         60+N  total size
 ```
 
 Rules:
 
-- `worldSeed` drives the deterministic terrain generator. Two worlds with the
-  same seed and generator version must generate identical untouched terrain.
-- `generatorId` + `generatorVersion` let the game detect "this world was made
-  with an older generator" and offer migration instead of silent corruption.
-- `blockRegistryVersion` records which block table this world was saved against.
-  A reader compares it to the engine's current table; a mismatch routes the
-  world through the DataFixer (section 11) instead of misinterpreting
-  `BlockStateID`s.
-- The 16 reserved bytes (offset 46) must be written as zero and ignored on read.
-  They are a place to extend the header without bumping the layout.
-- If a reader encounters `worldFormatVersion != 1`, it must refuse to load
-  (or migrate) rather than guess.
+- `seed` is the only world-specific generator input. Two worlds with the same
+  seed and `generatorVersion` must generate identical untouched terrain.
+- `generatorVersion` is bumped whenever terrain rules, density, or rivers change.
+- `registryVersion` is one overall version covering **all** registries (blocks,
+  biomes, and future items/entities). Bump it whenever any registry changes.
+  It replaces the old block-only version field.
+- `engineVersion` is diagnostic/provenance only: the last engine build that
+  saved the world, useful for future migration or bug reports.
+- Floating-point values are written as their exact IEEE-754 bit pattern, so
+  `-0`, extreme values and every finite value survive a round trip unchanged.
+- **Not stored:** terrain shape dials, sea level and solid threshold. They are
+  generator constants compiled into the engine, exactly like Minecraft does not
+  store world-generation settings in `level.dat`.
+- **Not stored:** world time. The runtime has no world clock yet, so there is no
+  value to persist.
+- `headerSize` allows a future version to append header fields without guessing.
+- A reader refuses a file whose magic, `worldFormatVersion` or `headerSize`
+  does not match, or whose payload is truncated. Trailing bytes are ignored so a
+  future version can append fields.
+- Older text-format `world.kcw` files (`#K ...`) are rejected with no migration.
+  Delete `world/` and start a new world.
 
 ---
 
@@ -591,7 +616,7 @@ open for:
 ## 7. Block Identifiers — BlockStateID
 
 The palette entries are `BlockStateID`s. **KCF-1 BlockStateIDs are registry IDs
-interpreted under the `blockRegistryVersion` recorded by the world.** They are
+interpreted under the `registryVersion` recorded by the world.** They are
 stable *within* that registry version, but are not assumed to be globally stable
 across game versions. If the registry changes, the DataFixer migrates the IDs
 (registry V1 → V2 → V3) rather than the format reinterpreting them.
@@ -616,9 +641,9 @@ For the on-disk format, V1 defines:
 BlockStateID = uint32 registry ID as it exists when the world is saved
 ```
 
-The game also records `blockRegistryVersion` in `world.kcw` (section 3.1) so a
-reader can detect when a world was saved against a different block table and
-migrate IDs.
+The game also records `registryVersion` in `world.kcw` (section 3.1) so a
+reader can detect when a world was saved against a different content registry
+and migrate IDs.
 
 ### 7.2 Future: canonical block states
 
@@ -731,7 +756,8 @@ World format     worldFormatVersion           world.kcw
 Region format    magic \x01 + header field    r.X.Z.kcr
 Chunk format     chunkFormatVersion           KCH header
 Generator        generatorVersion             world.kcw
-Block registry   blockRegistryVersion         world.kcw
+Registry         registryVersion              world.kcw
+Engine           engineVersion                world.kcw
 ```
 
 Migration pattern:
@@ -824,8 +850,7 @@ different backend never touches gameplay code.
 
 Lock the following as KCF-1:
 
-- [ ] `world.kcw` with the header in section 3 (including
-      `blockRegistryVersion`)
+- [ ] `world.kcw` with the header in section 3 (including `registryVersion`)
 - [ ] `r.X.Z.kcr` with 1024-entry directory + records (section 4), CRC32C
       checksum per entry
 - [ ] KCH header with duplicated coordinates (section 5)
@@ -929,7 +954,7 @@ Resolved during review (locked into the spec above, listed here for the record):
 - Single-entry palette → `bitsPerBlock = 0`, zero index bytes (section 6.3)
 - Empty sections → omitted from disk (section 5.3)
 - Checksum → CRC32C, fixed for KCF-1 (section 4.3)
-- `blockRegistryVersion` → present in `world.kcw` V1 (section 3.1)
+- `registryVersion` → present in `world.kcw` V2 (section 3.1)
 
 Still open — these must be locked before implementation starts:
 

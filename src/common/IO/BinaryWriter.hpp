@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -30,6 +31,9 @@ namespace kc::common {
                 out_.push_back(static_cast<char>((v >> (8 * i)) & 0xFFu));
         }
         void i32(int32_t v) { u32(static_cast<uint32_t>(v)); }
+        void i64(int64_t v) { u64(static_cast<uint64_t>(v)); }
+        // Floats travel as their exact IEEE-754 bit pattern; see BinaryReader::f32.
+        void f32(float v) { u32(std::bit_cast<uint32_t>(v)); }
 
         void bytes(const void* data, std::size_t n) {
             if (n == 0) return;

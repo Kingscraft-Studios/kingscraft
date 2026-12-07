@@ -1,7 +1,10 @@
 #pragma once
 
+#include <optional>
+
 namespace kc::engine {
 
+    class ITerrainGenerator;
     class World;
 
     // Resolves where the player's feet go when a spawn has to be snapped to the
@@ -39,6 +42,14 @@ namespace kc::engine {
         // Drops any partial sweep. Call whenever a new spawn request starts:
         // world init, a new spawn point, a surface-restoring load, or respawn.
         void reset();
+
+        // Pre-world spawn search: scans the generator's terrain for the closest
+        // small flat patch of dry land. Does not require loaded chunks, so a
+        // brand-new world can place the player sensibly before streaming starts.
+        // Returns nullopt when no suitable ground exists inside the radius.
+        std::optional<Column> findInitial(ITerrainGenerator& generator,
+                                          int originX, int originZ,
+                                          int maxRadiusBlocks);
 
         // Advances the sweep by at most the per-tick chunk budget.
         // originX/originZ are the world block coordinates the player asked to

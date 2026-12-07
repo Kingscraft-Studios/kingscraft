@@ -1,14 +1,11 @@
 #include "engine/Core/World/WorldManager.hpp"
 
-#include <cmath>
 #include <exception>
 #include <string>
 #include <utility>
 
 #include "engine/Bus/MessageBus.hpp"
-#include "engine/Core/Attributes.hpp"
 #include "engine/IO/Templates/WorldMetadataTemplate.hpp"
-#include "engine/Renderer/RendererSettings.hpp"
 #include "engine/Threads/IO.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
@@ -38,7 +35,7 @@ namespace kc::engine {
             if (lifetime.expired())
                 return;
 
-            // Ignore cancelled or outdated creation requests.
+            // Ignore canceled or outdated creation requests.
             if (requestId != requestGeneration)
                 return;
 
@@ -47,49 +44,23 @@ namespace kc::engine {
             bool success = false;
 
             try {
-                WorldMetadata metadata = std::move(outcome.metadata);
-
-                const bool metadataValid =
+                const bool loaded =
                     outcome.result == WorldMetadataTemplate::LoadResult::Ok;
 
-                const bool persistMetadata =
-                    outcome.result != WorldMetadataTemplate::LoadResult::Invalid;
+                WorldMetadata metadata = loaded
+                    ? std::move(outcome.metadata)
+                    : WorldMetadata{};
 
-                // The generator starts with the actual world's settings.
-                auto newTerrainGenerator = std::make_unique<DefaultTerrainGenerator>(metadata.settings);
+                const WorldStartMode mode = loaded
+                    ? WorldStartMode::Loaded
+                    : WorldStartMode::New;
 
-                // Only new or invalid metadata uses the default spawn.
-                // Existing worlds retain their saved spawn and player position.
-                if (!metadataValid) {
-                    constexpr int spawnSearchRadius = 1536;
-
-                    const int originX = static_cast<int>(std::floor(metadata.spawnPos.x));
-
-                    const int originZ = static_cast<int>(std::floor(metadata.spawnPos.z));
-
-                    int landX = 0;
-                    int landY = 0;
-                    int landZ = 0;
-
-                    if (newTerrainGenerator->findSpawnColumn(originX, originZ, spawnSearchRadius, landX, landY, landZ)) {
-
-                        const glm::vec3 spawnPosition(static_cast<float>(landX) + 0.5f, static_cast<float>(landY) + Attributes::EYE_HEIGHT,
-                            static_cast<float>(landZ) + 0.5f);
-
-                        metadata.spawnPos = spawnPosition;
-                        metadata.playerPos = spawnPosition;
-
-                        LogUtils::info(ThreadName::GameLogic, "World", StringUtils::build(
-                                "New spawn placed on land at ({}, {}, {})", landX, landY, landZ));
-                    } else {
-                        LogUtils::warn(ThreadName::GameLogic, "World", StringUtils::build(
-                                "No dry land found within {} blocks; keeping configured spawn", spawnSearchRadius));
-                    }
-                }
+                // Inert until World calls initialize(metadata). A corrupt file
+                // starts a new world and is overwritten on the next save.
+                auto newTerrainGenerator = std::make_unique<DefaultTerrainGenerator>();
 
                 // Construct the world only after metadata is fully resolved.
-                auto newWorld = std::make_unique<World>(*newTerrainGenerator, RendererSettings::get().chunkSize, RendererSettings::get().worldHeight,
-                    metadata, persistMetadata, !metadataValid);
+                auto newWorld = std::make_unique<World>(*newTerrainGenerator, metadata, mode);
 
                 // Publish ownership only after construction succeeds.
                 // World must be destroyed before its generator.

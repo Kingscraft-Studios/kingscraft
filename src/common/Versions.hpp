@@ -10,10 +10,9 @@ namespace kc::common {
         static constexpr const char* ENGINE_VERSION = "1.0.0-PreAlpha";
 
         // World metadata file (world.kcw)
-        static constexpr std::uint32_t WORLD_FORMAT_VERSION = 2;
-        static constexpr std::uint32_t GENERATOR_ID = 1;
+        static constexpr std::uint16_t WORLD_FORMAT_VERSION = 2;
         static constexpr std::uint32_t GENERATOR_VERSION = 4;
-        static constexpr std::uint32_t BLOCK_REGISTRY_VERSION = 1;
+        static constexpr std::uint32_t REGISTRY_VERSION = 1;
 
         // Region/chunk container (KCR/KCH)
         static constexpr std::uint16_t REGION_FORMAT_VERSION = 1;
@@ -30,8 +29,8 @@ namespace kc::common {
 
     class Magics {
     public:
-        // World metadata text header (world.kcw).
-        static constexpr const char* WORLD_METADATA_MAGIC = "#K";
+        // World metadata binary header (world.kcw): "KCW" plus one format byte.
+        static constexpr char WORLD_METADATA_MAGIC[4] = {'K', 'C', 'W', 0x01};
 
         // Binary region container (.kcr): "KCR" plus one format byte.
         static constexpr char REGION_MAGIC[4] = {'K', 'C', 'R', 0x01};

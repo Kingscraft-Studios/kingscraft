@@ -136,7 +136,7 @@ namespace kc::engine {
             int depth; // layers thick; 0 = fill to bottom
         };
 
-        int seed = 1337;
+        std::int64_t seed = 1337;
 
         // Vanilla sea level. The world spans Y -64..319, matching
         // overworld.json's min_y/height, and vanilla's sea_level is 63 -- so the
