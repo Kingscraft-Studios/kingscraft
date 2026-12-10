@@ -5,6 +5,8 @@
 
 namespace kc::engine {
 
+    class RegistryBuild;
+
     class Biomes {
     public:
         inline static const RegistryKey<Biome> GRASSLANDS = Registry<Biome>::getRegistry().createKey(ResourceLocation::withDefaultNamespace("grasslands"));
@@ -14,6 +16,6 @@ namespace kc::engine {
         inline static const RegistryKey<Biome> OCEAN = Registry<Biome>::getRegistry().createKey(ResourceLocation::withDefaultNamespace("ocean"));
         inline static const RegistryKey<Biome> RIVER = Registry<Biome>::getRegistry().createKey(ResourceLocation::withDefaultNamespace("river"));
 
-        static void registerBiomes(int& pending);
+        static void registerBiomes(RegistryBuild& build);
     };
 }

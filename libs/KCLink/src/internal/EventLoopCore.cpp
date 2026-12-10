@@ -180,7 +180,6 @@ namespace kc::link::detail {
                     return;
                 }
             } catch (...) {
-                core.abort();
                 disconnect(DisconnectReason::PeerLost);
                 return;
             }
@@ -216,7 +215,6 @@ namespace kc::link::detail {
                     }
                 }
             } catch (...) {
-                core.abort();
                 disconnect(DisconnectReason::PeerLost);
                 return;
             }
@@ -228,7 +226,6 @@ namespace kc::link::detail {
         }
 
         if (events & (EPOLLHUP | EPOLLERR | EPOLLRDHUP)) {
-            core.abort();
             disconnect(DisconnectReason::PeerLost);
             return;
         }

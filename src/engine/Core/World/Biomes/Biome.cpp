@@ -43,12 +43,13 @@ void Biome::postGenerateColumn(const BiomeChunkContext& chunk, int localX, int l
     }
 
     const SurfaceLayers surf = resolveSurface(chunk, worldX, worldZ, worldTopY, dither, climate, weights);
-    // The one place a key becomes a cell value. Everything above this line deals
-    // in keys, so nothing upstream can hold an id the registry no longer owns.
-    const uint64_t topBlock = surf.topBlock.getEncoded();
-    const uint64_t soilBlock = surf.soilBlock.getEncoded();
+    // The one place a block becomes a cell value. Everything above this line
+    // deals in `const Block*`, and the encoding is a field read, not a scan.
+    const uint64_t topBlock = surf.topBlock ? surf.topBlock->getEncodedId() : 0;
+    const uint64_t soilBlock = surf.soilBlock ? surf.soilBlock->getEncodedId() : 0;
     const int soil = surf.soilDepth;
-    const uint64_t stone = Blocks::STONE.getEncoded();
+    const Block* stoneBlock = Blocks::STONE;
+    const uint64_t stone = stoneBlock ? stoneBlock->getEncodedId() : 0;
 
     for (int y = 0; y <= topLocalY; ++y) {
         uint64_t block = stone;

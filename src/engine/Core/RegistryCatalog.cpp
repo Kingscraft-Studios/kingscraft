@@ -1,6 +1,7 @@
 #include "engine/Core/RegistryCatalog.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -25,7 +26,25 @@ void RegistryCatalog::insert(Entry entry) {
     entries.push_back(std::move(entry));
 }
 
-void RegistryCatalog::buildAll(int& pending) {
+void RegistryBuild::runFinalizers() {
+    for (auto& finalize : finalizers_) {
+        if (!finalize) continue;
+
+        try {
+            finalize();
+        } catch (const std::exception& e) {
+            LogUtils::error(ThreadName::Worker, "Registry",
+                StringUtils::build("Registry payload finalizer failed: {}", e.what()));
+        } catch (...) {
+            LogUtils::error(ThreadName::Worker, "Registry",
+                "Registry payload finalizer failed with an unknown exception");
+        }
+    }
+
+    finalizers_.clear();
+}
+
+void RegistryCatalog::buildAll() {
     auto& entries = storage();
 
     std::unordered_map<int, std::vector<std::string>> namesByOrder;
@@ -51,9 +70,15 @@ void RegistryCatalog::buildAll(int& pending) {
     std::stable_sort(entries.begin(), entries.end(),
         [](const Entry& a, const Entry& b) { return a.order < b.order; });
 
+    // Identity pass: every builder adds its objects synchronously, so later
+    // builders can hold keys/references to earlier objects.
+    RegistryBuild build;
     for (const auto& entry : entries) {
-        if (entry.build) entry.build(pending);
+        if (entry.build) entry.build(build);
     }
+
+    // Payload pass: wait for the async loads and fill the objects in place.
+    build.runFinalizers();
 }
 
 void RegistryCatalog::clearAll() {

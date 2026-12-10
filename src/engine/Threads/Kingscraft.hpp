@@ -6,7 +6,9 @@
 
 #include "engine/Threads/BaseThread.hpp"
 #include "engine/Bus/Mailbox.hpp"
+#include "engine/Bus/RequestHandle.hpp"
 #include "engine/Core/Observability/Metrics/MetricsTypes.hpp"
+#include "engine/Core/Resources/BlockModel.hpp"
 #include "engine/Core/ScreenManager.hpp"
 #include "engine/Core/World/Biomes/BiomeProvider.hpp"
 #include "engine/Core/World/TerrainGenerator.hpp"
@@ -19,6 +21,8 @@ namespace kc::engine {
 
 class Kingscraft : public BaseThread{
 public:
+
+    ~Kingscraft() override;
 
     void start() override;
     void run() override;
@@ -58,6 +62,10 @@ private:
     void registerUICallbacks();
 
     std::shared_ptr<Mailbox> mailbox_;
+
+    // Keeps the startup logo request alive so its Input-thread continuation
+    // still runs after start() returns.
+    RequestHandle<DecodedTextureData> logoRequest_;
 
     double prevTime_ = 0.0;
     double dt_ = 0.0;

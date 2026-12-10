@@ -43,17 +43,13 @@ namespace kc::engine {
 
     // One column's surface result.
     //
-    // These are RegistryKey<Block>, not decoded uint64 ids. A key is a
-    // self-contained value (identifier hash + name) that re-resolves through the
-    // registry on use, so holding one across a reload is safe. A bare uint64 is
-    // not: it is indistinguishable from a cell encoding, it silently keeps
-    // pointing at a block that may no longer be registered, and the only way to
-    // rebuild it is Registry<Block>::getEncodedID(), an O(n) scan of the whole
-    // registry under a lock. The single conversion to a cell value happens in
-    // Biome::postGenerateColumn, where it is written into the chunk grid.
+    // Gameplay carries `const Block*` rather than a RegistryKey or a bare
+    // uint64. The block owns its cell encoding (set once during the registry
+    // identity pass), so the single conversion happens in
+    // Biome::postGenerateColumn when the value is written into the chunk grid.
     struct SurfaceLayers {
-        RegistryKey<Block> topBlock;
-        RegistryKey<Block> soilBlock;
+        const Block* topBlock = nullptr;
+        const Block* soilBlock = nullptr;
         int soilDepth = 1;   // how many blocks of soilBlock below topBlock
     };
 

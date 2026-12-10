@@ -132,8 +132,8 @@ namespace kc::engine {
 
     struct TerrainGenSettings {
         struct Layer {
-            RegistryKey<Block> block;
-            int depth; // layers thick; 0 = fill to bottom
+            const Block* block = nullptr;
+            int depth = 0; // layers thick; 0 = fill to bottom
         };
 
         std::int64_t seed = 1337;

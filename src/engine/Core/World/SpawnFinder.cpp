@@ -146,14 +146,12 @@ namespace kc::engine {
     // needs a block lookup to confirm it is dry. Rings come in nearest-first, so
     // the first chunk that yields dry ground wins, and the sweep stops there.
     SpawnFinder::Result SpawnFinder::poll(const World& world, int originX, int originZ) {
-        // The cell encoding of water. Taken straight off the key rather than
-        // resolved through the registry: Blocks::WATER.getEncoded() IS the value
-        // WaterBlock::getEncodedId() would return, and the old
-        // getShared(...)->getEncodedId() round trip cost an O(n) scan of the whole
-        // registry under a lock on every search tick -- and returned "registry
-        // not up yet", failing the spawn search outright whenever this ran before
-        // block registration finished.
-        const uint64_t waterId = Blocks::WATER.getEncoded();
+        // The cell encoding of water, read straight off the block object. The
+        // registry identity pass stamps this field, so there is no per-tick
+        // getShared()/reverse-scan round trip and no "registry not up yet"
+        // failure before block registration finishes.
+        const Block* waterBlock = Blocks::WATER;
+        const uint64_t waterId = waterBlock ? waterBlock->getEncodedId() : 0;
 
         const int cs = world.getChunkSize();
         if (cs <= 0) return {};

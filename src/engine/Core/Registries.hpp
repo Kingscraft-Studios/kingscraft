@@ -24,7 +24,9 @@ namespace kc::engine {
         static std::shared_future<void> reload();
 
     private:
-        static void addAllRegistry(int& pending);
+        // Caller must hold buildMutex_.
+        static void buildImpl();
+        static void addAllRegistry();
         static void clearAllRegistry();
 
         static std::atomic<bool> built_;

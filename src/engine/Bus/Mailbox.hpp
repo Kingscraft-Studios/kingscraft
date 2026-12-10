@@ -1,5 +1,5 @@
 #pragma once
-#include <queue>
+#include <deque>
 #include <mutex>
 #include <condition_variable>
 #include <chrono>
@@ -12,17 +12,18 @@ public:
     void push(Message msg) {
         {
             std::lock_guard<std::mutex> lock(mtx);
-            queue.push(std::move(msg));
+            // Checked under the lock so a concurrent retract() cannot slip
+            // between the check and the enqueue.
+            if (msg.token && msg.token->cancelled())
+                return;
+            queue.push_back(std::move(msg));
         }
         cv.notify_one();
     }
 
     bool try_pop(Message& out) {
         std::lock_guard<std::mutex> lock(mtx);
-        if (queue.empty()) return false;
-        out = std::move(queue.front());
-        queue.pop();
-        return true;
+        return popLive(out);
     }
 
     template<typename Rep, typename Period>
@@ -30,10 +31,30 @@ public:
         std::unique_lock<std::mutex> lock(mtx);
         if (!cv.wait_for(lock, timeout, [&]() { return !queue.empty() || stopped; }))
             return false;
-        if (queue.empty()) return false;
-        out = std::move(queue.front());
-        queue.pop();
-        return true;
+        return popLive(out);
+    }
+
+    // Marks the token cancelled and removes any queued message carrying it.
+    // A message already handed to try_pop()/pop_for() is in flight and cannot
+    // be recalled.
+    void retract(const std::shared_ptr<MessageToken>& token) {
+        if (!token) return;
+        token->cancel();
+
+        // Move matching messages out and let them die after the lock is
+        // released: a payload destructor must not re-enter this mailbox.
+        std::deque<Message> discarded;
+        {
+            std::lock_guard<std::mutex> lock(mtx);
+            for (auto it = queue.begin(); it != queue.end();) {
+                if (it->token == token) {
+                    discarded.push_back(std::move(*it));
+                    it = queue.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+        }
     }
 
     void stop() {
@@ -45,7 +66,19 @@ public:
     }
 
 private:
-    std::queue<Message> queue;
+    bool popLive(Message& out) {
+        while (!queue.empty()) {
+            Message next = std::move(queue.front());
+            queue.pop_front();
+            if (next.token && next.token->cancelled())
+                continue;
+            out = std::move(next);
+            return true;
+        }
+        return false;
+    }
+
+    std::deque<Message> queue;
     std::mutex mtx;
     std::condition_variable cv;
     bool stopped = false;

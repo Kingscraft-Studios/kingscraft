@@ -23,17 +23,16 @@ namespace kc::engine {
         const int z = event.getZ();
         if (y < world->getMinY() || y > world->getMaxY()) return;
 
-        const RegistryKey<Block>& key = event.getBlock();
-        if (!key) return;
-        if (key == Blocks::AIR) return;
+        const Block* block = event.getBlock();
+        if (!block) return;
+        if (block == Blocks::AIR) return;
 
-        const Block& block = key;
         if (world->getPlayerController().getBodyAABB().overlaps(
-                CollisionSystem::blockAABBAt(block, x, y, z))) {
+                CollisionSystem::blockAABBAt(*block, x, y, z))) {
             return;
         }
 
-        world->setBlock(x, y, z, block);
+        world->setBlock(x, y, z, *block);
         world->remeshDirtyChunks();
     }
 

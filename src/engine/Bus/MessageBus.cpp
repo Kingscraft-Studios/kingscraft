@@ -1,5 +1,9 @@
 #include "engine/Bus/MessageBus.hpp"
 
+#include <chrono>
+#include <thread>
+#include <utility>
+
 namespace kc::engine {
 
 static std::unique_ptr<MessageBus> instance = nullptr;
@@ -17,6 +21,10 @@ MessageBus& MessageBus::Get() {
     return *instance;
 }
 
+MessageBus* MessageBus::TryGet() {
+    return instance.get();
+}
+
 void MessageBus::subscribe(ThreadName name, std::shared_ptr<Mailbox> mailbox) {
     std::unique_lock lock(rwMutex_);
     subscribers_[name] = std::move(mailbox);
@@ -28,11 +36,21 @@ void MessageBus::unsubscribe(ThreadName name) {
 }
 
 bool MessageBus::send(Message msg) {
-    std::shared_lock lock(rwMutex_);
-    auto it = subscribers_.find(msg.target);
-    if (it == subscribers_.end())
-        return false;
-    auto mailbox = it->second.lock();
+    // Already retracted: nothing to deliver. Treat it as accepted so callers
+    // do not report a missing mailbox for a message that was intentionally
+    // discarded.
+    if (msg.token && msg.token->cancelled())
+        return true;
+
+    std::shared_ptr<Mailbox> mailbox;
+    {
+        std::shared_lock lock(rwMutex_);
+        auto it = subscribers_.find(msg.target);
+        if (it == subscribers_.end())
+            return false;
+        mailbox = it->second.lock();
+    }
+
     if (!mailbox) {
         LogUtils::warn(ThreadName::Engine, "MessageBus", "Unable to send message to target thread. Target isn't subscribed yet!");
         return false;
@@ -41,11 +59,54 @@ bool MessageBus::send(Message msg) {
     return true;
 }
 
-bool MessageBus::send(ThreadName target, std::function<void()> payload) {
+bool MessageBus::send(ThreadName target, std::function<void()> payload,
+                      std::shared_ptr<MessageToken> token) {
     Message msg{
         .target = target,
-        .payload = std::move(payload)
+        .payload = std::move(payload),
+        .token = std::move(token)
     };
     return send(std::move(msg));
+}
+
+bool MessageBus::retract(ThreadName target, const std::shared_ptr<MessageToken>& token) {
+    if (!token) return false;
+
+    // Set before the lookup so a concurrent send drops the message even if the
+    // target has no mailbox by the time we get here.
+    token->cancel();
+
+    std::shared_ptr<Mailbox> mailbox;
+    {
+        std::shared_lock lock(rwMutex_);
+        auto it = subscribers_.find(target);
+        if (it == subscribers_.end())
+            return false;
+        mailbox = it->second.lock();
+    }
+
+    if (!mailbox)
+        return false;
+
+    mailbox->retract(token);
+    return true;
+}
+
+bool MessageBus::enqueueRequest(ThreadName target, std::function<void()> payload) {
+    constexpr auto retryDelay = std::chrono::microseconds(100);
+    constexpr auto timeout = std::chrono::milliseconds(500);
+
+    const auto start = std::chrono::steady_clock::now();
+    while (std::chrono::steady_clock::now() - start < timeout) {
+        // The work is consumed by the first successful send; re-send only on
+        // failure, so the payload is still intact for each retry.
+        if (send(target, payload))
+            return true;
+        std::this_thread::sleep_for(retryDelay);
+    }
+
+    LogUtils::warn(ThreadName::Engine, "MessageBus",
+        "MessageBus request timed out: target thread not responding");
+    return false;
 }
 } // namespace kc::engine

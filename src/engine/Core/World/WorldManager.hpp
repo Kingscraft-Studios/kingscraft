@@ -1,10 +1,11 @@
 #pragma once
-#include <cstdint>
 #include <functional>
 #include <memory>
 
+#include "engine/Bus/RequestHandle.hpp"
 #include "engine/Core/World/TerrainGenerator.hpp"
 #include "engine/Core/World/World.hpp"
+#include "engine/IO/Templates/WorldMetadataTemplate.hpp"
 
 namespace kc::engine {
 
@@ -23,6 +24,7 @@ namespace kc::engine {
         bool createWorld(CreateCallback callback = {});
 
         // Cancels pending creation and destroys the active world if any.
+        // Must run on GameLogic, or after that thread has been joined.
         void destroyWorld();
 
         bool hasWorld() const { return static_cast<bool>(world); }
@@ -42,9 +44,10 @@ namespace kc::engine {
         std::unique_ptr<World> world;
 
         bool creating = false;
-        std::uint64_t requestGeneration = 0;
 
-        // Prevents a pending MessageBus callback from accessing a destroyed manager.
-        std::shared_ptr<void> lifetimeToken = std::make_shared<int>(0);
+        // Keeps the in-flight metadata request alive until it settles. The
+        // handle cancels and retracts the continuation when creation is torn
+        // down, so it also guarantees the callback cannot outlive this manager.
+        RequestHandle<WorldMetadataTemplate::LoadOutcome> pendingMetadata_;
     };
 }

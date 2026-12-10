@@ -13,7 +13,6 @@
 namespace kc::engine {
     WorldManager::~WorldManager() {
         destroyWorld();
-        lifetimeToken.reset();
     }
 
     bool WorldManager::createWorld(CreateCallback callback) {
@@ -24,21 +23,26 @@ namespace kc::engine {
 
         creating = true;
 
-        const std::uint64_t requestId = ++requestGeneration;
-        const std::weak_ptr lifetime = lifetimeToken;
-
-        const bool enqueued = MessageBus::Get().request<WorldMetadataTemplate::LoadOutcome>(ThreadName::Engine, []() {
+        auto handle = MessageBus::Get().request<WorldMetadataTemplate::LoadOutcome>(ThreadName::Engine, []() {
             return IO::Get().getBuiltinTemplates().getWorldMetadataTemplate().load();
-        }, ThreadName::GameLogic, [this, lifetime, requestId, callback] (WorldMetadataTemplate::LoadOutcome outcome) mutable {
+        });
 
-            // Manager may have been destroyed while the request was pending.
-            if (lifetime.expired())
-                return;
+        if (!handle.enqueued()) {
+            // The Engine never accepted the request, so no result will ever
+            // arrive. Clear the flag and let the caller retry.
+            creating = false;
+            LogUtils::warn(ThreadName::GameLogic,
+                "World", "Metadata request could not be enqueued; creation aborted");
+            if (callback) callback(false);
+            return false;
+        }
 
-            // Ignore canceled or outdated creation requests.
-            if (requestId != requestGeneration)
-                return;
+        // The continuation is posted to GameLogic, the thread that owns and
+        // destroys this manager. Cancelling pendingMetadata_ retracts it, so
+        // the callback cannot outlive `this`.
+        handle.then_on(ThreadName::GameLogic, [this, callback] (WorldMetadataTemplate::LoadOutcome outcome) mutable {
 
+            pendingMetadata_.cancel();
             creating = false;
 
             bool success = false;
@@ -78,25 +82,24 @@ namespace kc::engine {
             if (callback) {
                 callback(success);
             }
+        }, [this, callback](RequestStatus status, const std::string& reason) mutable {
+            pendingMetadata_.cancel();
+            creating = false;
+
+            LogUtils::error(ThreadName::GameLogic, "World", StringUtils::build(
+                "Metadata request failed (status {}): {}", static_cast<int>(status), reason));
+
+            if (callback) callback(false);
         });
 
-        if (!enqueued) {
-            // The Engine never accepted the request, so no reply will ever
-            // arrive. Clear the flag and let the caller retry.
-            creating = false;
-            LogUtils::warn(ThreadName::GameLogic,
-                "World", "Metadata request could not be enqueued; creation aborted");
-            if (callback) callback(false);
-            return false;
-        }
-
+        pendingMetadata_ = std::move(handle);
         return true;
     }
 
     void WorldManager::destroyWorld() {
-        // Invalidates any pending creation callback.
-        ++requestGeneration;
+        // Cancels the request and retracts any already-posted continuation.
         creating = false;
+        pendingMetadata_.cancel();
 
         if (!world) {
             terrainGenerator.reset();

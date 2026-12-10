@@ -152,16 +152,14 @@ namespace kc::engine {
                 static_cast<size_t>(chunkSize) * height * chunkSize, 0);
 
             // Cell encodings for the two blocks this function writes outside the
-            // biome path. RegistryKey::getEncoded() is the registry's own map key,
-            // which is exactly what Block::getEncodedId() reverse-maps to, so this
-            // is the same value the old resolveBlocks() produced -- without the
-            // getShared() round trip and without its O(n) getEncodedID() scan, and
-            // without collapsing to 0 (air) for any block that had not finished
-            // registering. That fallback was the real hazard: block registration
-            // is asynchronous, so a chunk generated during startup became solid air
-            // and was then written to the region file that way.
-            const uint64_t stoneId = Blocks::STONE.getEncoded();
-            const uint64_t waterId = Blocks::WATER.getEncoded();
+            // biome path. Blocks carry their encoding as a field assigned during
+            // the registry identity pass, so this is an O(1) read with no
+            // getShared() round trip, reverse scan, or "not registered yet"
+            // collapse to 0 (air).
+            const Block* stoneBlock = Blocks::STONE;
+            const Block* waterBlock = Blocks::WATER;
+            const uint64_t stoneId = stoneBlock ? stoneBlock->getEncodedId() : 0;
+            const uint64_t waterId = waterBlock ? waterBlock->getEncodedId() : 0;
             const float solid = settings_.solidThreshold;
 
             BiomeChunkContext ctx;

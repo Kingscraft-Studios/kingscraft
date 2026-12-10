@@ -17,16 +17,28 @@
 #include "engine/Core/Runtime.hpp"
 
 namespace kc::engine {
+    Kingscraft::~Kingscraft() = default;
+
     void Kingscraft::start() {
         mailbox_ = std::make_shared<Mailbox>();
         MessageBus::Get().subscribe(ThreadName::GameLogic, mailbox_);
 
-        MessageBus::Get().request<DecodedTextureData>(ThreadName::Engine,[] {
+        auto logoRequest = MessageBus::Get().request<DecodedTextureData>(ThreadName::Engine, [] {
             return IO::Get().getBuiltinTemplates().getTextureTemplate().loadDecoded("resources/textures/logo/Kingscraft-Logo.png");
-        }, ThreadName::Input, [](DecodedTextureData tex) {
-            if (tex.isValid())
-                Runtime::get().inputThread->setIcon(tex.pixels.data(), tex.width, tex.height);
         });
+
+        if (logoRequest.enqueued()) {
+            logoRequest.then_on(ThreadName::Input, [](DecodedTextureData tex) {
+                if (tex.isValid())
+                    Runtime::get().inputThread->setIcon(tex.pixels.data(), tex.width, tex.height);
+            }, [](RequestStatus status, const std::string& reason) {
+                LogUtils::warn(ThreadName::Input, "Core", StringUtils::build(
+                    "Logo texture request failed (status {}): {}", static_cast<int>(status), reason));
+            });
+            logoRequest_ = std::move(logoRequest);
+        } else {
+            LogUtils::warn(ThreadName::GameLogic, "Core", "Logo texture request could not be enqueued");
+        }
 
         prevTime_ = TimeUtil::uptimeSeconds();
 

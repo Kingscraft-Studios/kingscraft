@@ -14,7 +14,7 @@ namespace kc::engine {
             "biomes", &Biomes::registerBiomes, 1};
     }
 
-    void Biomes::registerBiomes(int& pending) {
+    void Biomes::registerBiomes(RegistryBuild& build) {
         auto& registry = Registry<Biome>::getRegistry();
 
         registry.add(GRASSLANDS, std::make_unique<GrasslandsBiome>());

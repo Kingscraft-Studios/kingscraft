@@ -2,6 +2,7 @@
 
 #include "internal/ConnectionCore.hpp"
 #include "internal/RequestRegistry.hpp"
+#include "internal/RequestState.hpp"
 
 #include <memory>
 #include <stdexcept>
@@ -47,21 +48,29 @@ namespace kc::link {
         return sendRequestImpl(request, std::move(callback));
     }
 
+    RequestHandle Connection::sendRequest(const Message& request, ResponseCallback callback,
+                                          ErrorCallback onError) {
+        return sendRequestImpl(request, std::move(callback), std::move(onError));
+    }
+
     RequestHandle Connection::sendRequestImpl(const Message& request,
-                                              ResponseCallback callback) {
+                                              ResponseCallback callback,
+                                              ErrorCallback onError) {
         auto& core = requireCore(core_);
         const auto registry = core.requestRegistry();
         const RequestId id = registry->allocate();
-        registry->add(id, std::move(callback));
+        const auto state = std::make_shared<detail::RequestState>(std::move(onError));
+        registry->add(id, std::move(callback), state);
 
         try {
             core.sendMessage(Message::request(id, request.payload()));
         } catch (...) {
             registry->cancel(id);
+            state->cancel(false);
             throw;
         }
 
-        return RequestHandle(registry, id);
+        return RequestHandle(registry, id, state);
     }
 
     void Connection::beginMessage(std::uint64_t totalPayloadSize) {

@@ -26,13 +26,13 @@ namespace kc::engine {
 
         // Register icon styles: texture-block slots use block textures, the
         // rest are solid
-        Block* grass = Blocks::GRASS_BLOCK;
-        Block* dirt = Blocks::DIRT;
-        Block* stone = Blocks::STONE;
-        Block* sand = Blocks::SAND;
-        Block* sandstone = Blocks::SANDSTONE;
-        Block* gravel = Blocks::GRAVEL;
-        Block* water = Blocks::WATER;
+        const Block* grass = Blocks::GRASS_BLOCK;
+        const Block* dirt = Blocks::DIRT;
+        const Block* stone = Blocks::STONE;
+        const Block* sand = Blocks::SAND;
+        const Block* sandstone = Blocks::SANDSTONE;
+        const Block* gravel = Blocks::GRAVEL;
+        const Block* water = Blocks::WATER;
         slotBlocks_[0] = Blocks::GRASS_BLOCK;
         slotBlocks_[1] = Blocks::DIRT;
         slotBlocks_[2] = Blocks::STONE;
@@ -41,7 +41,7 @@ namespace kc::engine {
         slotBlocks_[5] = Blocks::GRAVEL;
         slotBlocks_[6] = Blocks::WATER;
 
-        auto iconLayer = [](Block* block) -> int {
+        auto iconLayer = [](const Block* block) -> int {
             if (!block) return 0;
             const Quad* side = block->getModel().findQuad(FaceDir::PosX);
             return block->getTextureBaseOffset() + (side ? side->tileIndex : 0);
@@ -120,7 +120,7 @@ namespace kc::engine {
     void UiHotbarOverlay::refresh(UiWrapper& ui) {
         UiGuard guard(ui);
 
-        auto iconLayer = [](Block* block) -> int {
+        auto iconLayer = [](const Block* block) -> int {
             if (!block) return 0;
             const Quad* side = block->getModel().findQuad(FaceDir::PosX);
             return block->getTextureBaseOffset() + (side ? side->tileIndex : 0);

@@ -338,15 +338,14 @@ void WorldScreen::render(FrameScene& scene) {
         int placeY = hit.y + faceNormals[hit.face][1];
         int placeZ = hit.z + faceNormals[hit.face][2];
 
-        const RegistryKey<Block>& key = hotbar_.getSlotBlock(hotbar_.getSelectedSlot());
-        if (!key) return;
+        const Block* block = hotbar_.getSlotBlock(hotbar_.getSelectedSlot());
+        if (!block) return;
 
         const uint64_t replacedEnc = world.getBlock(placeX, placeY, placeZ);
-        RegistryKey<Block> replaced{
-            replacedEnc, Registry<Block>::getRegistry().getIdentifier(replacedEnc)};
+        const Block* replaced = Registry<Block>::getRegistry().get(replacedEnc);
 
         EventManager::get().callEvent<BlockPlaceEvent>(
-            placeX, placeY, placeZ, key, std::move(replaced), hit.face);
+            placeX, placeY, placeZ, block, replaced, hit.face);
     }
 
 } // namespace kc::engine

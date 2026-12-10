@@ -6,7 +6,6 @@
 #include "engine/UI/Elements/UiTextBlock.hpp"
 #include "engine/UI/Elements/UiImage.hpp"
 #include "engine/UI/Elements/UiGroup.hpp"
-#include "engine/Core/RegistryKey.hpp"
 #include <atomic>
 
 namespace kc::engine { class Block; }
@@ -35,9 +34,8 @@ namespace kc::engine {
         void selectSlot(UiWrapper& ui, int index);
         int getSelectedSlot() const { return selectedSlot_.load(std::memory_order_relaxed); }
 
-        const RegistryKey<Block>& getSlotBlock(int slot) const {
-            static const RegistryKey<Block> invalid;
-            return (slot >= 0 && slot < SLOT_COUNT) ? slotBlocks_[slot] : invalid;
+        const Block* getSlotBlock(int slot) const {
+            return (slot >= 0 && slot < SLOT_COUNT) ? slotBlocks_[slot] : nullptr;
         }
 
     private:
@@ -56,7 +54,7 @@ namespace kc::engine {
         UiImage slotIcons_[SLOT_COUNT];
         UiTextBlock slotNumbers_[SLOT_COUNT];
 
-        RegistryKey<Block> slotBlocks_[SLOT_COUNT] = {};
+        const Block* slotBlocks_[SLOT_COUNT] = {};
 
         UiStyleHandle bgStyle_;
         UiStyleHandle slotStyle_;

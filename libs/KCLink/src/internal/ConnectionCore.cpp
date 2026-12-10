@@ -121,7 +121,7 @@ namespace kc::link::detail {
     }
 
     void ConnectionCore::clearPendingRequests() noexcept {
-        requests->clear();
+        requests->failAll("connection lost");
     }
 
     void ConnectionCore::queueBytesLocked(const std::uint8_t* data, std::size_t size) {

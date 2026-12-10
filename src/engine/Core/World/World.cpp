@@ -279,9 +279,10 @@ namespace kc::engine {
         if (lz == 0) queueGateRemesh(gx, gz - 1, 2);                // -Z neighbor: re-cut its +Z face
         else if (lz == chunkSize_ - 1) queueGateRemesh(gx, gz + 1, 3); // +Z neighbor: re-cut its -Z face
 
+        auto& blockRegistry = Registry<Block>::getRegistry();
         EventManager::get().callEvent<BlockChangedEvent>(worldX, worldY, worldZ,
-            RegistryKey<Block>{previousEncoded, Registry<Block>::getRegistry().getIdentifier(previousEncoded)},
-            RegistryKey<Block>{currentEncoded, Registry<Block>::getRegistry().getIdentifier(currentEncoded)});
+            blockRegistry.get(previousEncoded),
+            blockRegistry.get(currentEncoded));
 
         mutationGen_.fetch_add(1, std::memory_order_relaxed);
         return true;

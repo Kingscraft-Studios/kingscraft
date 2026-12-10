@@ -1,7 +1,5 @@
 #include "engine/Core/Registries.hpp"
 
-#include "engine/Bus/MessageBus.hpp"
-#include "engine/Bus/Mailbox.hpp"
 #include "engine/Core/RegistryCatalog.hpp"
 #include "engine/Core/WorkerPool.hpp"
 #include "engine/Event/EventManager.hpp"
@@ -19,20 +17,17 @@ namespace kc::engine {
     std::mutex Registries::buildMutex_;
 
     void Registries::build() {
-        auto mailbox = std::make_shared<Mailbox>();
-        MessageBus::Get().subscribe(ThreadName::Registry, mailbox);
-        int pending = 0;
+        // Serializes direct builds with reloads; buildImpl assumes the lock.
+        std::lock_guard<std::mutex> lock(buildMutex_);
+        buildImpl();
+    }
 
-        addAllRegistry(pending);
+    void Registries::buildImpl() {
+        // A rebuild must not let readers observe the new generation as ready
+        // until every payload finalizer has run.
+        built_.store(false);
 
-        while (pending > 0) {
-            Message msg;
-            if (mailbox->pop_for(msg, std::chrono::milliseconds(100))) {
-                if (msg.payload) msg.payload();
-            }
-        }
-
-        MessageBus::Get().unsubscribe(ThreadName::Registry);
+        addAllRegistry();
 
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -43,10 +38,13 @@ namespace kc::engine {
 
     std::shared_future<void> Registries::reload() {
         return WorkerPool::get().startWorker([]() {
-            // Serializes overlapping reloads: build() re-subscribes the
-            // ThreadName::Registry mailbox key, so two wholly concurrent
-            // reloads must never interleave.
+            // Serializes overlapping reloads: both gens mutate the same
+            // singleton registries, so two builds must never interleave.
             std::lock_guard<std::mutex> lock(buildMutex_);
+
+            // Close the barrier before clearing: otherwise waitForBuild() could
+            // still observe the previous generation as ready during the clear.
+            built_.store(false);
 
             const auto started = std::chrono::steady_clock::now();
             LogUtils::info(ThreadName::Worker, "Registry", "Registry reload starting...");
@@ -54,7 +52,7 @@ namespace kc::engine {
             try {
                 clearAllRegistry();
 
-                build();
+                buildImpl();
 
                 EventManager::get().callEvent<RegistryReloadEvent>();
 
@@ -69,8 +67,8 @@ namespace kc::engine {
         });
     }
 
-    void Registries::addAllRegistry(int& pending) {
-        RegistryCatalog::buildAll(pending);
+    void Registries::addAllRegistry() {
+        RegistryCatalog::buildAll();
     }
 
     void Registries::clearAllRegistry() {

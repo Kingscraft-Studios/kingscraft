@@ -1,14 +1,16 @@
 #pragma once
+#include <exception>
 #include <memory>
 #include <shared_mutex>
 #include <unordered_map>
 #include <functional>
-#include <condition_variable>
-#include <chrono>
+#include <string>
 #include <type_traits>
 
 #include "engine/Bus/Message.hpp"
 #include "engine/Bus/Mailbox.hpp"
+#include "engine/Bus/RequestHandle.hpp"
+#include "engine/Event/detail/CurrentThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 
 namespace kc::engine {
@@ -18,49 +20,76 @@ public:
     static void Init();
     static void Shutdown();
     static MessageBus& Get();
+    // Null when the bus has not been initialised or has already shut down.
+    static MessageBus* TryGet();
 
     void subscribe(ThreadName name, std::shared_ptr<Mailbox> mailbox);
     void unsubscribe(ThreadName name);
 
-    bool send(ThreadName target, std::function<void()> payload);
+    // `token` is optional; when supplied, the message can be retracted before
+    // the target mailbox pumps it.
+    bool send(ThreadName target, std::function<void()> payload,
+              std::shared_ptr<MessageToken> token = {});
 
-    // Enqueues work on `target` and delivers the result to `replyTo`.
-    // Returns true when the work was enqueued, false when the target did not
-    // accept it before the timeout (the callback is then never invoked).
+    // Marks the token cancelled and removes the matching message from target's
+    // mailbox. Returns false if the target is not currently subscribed.
+    bool retract(ThreadName target, const std::shared_ptr<MessageToken>& token);
+
+    // Enqueues work on `target` and returns a handle to its completion. The
+    // result is published through a shared completion slot, not the requester's
+    // mailbox, so a waiting caller never has to pump its own mailbox.
+    //
+    // The work still runs on `target`, so thread-affine operations keep their
+    // context. The caller must keep the handle alive; destroying it cancels the
+    // request. Use then_on() on threads that must not block.
     template<typename T>
-    bool request(ThreadName target, std::function<T()> work, ThreadName replyTo, std::function<void(T)> callback) {
-        auto payload = std::make_shared<std::function<void()>>([work = std::move(work), replyTo, callback = std::move(callback)]() mutable {
-            if constexpr (std::is_void_v<T>) {
-                work();
-                MessageBus::Get().send(replyTo, [cb = std::move(callback)]() {
-                    cb();
-                });
-            } else {
-                auto result = work();
-                MessageBus::Get().send(replyTo, [cb = std::move(callback), r = std::move(result)]() mutable {
-                    cb(std::move(r));
-                });
+    RequestHandle<T> request(ThreadName target, std::function<T()> work) {
+        auto state = std::make_shared<detail::RequestState<T>>();
+
+        auto payload = [state, work = std::move(work)]() mutable {
+            if (state->status() == RequestStatus::Cancelled) return;
+
+            try {
+                if constexpr (std::is_void_v<T>) {
+                    work();
+                    state->complete();
+                } else {
+                    state->complete(work());
+                }
+            } catch (const std::exception& e) {
+                LogUtils::error(ThreadName::Engine, "MessageBus",
+                    std::string("MessageBus request work threw: ") + e.what());
+                state->fail(std::string("work threw: ") + e.what());
+            } catch (...) {
+                LogUtils::error(ThreadName::Engine, "MessageBus",
+                    "MessageBus request work threw an unknown exception");
+                state->fail("work threw an unknown exception");
             }
-        });
+        };
 
-        constexpr auto retryDelay = std::chrono::microseconds(100);
-        constexpr auto timeout = std::chrono::milliseconds(500);
-
-        const auto start = std::chrono::steady_clock::now();
-        while (std::chrono::steady_clock::now() - start < timeout) {
-            if (send(target, [payload]() { (*payload)(); }))
-                return true;
-            std::this_thread::sleep_for(retryDelay);
+        // Same-thread request: the target is this thread, so queueing would
+        // deadlock any wait(). The context is already correct, so run inline.
+        if (detail::currentThread() != ThreadName::Unknown && detail::currentThread() == target) {
+            payload();
+            return RequestHandle<T>(std::move(state), true);
         }
-        LogUtils::warn(ThreadName::Engine, "MessageBus", "MessageBus request timed out: target thread not responding");
-        return false;
+
+        const bool enqueued = enqueueRequest(target, std::move(payload));
+        if (!enqueued)
+            state->fail("target thread did not accept the request");
+
+        return RequestHandle<T>(std::move(state), enqueued);
     }
 
 private:
     bool send(Message msg);
 
+    // Retries until the target's mailbox accepts the work or the timeout
+    // expires. Kept out of the template so the retry policy lives in one place.
+    bool enqueueRequest(ThreadName target, std::function<void()> payload);
+
     std::shared_mutex rwMutex_;
     std::unordered_map<ThreadName, std::weak_ptr<Mailbox>> subscribers_;
 };
 
-}
+} // namespace kc::engine

@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <span>
+#include <string>
 #include <sys/types.h>
 #include <utility>
 
@@ -70,6 +71,35 @@ namespace kc::link {
                                std::forward<Callback>(callback));
         }
 
+        // Same lifetime-bound forms with an error callback. The error callback
+        // is gated on the owner/lifetime exactly like the success callback.
+        template <class Owner, class Callback>
+        RequestHandle sendRequest(const Message& request,
+                                  const std::weak_ptr<Owner>& owner,
+                                  Callback&& callback,
+                                  ErrorCallback onError) {
+            std::weak_ptr<Owner> weak = owner;
+            return sendRequestImpl(request,
+                [weak, callback = std::forward<Callback>(callback)](const Message& response) {
+                    if (auto locked = weak.lock())
+                        std::invoke(callback, *locked, response);
+                },
+                [weak, onError = std::move(onError)](RequestStatus status,
+                                                     const std::string& reason) {
+                    if (auto locked = weak.lock())
+                        std::invoke(onError, status, reason);
+                });
+        }
+
+        template <class Owner, class Callback>
+        RequestHandle sendRequest(const Message& request,
+                                  const std::shared_ptr<Owner>& owner,
+                                  Callback&& callback,
+                                  ErrorCallback onError) {
+            return sendRequest(request, std::weak_ptr<Owner>(owner),
+                               std::forward<Callback>(callback), std::move(onError));
+        }
+
         // Lifetime-token form for objects that cannot be held by shared_ptr.
         template <class Callback>
         RequestHandle sendRequestWithLifetime(const Message& request,
@@ -82,9 +112,29 @@ namespace kc::link {
                 });
         }
 
+        template <class Callback>
+        RequestHandle sendRequestWithLifetime(const Message& request,
+                                              const std::weak_ptr<void>& lifetime,
+                                              Callback&& callback,
+                                              ErrorCallback onError) {
+            std::weak_ptr<void> weak = lifetime;
+            return sendRequestImpl(request,
+                [weak, callback = std::forward<Callback>(callback)](const Message& response) {
+                    if (weak.lock()) std::invoke(callback, response);
+                },
+                [weak, onError = std::move(onError)](RequestStatus status,
+                                                     const std::string& reason) {
+                    if (weak.lock()) std::invoke(onError, status, reason);
+                });
+        }
+
         // Plain callback form. Prefer one of the lifetime-bound overloads when
         // the callback captures an object that may be destroyed first.
         KCLINK_API RequestHandle sendRequest(const Message& request, ResponseCallback callback);
+
+        // Plain callback form with an error callback.
+        KCLINK_API RequestHandle sendRequest(const Message& request, ResponseCallback callback,
+                                             ErrorCallback onError);
 
         // Streaming form for payloads that should not be held in memory all
         // at once. Only one logical message may be in flight at a time.
@@ -109,7 +159,8 @@ namespace kc::link {
         const detail::ConnectionCore& core() const noexcept;
 
         KCLINK_API RequestHandle sendRequestImpl(const Message& request,
-                                                 ResponseCallback callback);
+                                                 ResponseCallback callback,
+                                                 ErrorCallback onError = {});
 
         std::unique_ptr<detail::ConnectionCore> core_;
 
