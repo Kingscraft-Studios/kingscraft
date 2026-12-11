@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/IO/Templates/IOTemplateBase.hpp"
-#include "engine/Serializer/ChunkSerializer.hpp"
+#include "engine/IO/Serializer/ChunkSerializer.hpp"
 #include "engine/Util/StringUtils.hpp"
 
 #include <cstdint>

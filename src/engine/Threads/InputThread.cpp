@@ -1,7 +1,7 @@
 #include "engine/Threads/InputThread.hpp"
 
 #include "engine/Bus/MessageBus.hpp"
-#include "engine/Core/Runtime.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Threads/Kingscraft.hpp"
 #include "engine/Threads/RenderThread.hpp"
 

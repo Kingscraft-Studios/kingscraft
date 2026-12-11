@@ -1,7 +1,7 @@
 #pragma once
 
 #include "common/Versions.hpp"
-#include "engine/Core/Attributes.hpp"
+#include "engine/Core/Config/Attributes.hpp"
 
 #include <cstdint>
 #include <glm/glm.hpp>

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/IO/Templates/IOTemplateBase.hpp"
-#include "engine/Serializer/WorldMetadataSerializer.hpp"
+#include "engine/IO/Serializer/WorldMetadataSerializer.hpp"
 
 #include <vector>
 

@@ -1,8 +1,8 @@
 #include "engine/Listener/ProfilingCaptureListener.hpp"
 
-#include "engine/Core/Runtime.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Threads/RenderThread.hpp"
-#include "engine/UI/Debug/ProfilingCapture.hpp"
+#include "engine/Renderer/UI/Debug/ProfilingCapture.hpp"
 
 namespace kc::engine {
 

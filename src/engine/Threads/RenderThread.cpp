@@ -1,6 +1,6 @@
 #include "engine/Threads/RenderThread.hpp"
 #include "engine/Bus/MessageBus.hpp"
-#include "engine/Core/Runtime.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
 
 namespace kc::engine {
     void RenderThread::start() {

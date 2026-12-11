@@ -4,12 +4,12 @@
 #include <string>
 #include <string_view>
 
-#include "engine/GameEngineMain.hpp"
-#include "watchdog/WatchdogMain.hpp"
+#include "engine/EngineLauncher.hpp"
+#include "watchdog/WatchdogLauncher.hpp"
 
 int main(int argc, char* argv[]) {
     if (argc == 1) {
-        return kc::watchdog::WatchdogMain::initialize();
+        return kc::watchdog::WatchdogLauncher::run();
     }
 
     constexpr std::string_view engineFlag = "--gamengine";
@@ -53,5 +53,5 @@ int main(int argc, char* argv[]) {
         return 2;
     }
 
-    return kc::engine::GameEngineMain::initialize(ipcFilePath, uptimeOriginNs);
+    return kc::engine::EngineLauncher::run(ipcFilePath, uptimeOriginNs);
 }

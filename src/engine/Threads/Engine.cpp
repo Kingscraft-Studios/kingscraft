@@ -1,6 +1,6 @@
 #include "engine/Threads/Engine.hpp"
 #include "engine/Bus/MessageBus.hpp"
-#include "engine/Core/Bootstrapper.hpp"
+#include "../Core/Bootstrapper.hpp"
 #include "engine/Event/detail/CurrentThread.hpp"
 
 #include <chrono>
@@ -8,9 +8,9 @@
 #include <stdexcept>
 #include <string>
 
-#include "engine/Core/Registries.hpp"
-#include "engine/Core/Runtime.hpp"
-#include "engine/Core/WorkerPool.hpp"
+#include "engine/Core/Registry/Registries.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
+#include "engine/Core/Threading/WorkerPool.hpp"
 #include "common/IPC/KCLinkMessage.hpp"
 #include "common/IPC/Messages/ControlMessages.hpp"
 #include "engine/Threads/InputThread.hpp"
@@ -37,7 +37,7 @@ namespace kc::engine {
         pingRequest = connection_->sendRequest(common::ipc::PingMessage{}.toLinkMessage(), [](const link::Message& response) {
                 const auto decoded = common::ipc::KCLinkMessage::fromLinkMessage(response);
                 if (decoded && decoded->typeName() == common::ipc::PongMessage::kTypeName) {
-                    LogUtils::info(ThreadName::Engine, "Core", "Received Pong from Watchdog.");
+                    LogUtils::info(ThreadName::Engine, "Core", "Connection to Watchdog Established Successfully!");
                     return;
                 }
 

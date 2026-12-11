@@ -1,8 +1,8 @@
 #include "engine/Threads/Kingscraft.hpp"
 
 #include "engine/Bus/MessageBus.hpp"
-#include "engine/Core/Keys.hpp"
-#include "engine/Core/World/WorldScreen.hpp"
+#include "engine/Core/Input/Keys.hpp"
+#include "engine/Core/Screen/WorldScreen.hpp"
 #include "engine/Threads/Engine.hpp"
 #include "engine/Threads/IO.hpp"
 #include "engine/Util/TimeUtil.hpp"
@@ -12,9 +12,9 @@
 #include <cmath>
 #include <thread>
 
-#include "engine/Core/MainMenu.hpp"
-#include "engine/Core/Registries.hpp"
-#include "engine/Core/Runtime.hpp"
+#include "engine/Core/Screen/MainMenuScreen.hpp"
+#include "engine/Core/Registry/Registries.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
 
 namespace kc::engine {
     Kingscraft::~Kingscraft() = default;
@@ -48,7 +48,7 @@ namespace kc::engine {
 
         registerAllKeys();
         registerUICallbacks();
-        screenManager->setScreen<MainMenu>(actions_);
+        screenManager->setScreen<MainMenuScreen>(actions_);
     }
 
     void Kingscraft::run() {

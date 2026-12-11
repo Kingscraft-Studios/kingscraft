@@ -1,7 +1,7 @@
 #include "engine/Listener/PlayerLifecycleListener.hpp"
 
-#include "engine/Core/Runtime.hpp"
-#include "engine/Core/World/WorldScreen.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
+#include "engine/Core/Screen/WorldScreen.hpp"
 #include "engine/Threads/Kingscraft.hpp"
 
 namespace kc::engine {

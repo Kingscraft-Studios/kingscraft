@@ -13,10 +13,10 @@
 
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Cache/CacheManger.hpp"
-#include "engine/Core/Runtime.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Observability/Observability.hpp"
 #include "engine/Core/Observability/MetricsExchange.hpp"
-#include "engine/Renderer/FrameExchange.hpp"
+#include "engine/Renderer/Frame/FrameExchange.hpp"
 #include "engine/Threads/RenderThread.hpp"
 #include "engine/Threads/Kingscraft.hpp"
 
@@ -26,7 +26,7 @@ namespace kc::engine {
     public:
         Engine() = default;
 
-        // The connection is owned by GameEngineMain; Engine keeps a non-owning
+        // The connection is owned by EngineLauncher; Engine keeps a non-owning
         // reference to it and sends the KCLink handshake during Init.
         void Init(link::Connection& connection);
         void Shutdown();

@@ -1,25 +1,25 @@
 #include "engine/Core/World/World.hpp"
-#include "engine/Core/World/ChunkKey.hpp"
-#include "engine/Core/World/BlockGrid.hpp"
+#include "engine/Core/World/Chunk/ChunkKey.hpp"
+#include "engine/Core/World/Chunk/BlockGrid.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 
 #include "engine/Bus/MessageBus.hpp"
-#include "engine/Core/Registry.hpp"
-#include "engine/Core/Runtime.hpp"
+#include "engine/Core/Registry/Registry.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Blocks/Block.hpp"
 #include "engine/Core/World/Physics/Gravity.hpp"
 #include "engine/Event/EventManager.hpp"
 #include "engine/Event/Events/BlockChangedEvent.hpp"
 #include "engine/Event/Events/ChunkLoadedEvent.hpp"
 #include "engine/Event/Events/ChunkUnloadedEvent.hpp"
-#include "engine/Renderer/RendererSettings.hpp"
+#include "engine/Core/Config/RendererSettings.hpp"
 #include "engine/Threads/InputThread.hpp"
 #include "engine/Threads/IO.hpp"
 #include "engine/Threads/Kingscraft.hpp"
 #include "engine/Threads/RenderThread.hpp"
-#include "engine/Core/WorkerPool.hpp"
+#include "engine/Core/Threading/WorkerPool.hpp"
 
 namespace {
 
@@ -227,7 +227,7 @@ namespace kc::engine {
 
             MessageBus::Get().send(ThreadName::Renderer, [key]() {
                 if (auto* renderer = Runtime::get().renderThread)
-                    renderer->getUploader().unload(key);
+                    renderer->getChunkUploader().unload(key);
             });
 
             EventManager::get().callEvent<ChunkUnloadedEvent>(gx, gz);
@@ -442,7 +442,7 @@ namespace kc::engine {
 
         // Signal render thread to defer GPU cleanup
         MessageBus::Get().send(ThreadName::Renderer, [key]() {
-            Runtime::get().renderThread->getUploader().unload(key);
+            Runtime::get().renderThread->getChunkUploader().unload(key);
         });
 
         {

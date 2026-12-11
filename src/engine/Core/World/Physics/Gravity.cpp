@@ -1,6 +1,6 @@
 #include "engine/Core/World/Physics/Gravity.hpp"
 
-#include "engine/Core/Attributes.hpp"
+#include "engine/Core/Config/Attributes.hpp"
 
 #include <algorithm>
 

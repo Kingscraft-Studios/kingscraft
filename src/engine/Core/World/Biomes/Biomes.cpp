@@ -6,7 +6,7 @@
 #include "engine/Core/World/Biomes/MountainsBiome.hpp"
 #include "engine/Core/World/Biomes/OceanBiome.hpp"
 #include "engine/Core/World/Biomes/RiverBiome.hpp"
-#include "engine/Core/RegistryCatalog.hpp"
+#include "engine/Core/Registry/RegistryCatalog.hpp"
 
 namespace kc::engine {
     namespace {
@@ -14,7 +14,7 @@ namespace kc::engine {
             "biomes", &Biomes::registerBiomes, 1};
     }
 
-    void Biomes::registerBiomes(RegistryBuild& build) {
+    void Biomes::registerBiomes() {
         auto& registry = Registry<Biome>::getRegistry();
 
         registry.add(GRASSLANDS, std::make_unique<GrasslandsBiome>());

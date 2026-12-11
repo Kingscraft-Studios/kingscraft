@@ -7,7 +7,7 @@
 
 #include "engine/Threads/BaseThread.hpp"
 #include "engine/Bus/Mailbox.hpp"
-#include "engine/Vulkan/RenderEngine.hpp"
+#include "engine/Renderer/Renderer.hpp"
 
 namespace kc::engine {
 
@@ -31,14 +31,14 @@ namespace kc::engine {
 
         UiWrapper& getUI() { return app->getUiSystem(); }
         ProfilingCapture& getProfilerCapture() { return app->getProfileCapture(); }
-        Renderer& getRenderer() { return app->getRenderer(); }
+        Renderer& getRenderer() { return *app; }
         TextureCache& getTexCache() { return app->getTextureCache();}
         Device& getDevice() { return app->getDevice(); }
-        ChunkUploadProcessor& getUploader() { return  app->getChunkUploadProcessor(); }
+        ChunkUploader& getChunkUploader() { return  app->getChunkUploader(); }
     private:
         std::function<void()> quitCallback_;
         std::shared_ptr<Mailbox> mailbox_;
-        std::unique_ptr<RenderEngine> app = std::make_unique<RenderEngine>();
+        std::unique_ptr<Renderer> app = std::make_unique<Renderer>();
 
         std::atomic<bool> teardownRequested = false;
         std::mutex teardownMtx;

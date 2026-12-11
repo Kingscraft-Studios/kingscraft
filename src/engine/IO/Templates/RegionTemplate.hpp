@@ -1,10 +1,10 @@
 #pragma once
 #include "common/Versions.hpp"
-#include "engine/Core/World/ChunkKey.hpp"
+#include "engine/Core/World/Chunk/ChunkKey.hpp"
 #include "engine/IO/Templates/IOTemplateBase.hpp"
-#include "engine/Serializer/ChunkSerializer.hpp"
-#include "engine/Serializer/KcrFormat.hpp"
-#include "engine/Renderer/RendererSettings.hpp"
+#include "engine/IO/Serializer/ChunkSerializer.hpp"
+#include "engine/IO/Serializer/KcrFormat.hpp"
+#include "engine/Core/Config/RendererSettings.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
 

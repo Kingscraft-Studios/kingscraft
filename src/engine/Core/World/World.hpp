@@ -1,10 +1,10 @@
 #pragma once
 
-#include "engine/Core/World/Chunk.hpp"
-#include "engine/Core/World/ChunkMesher.hpp"
-#include "engine/Core/World/ITerrainGenerator.hpp"
+#include "engine/Core/World/Chunk/Chunk.hpp"
+#include "engine/Core/World/Chunk/ChunkMesher.hpp"
+#include "engine/Core/World/Generation/ITerrainGenerator.hpp"
 #include "engine/Core/World/WorldMetadata.hpp"
-#include "engine/Core/World/BlockGrid.hpp"
+#include "engine/Core/World/Chunk/BlockGrid.hpp"
 #include <vector>
 #include <array>
 #include <memory>
@@ -18,7 +18,7 @@
 #include <atomic>
 #include <limits>
 
-#include "engine/Core/World/PlayerController.hpp"
+#include "engine/Core/World/Player/PlayerController.hpp"
 
 namespace kc::engine {
 

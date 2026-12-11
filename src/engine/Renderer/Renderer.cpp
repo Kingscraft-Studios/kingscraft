@@ -1,369 +1,298 @@
 #include "engine/Renderer/Renderer.hpp"
-#include "engine/Core/Constants.hpp"
-#include "engine/Util/TimeUtil.hpp"
+#include "engine/Core/Screen/MainMenuScreen.hpp"
+#include "engine/Core/Screen/WorldScreen.hpp"
+#include "engine/Renderer/PostProcessing/Bloom.hpp"
+#include "engine/Core/Config/RendererSettings.hpp"
+#include <chrono>
+#include <thread>
+
+#include "engine/Bus/MessageBus.hpp"
+#include "engine/Core/Registry/Registries.hpp"
+#include "engine/Renderer/Frame/FrameScene.hpp"
+#include "engine/Threads/InputThread.hpp"
+#include "engine/Threads/Engine.hpp"
 #include "engine/Util/ScopedTimer.hpp"
-#include <stdexcept>
-#include <limits>
-#include <array>
 
 namespace kc::engine {
 
-Renderer::Renderer(Device& device, VkExtent2D initialExtent)
-    : device_(device), extent_(initialExtent) {
-    commandPool_ = std::make_unique<CommandPool>(
-        device_, device_.findPhysicalQueueFamilies().graphicsFamily,
-        VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT);
-    swapchain_ = std::make_unique<SwapChain>(device_, extent_);
-    syncObjects_ = std::make_unique<SyncObjects>(device_, static_cast<uint32_t>(swapchain_->imageCount()));
-    framebufferManager_ = std::make_unique<FramebufferManager>(device_);
-    presentRenderPass_ = RenderPass::createDefault(device_, swapchain_->getSwapChainImageFormat());
-    framebufferManager_->createFramebuffers(
-        swapchain_->getImageViews(),
-        presentRenderPass_->getHandle(),
-        swapchain_->getSwapChainExtent());
-    imagesInFlight_.resize(swapchain_->imageCount(), VK_NULL_HANDLE);
-    createCommandBuffers();
-    createWorldResources();
-    createQueryPool();
-    createPipelineStatsPool();
-}
+    Renderer::Renderer() {
+        uiSystem->init(device, *descriptorManager_, renderEngine->getExtent());
 
-Renderer::~Renderer() {
-    destroyWorldResources();
-}
-
-void Renderer::createCommandBuffers() {
-    commandBuffers_ = commandPool_->allocate(static_cast<uint32_t>(swapchain_->imageCount()));
-}
-
-void Renderer::recreateSwapChain(VkExtent2D newExtent) {
-    extent_ = newExtent;
-
-    vkDeviceWaitIdle(device_.device());
-
-    destroyWorldResources();
-
-    auto oldSwapchain = std::move(swapchain_);
-    swapchain_ = std::make_unique<SwapChain>(device_, extent_, std::move(oldSwapchain));
-
-    presentRenderPass_ = RenderPass::createDefault(device_, swapchain_->getSwapChainImageFormat());
-
-    framebufferManager_->destroyFramebuffers();
-    framebufferManager_->createFramebuffers(
-        swapchain_->getImageViews(),
-        presentRenderPass_->getHandle(),
-        swapchain_->getSwapChainExtent());
-
-    imagesInFlight_.resize(swapchain_->imageCount(), VK_NULL_HANDLE);
-
-    if (swapchain_->imageCount() != commandBuffers_.size()) {
-        vkFreeCommandBuffers(
-            device_.device(), commandPool_->getHandle(),
-            static_cast<uint32_t>(commandBuffers_.size()), commandBuffers_.data());
-        createCommandBuffers();
+        VkExtent2D extent = Runtime::get().inputThread->getExtent().toVKExtent();
+        postProcessor_ = std::make_unique<PostProcessing>();
+        auto bloom = std::make_unique<Bloom>(device, extent, renderEngine->getWorldRenderPass(), *descriptorManager_);
+        postProcessor_->addEffect(std::move(bloom));
     }
 
-    createWorldResources();
-}
-
-bool Renderer::beginFrame() {
-    cIdleMs_ = 0.0;
-    VkFence inFlightFence = syncObjects_->getInFlight(currentFrame_);
-    {
-        ScopedTimer t(cIdleMs_);
-        vkWaitForFences(
-            device_.device(),
-            1,
-            &inFlightFence,
-            VK_TRUE,
-            std::numeric_limits<uint64_t>::max());
+    Renderer::~Renderer() {
+        chunkUploader.cleanup(device);
+        vkDeviceWaitIdle(device.device());
     }
 
-    device_.getStagingArena().advanceFrame();
+    bool Renderer::windowShouldClose() const {
+        return Runtime::get().inputThread->shouldClose();
+    }
 
-    {
-        uint32_t qBase = currentFrame_ * QUERIES_PER_FRAME;
-        uint64_t ts[QUERIES_PER_FRAME];
-        VkResult r = vkGetQueryPoolResults(
-            device_.device(), gpuQueryPool_->getHandle(),
-            qBase, QUERIES_PER_FRAME, sizeof(ts), ts, sizeof(uint64_t),
-            VK_QUERY_RESULT_64_BIT);
-        if (r == VK_SUCCESS) {
-            auto toMs = [&](uint32_t end, uint32_t start) -> double {
-                return (static_cast<double>(ts[end]) - static_cast<double>(ts[start]))
-                       * timestampPeriod_ / 1000000.0;
-            };
-            gpuFrameTimeMs_  = toMs(TS_FRAME_END, TS_FRAME_START);
-            worldGpuMs_      = toMs(TS_WORLD_END, TS_WORLD_START);
-            // The UI is drawn directly at the end of the world pass.
-            uiGpuMs_         = toMs(TS_WORLD_END, TS_SCENE_END);
-            opaqueGpuMs_     = toMs(TS_OPAQUE_END, TS_WORLD_START);
-            transparentGpuMs_ = toMs(TS_SCENE_END, TS_OPAQUE_END);
-            terrainGpuMs_    = toMs(TS_SCENE_END, TS_WORLD_START);
+    void Renderer::tick() {
+        if (!worldRendererInitialized) {
+            Registries::waitForBuild();
+            textureCache_->updateFromRegistry();
+            worldRenderer.init(device, *textureCache_, renderEngine->getWorldRenderPass());
+            // The cache always has a texture now (real atlas or fallback), so
+            // bind it immediately instead of leaving the UI on its placeholder.
+            uiSystem->setBlockTexture(textureCache_->getImageView(), textureCache_->getSampler());
+            worldRendererInitialized = true;
         }
-    }
 
-    {
-        uint32_t qStatsBase = currentFrame_ * PIPELINE_STATS_PER_FRAME;
-        VkResult r = vkGetQueryPoolResults(
-            device_.device(), pipelineStatsPool_->getHandle(),
-            qStatsBase, 1, sizeof(pipelineStats_), pipelineStats_.data(), sizeof(uint64_t),
-            VK_QUERY_RESULT_64_BIT);
-        if (r == VK_SUCCESS) {
-            uint64_t fs = pipelineStats_[STAT_FS_INVOCATIONS];
-            uint64_t w = extent_.width;
-            uint64_t h = extent_.height;
+        auto currentExtent = Runtime::get().inputThread->getExtent();
 
-            // No fullscreen UI composite any more: every fragment counted here
-            // belongs to the scene or to the (small) UI quads on top of it.
-            if (w > 0 && h > 0 && fs > 0) {
-                overdraw_ = static_cast<double>(fs) / static_cast<double>(w * h);
-                double bytesPerFragment = 8.0;
-                double gpuSec = worldGpuMs_ / 1000.0;
-                if (gpuSec > 0.0) {
-                    memBandwidthGBs_ = (static_cast<double>(fs) * bytesPerFragment) / gpuSec / 1e9;
+        if ((requestSwapchainRecreate || Runtime::get().inputThread->wasWindowResized()) && currentExtent.width > 0 && currentExtent.height > 0) {
+
+            requestSwapchainRecreate = false;
+            pauseRenderer();
+            MessageBus::Get().send(ThreadName::Input, []() {
+                Runtime::get().inputThread->resetWindowResizedFlag();
+            });
+
+            recreateSwapChain();
+            uiSystem->resize(currentExtent.width, currentExtent.height);
+            resumeRenderer();
+        }
+
+        if (renderState == RenderState::Running) {
+            double tickStart = TimeUtil::uptimeSeconds();
+
+            // Idle between the previous frame's end and this frame's start: the
+            // render thread's outer loop (mailbox drain, window pump). Measured
+            // here and not inside drawFrame so it cannot be confused with work.
+            gpuMetrics_.gapMs =
+                lastFrameEnd_ > 0.0 ? (tickStart - lastFrameEnd_) * 1000.0 : 0.0;
+
+            const FrameScene& scene = Engine::Get().getFrameExchange().readFrame();
+
+            // Everything between entering tick() and having a scene to record,
+            // minus the swapchain checks: this is the only stretch of the frame
+            // that no other counter covers.
+            gpuMetrics_.mailboxMs = (TimeUtil::uptimeSeconds() - tickStart) * 1000.0;
+
+            drawFrame(scene);
+            chunkUploader.collectDestroyedChunks(scene.terrain.draws);
+
+            int maxFps = RendererSettings::get().maxFps;
+            if (maxFps > 0) {
+                double target = 1.0 / maxFps;
+                if (scene.stats.delta < target) {
+                    sleepIdleMs_ = 0.0;
+                    {
+                        ScopedTimer t(sleepIdleMs_);
+                        std::this_thread::sleep_for(std::chrono::duration<double>(target - scene.stats.delta));
+                    }
+                } else {
+                    sleepIdleMs_ = 0.0;
                 }
             }
-        } else {
-            pipelineStats_.fill(0);
-            overdraw_ = 0.0;
-            memBandwidthGBs_ = 0.0;
+            Engine::Get().getFrameExchange().endRead();
+
+            // Measured at the END of the frame, so this snapshot's interval and
+            // all of its parts describe the same frame. The old code sampled the
+            // interval at the start, which paired frame N-1's period with frame
+            // N's costs and made the remainder meaningless (it could go
+            // negative when one frame was fast and the next stalled).
+            const double frameEnd = TimeUtil::uptimeSeconds();
+            gpuMetrics_.workMs = (frameEnd - tickStart) * 1000.0;
+            gpuMetrics_.frameIntervalMs = gpuMetrics_.workMs + gpuMetrics_.gapMs;
+            // Tail after the queue submit: collectDestroyedChunks, the max-Fps
+            // sleep and the metrics publish itself.
+            gpuMetrics_.postMs = gpuMetrics_.workMs - gpuMetrics_.mailboxMs
+                               - gpuMetrics_.beginMs - gpuMetrics_.cpuFrameMs
+                               - gpuMetrics_.cpuSubmitMs;
+            lastFrameEnd_ = frameEnd;
+
+            // Hand this frame's render metrics to the engine thread. If the
+            // reader is mid-copy and no buffer is free, skip this frame; the
+            // next one will publish.
+            MetricsExchange& metricsExchange = Engine::Get().getMetricsExchange();
+            if (RenderThreadMetrics* gpu = metricsExchange.writeMetrics()) {
+                *gpu = gpuMetrics_;
+                metricsExchange.publish();
+            }
         }
     }
 
-    VkResult result;
-    {
-        ScopedTimer t(cIdleMs_);
-        result = swapchain_->acquireNextImage(&currentImageIndex_, syncObjects_->getImageAvailable(currentFrame_));
-    }
-    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
-        return false;
-    }
-    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
-        throw std::runtime_error("failed to acquire swap chain image!");
+    void Renderer::cleanup() {
+        vkDeviceWaitIdle(device.device());
     }
 
-    VkCommandBuffer cmd = commandBuffers_[currentImageIndex_];
-    VkCommandBufferBeginInfo beginInfo{};
-    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    void Renderer::pauseRenderer() {
+        renderState = RenderState::Paused;
 
-    if (vkBeginCommandBuffer(cmd, &beginInfo) != VK_SUCCESS) {
-        throw std::runtime_error("failed to begin recording command buffer!");
+        vkDeviceWaitIdle(device.device());
     }
 
-    uint32_t qi = currentFrame_ * QUERIES_PER_FRAME;
-    vkCmdResetQueryPool(cmd, gpuQueryPool_->getHandle(), qi, QUERIES_PER_FRAME);
-    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, gpuQueryPool_->getHandle(), qi + TS_FRAME_START);
-
-    uint32_t qs = currentFrame_ * PIPELINE_STATS_PER_FRAME;
-    vkCmdResetQueryPool(cmd, pipelineStatsPool_->getHandle(), qs, PIPELINE_STATS_PER_FRAME);
-
-    return true;
-}
-
-void Renderer::executeRenderPass(
-    const RenderPassBegin& passBegin,
-    const std::function<void(VkCommandBuffer)>& drawCommands) {
-
-    VkCommandBuffer cmd = commandBuffers_[currentImageIndex_];
-    uint32_t qi = currentFrame_ * QUERIES_PER_FRAME;
-
-    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, gpuQueryPool_->getHandle(), qi + TS_WORLD_START);
-
-    uint32_t qs = currentFrame_ * PIPELINE_STATS_PER_FRAME;
-    vkCmdBeginQuery(cmd, pipelineStatsPool_->getHandle(), qs, 0);
-
-    VkRenderPassBeginInfo rpInfo{};
-    rpInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    rpInfo.renderPass = passBegin.renderPass;
-    rpInfo.framebuffer = passBegin.framebuffer;
-    rpInfo.renderArea = passBegin.renderArea;
-
-    rpInfo.clearValueCount = passBegin.clearCount;
-    rpInfo.pClearValues = passBegin.clearValues.data();
-
-    vkCmdBeginRenderPass(cmd, &rpInfo, VK_SUBPASS_CONTENTS_INLINE);
-    vkCmdSetViewport(cmd, 0, 1, &passBegin.viewport);
-    vkCmdSetScissor(cmd, 0, 1, &passBegin.scissor);
-
-    double recStart = TimeUtil::uptimeSeconds();
-    drawCommands(cmd);
-    cmdRecordMs_ = (TimeUtil::uptimeSeconds() - recStart) * 1000.0;
-
-    vkCmdEndRenderPass(cmd);
-
-    vkCmdEndQuery(cmd, pipelineStatsPool_->getHandle(), qs);
-
-    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, gpuQueryPool_->getHandle(), qi + TS_WORLD_END);
-}
-
-bool Renderer::endFrame() {
-    VkCommandBuffer cmd = commandBuffers_[currentImageIndex_];
-    uint32_t qi = currentFrame_ * QUERIES_PER_FRAME;
-
-    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, gpuQueryPool_->getHandle(), qi + TS_FRAME_END);
-
-    if (vkEndCommandBuffer(cmd) != VK_SUCCESS) {
-        throw std::runtime_error("failed to record command buffer!");
+    void Renderer::resumeRenderer() {
+        renderState = RenderState::Running;
     }
 
-    if (imagesInFlight_[currentImageIndex_] != VK_NULL_HANDLE) {
-        ScopedTimer t(cIdleMs_);
-        vkWaitForFences(device_.device(), 1, &imagesInFlight_[currentImageIndex_], VK_TRUE, UINT64_MAX);
-    }
-    imagesInFlight_[currentImageIndex_] = syncObjects_->getInFlight(currentFrame_);
+    void Renderer::refreshFromReload() {
+        // Routed to the Renderer thread by the dispatcher (via the
+        // RenderRegistryReloadListener), before the frame: the block set and its
+        // texture array changed, so the descriptor layout bound to the old
+        // pipeline layout is stale. Idle the GPU and rebuild everything the
+        // initial init created. The game-side remesh runs on the GameLogic
+        // mailbox once this listener completes (dispatch waits on it).
+        vkDeviceWaitIdle(device.device());
 
-    VkSubmitInfo submitInfo{};
-    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-
-    VkSemaphore waitSemaphores[] = {syncObjects_->getImageAvailable(currentFrame_)};
-    VkPipelineStageFlags waitStages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
-    submitInfo.waitSemaphoreCount = 1;
-    submitInfo.pWaitSemaphores = waitSemaphores;
-    submitInfo.pWaitDstStageMask = waitStages;
-
-    submitInfo.commandBufferCount = 1;
-    submitInfo.pCommandBuffers = &cmd;
-
-    VkSemaphore signalSemaphores[] = {syncObjects_->getRenderFinished(currentImageIndex_)};
-    submitInfo.signalSemaphoreCount = 1;
-    submitInfo.pSignalSemaphores = signalSemaphores;
-
-    VkFence inFlightFence = syncObjects_->getInFlight(currentFrame_);
-    vkResetFences(device_.device(), 1, &inFlightFence);
-
-    if (vkQueueSubmit(device_.graphicsQueue(), 1, &submitInfo, inFlightFence) != VK_SUCCESS) {
-        throw std::runtime_error("failed to submit draw command buffer!");
+        textureCache_->updateFromRegistry();
+        worldRenderer.cleanup();
+        worldRenderer.init(device, *textureCache_, renderEngine->getWorldRenderPass());
+        uiSystem->setBlockTexture(textureCache_->getImageView(), textureCache_->getSampler());
     }
 
-    VkPresentInfoKHR presentInfo{};
-    presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-    presentInfo.waitSemaphoreCount = 1;
-    presentInfo.pWaitSemaphores = signalSemaphores;
+    void Renderer::recreateSwapChain() {
+        auto extent = Runtime::get().inputThread->getExtent().toVKExtent();
+        while (extent.width == 0 || extent.height == 0) {
+            MessageBus::Get().send(ThreadName::Input, []() {
+                Runtime::get().inputThread->waitEvents();
+            });
+            extent = Runtime::get().inputThread->getExtent().toVKExtent();
+        }
 
-    VkSwapchainKHR swapChains[] = {swapchain_->getSwapChain()};
-    presentInfo.swapchainCount = 1;
-    presentInfo.pSwapchains = swapChains;
-    presentInfo.pImageIndices = &currentImageIndex_;
+        vkDeviceWaitIdle(device.device());
 
-    double presentStart = TimeUtil::uptimeSeconds();
-    auto result = vkQueuePresentKHR(device_.presentQueue(), &presentInfo);
-    presentMs_ = (TimeUtil::uptimeSeconds() - presentStart) * 1000.0;
+        renderEngine->recreateSwapChain(extent);
+        worldRenderer.onRenderPassChanged(renderEngine->getWorldRenderPass());
 
-    currentFrame_ = (currentFrame_ + 1) % SyncObjects::MAX_FRAMES_IN_FLIGHT;
-
-    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
-        return false;
-    }
-    if (result != VK_SUCCESS) {
-        throw std::runtime_error("failed to submit command buffers!");
+        auto* bloom = static_cast<Bloom*>(postProcessor_->getEffect("bloom"));
+        if (bloom) bloom->recreate(extent, renderEngine->getWorldRenderPass());
     }
 
-    return true;
-}
 
-void Renderer::createWorldResources() {
-    VkFormat depthFormat = device_.findSupportedFormat(
-        {VK_FORMAT_D32_SFLOAT, VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT},
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT
-    );
-    depthFormat_ = depthFormat;
+    void Renderer::drawFrame(const FrameScene& scene) {
+        if (renderState != RenderState::Running) {
+            gpuMetrics_.skippedFrames++;
+            return;
+        }
 
-    worldRenderPass_ = RenderPass::createWithDepth(device_, swapchain_->getSwapChainImageFormat(), depthFormat);
+        double beginStart = TimeUtil::uptimeSeconds();
+        if (!renderEngine->beginFrame()) {
+            gpuMetrics_.skippedFrames++;
+            recreateSwapChain();
+            auto newExtent = Runtime::get().inputThread->getExtent();
+            uiSystem->resize(newExtent.width, newExtent.height);
+            return;
+        }
+        // beginFrame() does more than wait (query readback, staging advance,
+        // command pool reset). CIdle only covers the fence and acquire, so this
+        // total vs CIdle is how the untimed tail there becomes visible.
+        double cpuStart = TimeUtil::uptimeSeconds();
+        gpuMetrics_.beginMs = (cpuStart - beginStart) * 1000.0;
+        gpuMetrics_.frames++;
+        VkCommandBuffer cmd = renderEngine->getActiveCommandBuffer();
+        VkExtent2D extent = renderEngine->getExtent();
+        uint32_t imageIndex = renderEngine->getCurrentImageIndex();
 
-    size_t imageCount = swapchain_->imageCount();
-    const auto& swapChainImageViews = swapchain_->getImageViews();
-    VkExtent2D extent = swapchain_->getSwapChainExtent();
+        // The UI is drawn straight into the world pass after the scene, so
+        // there is nothing to composite and no extra fullscreen pass.
+        RenderTarget target = renderEngine->buildRenderTarget(scene);
 
-    depthImages_.resize(imageCount);
-    depthImageViews_.resize(imageCount);
-    worldFramebuffers_.resize(imageCount);
+        if (scene.ui.enabled) {
+            uiSystem->update(scene.stats.delta);
+            uiSystem->build();
+        }
 
-    for (size_t i = 0; i < imageCount; i++) {
-        VkImageCreateInfo imageInfo{};
-        imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-        imageInfo.imageType = VK_IMAGE_TYPE_2D;
-        imageInfo.extent.width = extent.width;
-        imageInfo.extent.height = extent.height;
-        imageInfo.extent.depth = 1;
-        imageInfo.mipLevels = 1;
-        imageInfo.arrayLayers = 1;
-        imageInfo.format = depthFormat;
-        imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
-        imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        imageInfo.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-        imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
-        imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        imageInfo.flags = 0;
+        FrameContext frameCtx{};
+        frameCtx.cmd = cmd;
+        frameCtx.renderPass = target.renderPass;
+        frameCtx.extent = extent;
+        frameCtx.dt = scene.stats.delta;
+        frameCtx.frameIndex = renderEngine->getFrameIndex();
+        frameCtx.imageIndex = imageIndex;
+        frameCtx.gpuQueryPool = renderEngine->getGpuQueryPool();
+        frameCtx.postProcessing = postProcessor_.get();
+        frameCtx.cpuFrameTimeMs = cpuFrameTimeMs_;
+        frameCtx.cpuTickMs = scene.stats.cpuTickMs;
+        frameCtx.cpuSubmitMs = cpuSubmitMs_;
 
-        depthImages_[i] = std::make_unique<Image>(
-            device_, imageInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        // Pre-scene effects (glow passes, downsampling, etc.)
+        // if (!scene.ui.enabled) {
+        //     postProcessor_->preScene(frameCtx, [](const FrameContext& ctx) {
+        //         // screenManager->getCurrent()->renderGlow(ctx);
+        //     });
+        // }
 
-        depthImageViews_[i] = std::make_unique<ImageView>(
-            device_, depthImages_[i]->getHandle(), depthFormat,
-            VK_IMAGE_ASPECT_DEPTH_BIT);
+        RenderPassBegin pass{};
+        pass.renderPass = target.renderPass;
+        pass.framebuffer = target.framebuffer;
+        pass.renderArea = {{0, 0}, extent};
+        pass.viewport = {0.0f, 0.0f, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0f, 1.0f};
+        pass.scissor = {{0, 0}, extent};
+        pass.clearValues = target.clearValues;
+        pass.clearCount = target.clearCount;
 
-        std::array<VkImageView, 2> attachments = {
-            swapChainImageViews[i],
-            depthImageViews_[i]->getHandle()
-        };
+        renderEngine->executeRenderPass(pass, [this, scene, target](VkCommandBuffer cb) {
+            if (scene.terrain.renderTerrain) {
+                worldRenderer.render(cb, scene.camera.viewProj, scene,
+                    renderEngine->getGpuQueryPool(),
+                    renderEngine->getFrameIndex() * RenderEngine::QUERIES_PER_FRAME + RenderEngine::TS_OPAQUE_END);
+            } else if (VkQueryPool tsPool = renderEngine->getGpuQueryPool()) {
+                // No terrain this frame: still write the opaque-end timestamp so
+                // the query range stays fully available and the GPU metrics do
+                // not freeze on menu screens.
+                vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool,
+                    renderEngine->getFrameIndex() * RenderEngine::QUERIES_PER_FRAME + RenderEngine::TS_OPAQUE_END);
+            }
 
-        VkFramebufferCreateInfo fbInfo{};
-        fbInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        fbInfo.renderPass = worldRenderPass_->getHandle();
-        fbInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
-        fbInfo.pAttachments = attachments.data();
-        fbInfo.width = extent.width;
-        fbInfo.height = extent.height;
-        fbInfo.layers = 1;
+            // End of the 3D scene (terrain + water + highlight), before the UI.
+            if (VkQueryPool tsPool = renderEngine->getGpuQueryPool()) {
+                vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, tsPool,
+                    renderEngine->getFrameIndex() * RenderEngine::QUERIES_PER_FRAME + RenderEngine::TS_SCENE_END);
+            }
 
-        worldFramebuffers_[i] = std::make_unique<Framebuffer>(device_, fbInfo);
+            // UI draws into this pass directly (depth test off), replacing the
+            // offscreen target + fullscreen composite (~0.58 ms of pure copy).
+            if (scene.ui.enabled) {
+                uiSystem->render(cb, target.renderPass, renderEngine->getFrameIndex());
+            }
+
+            // Post-scene effects (composite, etc.)
+            // if (!scene.ui.enabled) {
+            //     postProcessor_->postScene(frameCtx);
+            // }
+        });
+
+        cpuFrameTimeMs_ = (TimeUtil::uptimeSeconds() - cpuStart) * 1000.0;
+
+        double submitStart = TimeUtil::uptimeSeconds();
+        if (!renderEngine->endFrame()) {
+            MessageBus::Get().send(ThreadName::Input, []() {
+                Runtime::get().inputThread->resetWindowResizedFlag();
+            });
+            recreateSwapChain();
+            auto newExtent = Runtime::get().inputThread->getExtent();
+            uiSystem->resize(newExtent.width, newExtent.height);
+        }
+        cpuSubmitMs_ = (TimeUtil::uptimeSeconds() - submitStart) * 1000.0;
+
+        RenderThreadMetrics& gpuMetrics = gpuMetrics_;
+        gpuMetrics.cpuFrameMs = cpuFrameTimeMs_;
+        gpuMetrics.cpuSubmitMs = cpuSubmitMs_;
+        gpuMetrics.cmdRecordMs = renderEngine->getCmdRecordMs();
+        gpuMetrics.gpuFrameMs = renderEngine->getGpuFrameTimeMs();
+        gpuMetrics.worldGpuMs = renderEngine->getWorldGpuMs();
+        gpuMetrics.uiGpuMs = renderEngine->getUiGpuMs();
+        gpuMetrics.memBandwidthGBs = renderEngine->getMemBandwidthGBs();
+        gpuMetrics.overdraw = renderEngine->getOverdraw();
+        gpuMetrics.pipeline.iaVertices = renderEngine->getPipelineStat(RenderEngine::STAT_IA_VERTICES);
+        gpuMetrics.pipeline.iaPrimitives = renderEngine->getPipelineStat(RenderEngine::STAT_IA_PRIMITIVES);
+        gpuMetrics.pipeline.vsInvocations = renderEngine->getPipelineStat(RenderEngine::STAT_VS_INVOCATIONS);
+        gpuMetrics.pipeline.fsInvocations = renderEngine->getPipelineStat(RenderEngine::STAT_FS_INVOCATIONS);
+        gpuMetrics.pipeline.clipInvocations = renderEngine->getPipelineStat(RenderEngine::STAT_CLIP_INVOC);
+        gpuMetrics.pipeline.clipPrims = renderEngine->getPipelineStat(RenderEngine::STAT_CLIP_PRIMS);
+        gpuMetrics.cIdle = renderEngine->getCIdleMs() + sleepIdleMs_;
+        gpuMetrics.presentMs = renderEngine->getPresentMs();
+        gpuMetrics.opaqueGpuMs = renderEngine->getOpaqueGpuMs();
+        gpuMetrics.transparentGpuMs = renderEngine->getTransparentGpuMs();
+        gpuMetrics.terrainGpuMs = renderEngine->getTerrainGpuMs();
     }
-}
 
-void Renderer::destroyWorldResources() {
-    worldRenderPass_.reset();
-
-    worldFramebuffers_.clear();
-    depthImageViews_.clear();
-    depthImages_.clear();
-}
-
-void Renderer::createQueryPool() {
-    VkPhysicalDeviceProperties props;
-    vkGetPhysicalDeviceProperties(device_.getPhysicalDevice(), &props);
-    timestampPeriod_ = props.limits.timestampPeriod;
-
-    VkQueryPoolCreateInfo poolInfo{};
-    poolInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
-    poolInfo.queryType = VK_QUERY_TYPE_TIMESTAMP;
-    poolInfo.queryCount = MAX_FRAMES_IN_FLIGHT * QUERIES_PER_FRAME;
-    gpuQueryPool_ = std::make_unique<QueryPool>(device_, poolInfo);
-
-    VkCommandBuffer cmd = device_.beginSingleTimeCommands();
-    vkCmdResetQueryPool(cmd, gpuQueryPool_->getHandle(), 0, MAX_FRAMES_IN_FLIGHT * QUERIES_PER_FRAME);
-    device_.endSingleTimeCommands(cmd);
-}
-
-void Renderer::createPipelineStatsPool() {
-    VkQueryPoolCreateInfo poolInfo{};
-    poolInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
-    poolInfo.queryType = VK_QUERY_TYPE_PIPELINE_STATISTICS;
-    poolInfo.queryCount = MAX_FRAMES_IN_FLIGHT * PIPELINE_STATS_PER_FRAME;
-    poolInfo.pipelineStatistics =
-        VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_VERTICES_BIT |
-        VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_PRIMITIVES_BIT |
-        VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT |
-        VK_QUERY_PIPELINE_STATISTIC_CLIPPING_INVOCATIONS_BIT |
-        VK_QUERY_PIPELINE_STATISTIC_CLIPPING_PRIMITIVES_BIT |
-        VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT;
-
-    pipelineStatsPool_ = std::make_unique<QueryPool>(device_, poolInfo);
-
-    VkCommandBuffer cmd = device_.beginSingleTimeCommands();
-    vkCmdResetQueryPool(cmd, pipelineStatsPool_->getHandle(), 0, MAX_FRAMES_IN_FLIGHT * PIPELINE_STATS_PER_FRAME);
-    device_.endSingleTimeCommands(cmd);
-}
-
-} // namespace kc::engine
+}  // namespace kc::engine

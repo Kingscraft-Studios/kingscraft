@@ -9,11 +9,11 @@
 
 #include "engine/Threads/BaseThread.hpp"
 #include "engine/Bus/Mailbox.hpp"
-#include "engine/Core/Constants.hpp"
-#include "engine/Core/WindowStruct.hpp"
+#include "engine/Core/Config/Constants.hpp"
+#include "engine/Util/WindowUtil.hpp"
 #include "engine/Input/BindingRegistry.hpp"
 #include "engine/Input/InputSystem.hpp"
-#include "engine/Vulkan/GLFWWindow.hpp"
+#include "engine/Renderer/Frame/GLFWWindow.hpp"
 
 namespace kc::engine {
     class InputThread : public BaseThread{
@@ -34,7 +34,7 @@ namespace kc::engine {
         bool wasWindowResized() {
             return windowResized_.load(std::memory_order_acquire);
         }
-        // Called by RenderEngine between frames (Renderer thread). It only
+        // Called by Renderer between frames (Renderer thread). It only
         // touches the atomic flag: GLFWWindow::framebufferResized is written by
         // the input thread's resize callback and must not be mutated from here.
         void resetWindowResizedFlag() {
@@ -95,7 +95,7 @@ namespace kc::engine {
         void setClipBoard(const std::string text) {
             window->setClipboard(text.c_str());
         }
-        // Called by RenderEngine while minimizing (Renderer thread) so the
+        // Called by Renderer while minimizing (Renderer thread) so the
         // renderer can block until the window is restored.
         void waitEvents() {
             window->waitEvents();

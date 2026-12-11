@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/Core/World/TerrainGenSettings.hpp"
+#include "engine/Core/Config/TerrainGenSettings.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

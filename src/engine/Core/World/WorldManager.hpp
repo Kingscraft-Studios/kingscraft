@@ -3,7 +3,7 @@
 #include <memory>
 
 #include "engine/Bus/RequestHandle.hpp"
-#include "engine/Core/World/TerrainGenerator.hpp"
+#include "engine/Core/World/Generation/Generators/TerrainGenerator.hpp"
 #include "engine/Core/World/World.hpp"
 #include "engine/IO/Templates/WorldMetadataTemplate.hpp"
 

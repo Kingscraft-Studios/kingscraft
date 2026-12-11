@@ -9,12 +9,12 @@
 #include "engine/Bus/RequestHandle.hpp"
 #include "engine/Core/Observability/Metrics/MetricsTypes.hpp"
 #include "engine/Core/Resources/BlockModel.hpp"
-#include "engine/Core/ScreenManager.hpp"
+#include "engine/Core/Screen/ScreenManager.hpp"
 #include "engine/Core/World/Biomes/BiomeProvider.hpp"
-#include "engine/Core/World/TerrainGenerator.hpp"
+#include "engine/Core/World/Generation/Generators/TerrainGenerator.hpp"
 #include "engine/Core/World/WorldManager.hpp"
 #include "engine/Input/ActionRouter.hpp"
-#include "engine/Renderer/RendererSettings.hpp"
+#include "engine/Core/Config/RendererSettings.hpp"
 #include "engine/Util/TimeUtil.hpp"
 
 namespace kc::engine {

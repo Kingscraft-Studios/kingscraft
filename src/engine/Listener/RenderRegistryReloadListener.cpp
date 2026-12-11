@@ -1,6 +1,6 @@
 #include "engine/Listener/RenderRegistryReloadListener.hpp"
 
-#include "engine/Core/Runtime.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Threads/RenderThread.hpp"
 
 namespace kc::engine {

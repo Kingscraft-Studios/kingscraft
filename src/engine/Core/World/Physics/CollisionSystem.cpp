@@ -1,7 +1,7 @@
 #include "engine/Core/World/Physics/CollisionSystem.hpp"
 
 #include "engine/Core/Blocks/Block.hpp"
-#include "engine/Core/Registry.hpp"
+#include "engine/Core/Registry/Registry.hpp"
 #include "engine/Core/World/World.hpp"
 #include <algorithm>
 #include <cmath>

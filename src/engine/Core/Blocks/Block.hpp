@@ -1,10 +1,11 @@
 #pragma once
 
+#include <cstdint>
+#include <string>
 #include <utility>
 
 #include "engine/Core/Resources/BlockModel.hpp"
 #include "engine/Core/World/Physics/AABB.hpp"
-#include "engine/Core/Registry.hpp"
 
 namespace kc::engine {
 
@@ -16,22 +17,20 @@ protected:
     mutable AABB collisionBox_{glm::vec3(0.0f), glm::vec3(1.0f)};
     mutable bool collisionBoxReady_ = false;
 
+    // Blocks without a model (air) use this.
+    Block() = default;
+
     virtual AABB setCollisionBox() const = 0;
 public:
-    Block() = default;
-    explicit Block(BlockModel model) : model_(std::move(model)) {}
+    // Registers the block's identity and loads its model. The model path is
+    // derived from `name`: resources/models/block/<name>.json.
+    Block(uint64_t encodedId, std::string name);
     virtual ~Block() = default;
 
     const BlockModel& getModel() const { return model_; }
 
-    // Payload fill: the object exists from the synchronous identity pass, and
-    // this runs on the registry build thread before built_ becomes true. No
-    // reader may touch the model before that barrier.
+    // Post-registration mutation only; initialization goes through the ctor.
     void setModel(BlockModel model) { model_ = std::move(model); }
-
-    // Assigned by the registry during the synchronous identity pass. Gameplay
-    // carries a `const Block*` and reads the cell encoding through this field,
-    // so it never has to hold a RegistryKey or do a reverse registry scan.
     void setEncodedId(uint64_t encoded) { encodedId_ = encoded; }
 
     // Encoded uint64 identifier used as the persisted/cell value. Air overrides

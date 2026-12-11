@@ -3,7 +3,7 @@
 #include "engine/Core/World/Biomes/Biome.hpp"
 #include "engine/Core/World/Biomes/Biomes.hpp"
 #include "engine/Core/World/Biomes/BiomeProvider.hpp"
-#include "engine/Core/World/Generation/HomelandsNoise.hpp"
+#include "engine/Core/World/Generation/Generators/HomelandsNoise.hpp"
 
 namespace kc::engine {
 

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "engine/Core/RegistryKey.hpp"
+#include "engine/Core/Registry/RegistryKey.hpp"
 #include "engine/Core/World/Biomes/Biomes.hpp"
-#include "engine/Core/World/TerrainGenSettings.hpp"
+#include "engine/Core/Config/TerrainGenSettings.hpp"
 #include "FastNoiseLite.h"
 #include <cmath>
 #include <limits>

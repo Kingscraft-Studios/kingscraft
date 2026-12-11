@@ -1,11 +1,9 @@
 #pragma once
 #include "engine/Core/World/Biomes/Biome.hpp"
-#include "engine/Core/RegistryKey.hpp"
-#include "engine/Core/Registry.hpp"
+#include "engine/Core/Registry/RegistryKey.hpp"
+#include "engine/Core/Registry/Registry.hpp"
 
 namespace kc::engine {
-
-    class RegistryBuild;
 
     class Biomes {
     public:
@@ -16,6 +14,6 @@ namespace kc::engine {
         inline static const RegistryKey<Biome> OCEAN = Registry<Biome>::getRegistry().createKey(ResourceLocation::withDefaultNamespace("ocean"));
         inline static const RegistryKey<Biome> RIVER = Registry<Biome>::getRegistry().createKey(ResourceLocation::withDefaultNamespace("river"));
 
-        static void registerBiomes(RegistryBuild& build);
+        static void registerBiomes();
     };
 }
