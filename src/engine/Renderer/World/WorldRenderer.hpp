@@ -5,7 +5,7 @@
 #include "engine/Renderer/Vulkan/Pipeline/Pipeline.hpp"
 #include "engine/Renderer/Vulkan/Pipeline/PipelineLayout.hpp"
 #include "engine/Renderer/Vulkan/Memory/Buffer.hpp"
-#include "engine/Renderer/Texture/TextureCache.hpp"
+#include "engine/Renderer/Texture/TextureCacheManager.hpp"
 
 namespace kc::engine {
     class WorldRenderer {
@@ -13,7 +13,7 @@ namespace kc::engine {
         WorldRenderer() = default;
         ~WorldRenderer();
 
-        void init(Device& device, TextureCache& textureCache, VkRenderPass renderPass);
+        void init(Device& device, TextureCacheManager& textureCacheManager, VkRenderPass renderPass);
         void cleanup();
 
         void render(VkCommandBuffer cmd, const glm::mat4& viewProj,
@@ -32,7 +32,7 @@ namespace kc::engine {
         void drawHighlight(VkCommandBuffer cmd, const glm::mat4& viewProj, const FrameScene& scene);
 
         Device* device_ = nullptr;
-        TextureCache* textureCache_ = nullptr;
+        TextureCacheManager* textureCacheManager_ = nullptr;
         VkRenderPass renderPass_ = VK_NULL_HANDLE;
         std::unique_ptr<PipelineLayout> pipelineLayout_;
         std::unique_ptr<Pipeline> pipeline_;

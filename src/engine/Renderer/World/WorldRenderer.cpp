@@ -25,9 +25,9 @@ namespace kc::engine {
         cleanup();
     }
 
-    void WorldRenderer::init(Device &device, TextureCache &textureCache, VkRenderPass renderPass) {
+    void WorldRenderer::init(Device &device, TextureCacheManager &textureCacheManager, VkRenderPass renderPass) {
         device_ = &device;
-        textureCache_ = &textureCache;
+        textureCacheManager_ = &textureCacheManager;
         renderPass_ = renderPass;
         createPipelineLayout();
         createPipeline(RendererSettings::get().disableTextures);
@@ -51,7 +51,7 @@ namespace kc::engine {
         pushConstantRange.offset = 0;
         pushConstantRange.size = sizeof(TerrainPushConstants);
 
-        VkDescriptorSetLayout texLayout = textureCache_->getLayout();
+        VkDescriptorSetLayout texLayout = textureCacheManager_->getLayout();
 
         VkPipelineLayoutCreateInfo layoutInfo{};
         layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
@@ -182,8 +182,8 @@ namespace kc::engine {
 
         pipeline_->bind(cmd);
 
-        if (textureCache_) {
-            VkDescriptorSet texSet = textureCache_->getDescriptorSet();
+        if (textureCacheManager_) {
+            VkDescriptorSet texSet = textureCacheManager_->getDescriptorSet();
             if (texSet != VK_NULL_HANDLE) {
                 vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                         pipelineLayout_->getHandle(), 0, 1, &texSet, 0, nullptr);
@@ -215,8 +215,8 @@ namespace kc::engine {
         // list is sorted nearest-first, so iterate it in reverse.
         if (transparentPipeline_) {
             transparentPipeline_->bind(cmd);
-            if (textureCache_) {
-                VkDescriptorSet texSet = textureCache_->getDescriptorSet();
+            if (textureCacheManager_) {
+                VkDescriptorSet texSet = textureCacheManager_->getDescriptorSet();
                 if (texSet != VK_NULL_HANDLE) {
                     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                             pipelineLayout_->getHandle(), 0, 1, &texSet, 0, nullptr);

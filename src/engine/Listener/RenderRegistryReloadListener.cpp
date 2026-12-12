@@ -6,10 +6,10 @@
 namespace kc::engine {
 
     void RenderRegistryReloadListener::onRegistryReload(RegistryReloadEvent&) {
-        // Routed to the Renderer thread by the dispatcher: rebuild the texture
-        // array and world renderer between frames, directly. No MessageBus hop
-        // needed — this body already runs on the renderer.
-        Runtime::get().renderThread->reloadTextures();
+        // Routed to the Renderer thread by the dispatcher: rebuild the renderer
+        // resources from the reloaded registry between frames, directly. No
+        // MessageBus hop needed — this body already runs on the renderer.
+        Runtime::get().renderThread->reloadRegistryResources();
     }
 
 }

@@ -18,6 +18,7 @@ namespace kc::engine {
 
     class Device;
     class DescriptorManager;
+    class TextureCacheManager;
 
 
     class UiWrapper {
@@ -25,7 +26,8 @@ namespace kc::engine {
         UiWrapper();
         ~UiWrapper();
 
-        void init(Device& device, DescriptorManager& descriptorManager, VkExtent2D extent);
+        void init(Device& device, DescriptorManager& descriptorManager,
+                  TextureCacheManager& textureCacheManager, VkExtent2D extent);
         void shutdown();
         void update(double deltaTime);
         void resize(int width, int height);
@@ -61,9 +63,6 @@ namespace kc::engine {
         void updateStyle(uint32_t index, const UiStyle& style);
         void updateStylePool();
         void markDirty(uint32_t elementId);
-
-        // Block texture — delegates to renderer
-        void setBlockTexture(VkImageView imageView, VkSampler sampler);
 
         // Debug editing mode — delegates to engine
         void setDebugMode(bool on);

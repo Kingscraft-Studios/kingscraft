@@ -16,7 +16,7 @@
 namespace kc::engine {
 
     Renderer::Renderer() {
-        uiSystem->init(device, *descriptorManager_, renderEngine->getExtent());
+        uiSystem->init(device, *descriptorManager_, *textureCacheManager_, renderEngine->getExtent());
 
         VkExtent2D extent = Runtime::get().inputThread->getExtent().toVKExtent();
         postProcessor_ = std::make_unique<PostProcessing>();
@@ -36,11 +36,8 @@ namespace kc::engine {
     void Renderer::tick() {
         if (!worldRendererInitialized) {
             Registries::waitForBuild();
-            textureCache_->updateFromRegistry();
-            worldRenderer.init(device, *textureCache_, renderEngine->getWorldRenderPass());
-            // The cache always has a texture now (real atlas or fallback), so
-            // bind it immediately instead of leaving the UI on its placeholder.
-            uiSystem->setBlockTexture(textureCache_->getImageView(), textureCache_->getSampler());
+            textureCacheManager_->updateFromRegistry();
+            worldRenderer.init(device, *textureCacheManager_, renderEngine->getWorldRenderPass());
             worldRendererInitialized = true;
         }
 
@@ -133,19 +130,18 @@ namespace kc::engine {
         renderState = RenderState::Running;
     }
 
-    void Renderer::refreshFromReload() {
+    void Renderer::rebuildAfterRegistryReload() {
         // Routed to the Renderer thread by the dispatcher (via the
         // RenderRegistryReloadListener), before the frame: the block set and its
-        // texture array changed, so the descriptor layout bound to the old
-        // pipeline layout is stale. Idle the GPU and rebuild everything the
-        // initial init created. The game-side remesh runs on the GameLogic
-        // mailbox once this listener completes (dispatch waits on it).
+        // texture array changed, so the shared descriptor set now points at stale
+        // image views. Idle the GPU and rebuild everything the initial init
+        // created. The game-side remesh runs on the GameLogic mailbox once this
+        // listener completes (dispatch waits on it).
         vkDeviceWaitIdle(device.device());
 
-        textureCache_->updateFromRegistry();
+        textureCacheManager_->updateFromRegistry();
         worldRenderer.cleanup();
-        worldRenderer.init(device, *textureCache_, renderEngine->getWorldRenderPass());
-        uiSystem->setBlockTexture(textureCache_->getImageView(), textureCache_->getSampler());
+        worldRenderer.init(device, *textureCacheManager_, renderEngine->getWorldRenderPass());
     }
 
     void Renderer::recreateSwapChain() {

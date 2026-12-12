@@ -2,7 +2,7 @@
 
 #include "engine/Renderer/Vulkan/Core/Device.hpp"
 #include "engine/Renderer/Vulkan/Descriptor/DescriptorManager.hpp"
-#include "engine/Renderer/Texture/TextureCache.hpp"
+#include "engine/Renderer/Texture/TextureCacheManager.hpp"
 #include "engine/Renderer/UI/UiWrapper.hpp"
 #include "engine/Renderer/Frame/RenderEngine.hpp"
 #include "engine/Renderer/PostProcessing/PostProcessing.hpp"
@@ -47,16 +47,17 @@ namespace kc::engine {
         void swapchainRecreate(bool recreate) { requestSwapchainRecreate = recreate; }
 
         // Runs on the renderer thread (dispatched from the registry-reload
-        // listener): rebuilds the texture array, world renderer, and UI block
-        // texture, then forwards the game-thread half to Kingscraft.
-        void refreshFromReload();
+        // listener): rebuilds every texture cache and the world renderer from
+        // the reloaded registry. The UI binds the same shared texture set, so it
+        // follows automatically.
+        void rebuildAfterRegistryReload();
 
         Device& getDevice() { return device; }
         RenderEngine& getRenderEngine() { return *renderEngine; }
         UiWrapper& getUiSystem() { return *uiSystem; }
         ProfilingCapture& getProfileCapture() { return profilingCapture_; }
         PostProcessing& getPostProcessor() { return *postProcessor_; }
-        TextureCache& getTextureCache() { return *textureCache_; }
+        TextureCacheManager& getTextureCacheManager() { return *textureCacheManager_; }
         VkExtent2D getExtent() { return Runtime::get().inputThread->getExtent().toVKExtent(); }
         ChunkUploader& getChunkUploader() { return chunkUploader; }
         double getCpuFrameTimeMs() const { return cpuFrameTimeMs_; }
@@ -69,7 +70,7 @@ namespace kc::engine {
         std::unique_ptr<RenderEngine> renderEngine = std::make_unique<RenderEngine>(
             device, Runtime::get().inputThread->getExtent().toVKExtent());
         std::unique_ptr<DescriptorManager> descriptorManager_ = std::make_unique<DescriptorManager>(device);
-        std::unique_ptr<TextureCache> textureCache_ = std::make_unique<TextureCache>(device);
+        std::unique_ptr<TextureCacheManager> textureCacheManager_ = std::make_unique<TextureCacheManager>(device);
         std::unique_ptr<PostProcessing> postProcessor_;
         std::unique_ptr<UiWrapper> uiSystem = std::make_unique<UiWrapper>();
         ProfilingCapture profilingCapture_;

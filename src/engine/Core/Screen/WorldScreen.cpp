@@ -9,7 +9,6 @@
 #include "engine/Event/Events/BlockBreakEvent.hpp"
 #include "engine/Event/Events/BlockPlaceEvent.hpp"
 #include "engine/Renderer/UI/Debug/ProfilingCapture.hpp"
-#include "engine/Renderer/Texture/TextureCache.hpp"
 #include "engine/Renderer/UI/UiWrapper.hpp"
 #include "engine/Renderer/UI/Engine/UiStyle.hpp"
 #include "engine/Core/Config/RendererSettings.hpp"
@@ -52,7 +51,6 @@ namespace kc::engine {
         }
         World& world = *worldPtr;
         auto& ui = Runtime::get().renderThread->getUI();
-        ui.setBlockTexture(Runtime::get().renderThread->getTexCache().getImageView(), Runtime::get().renderThread->getTexCache().getSampler());
 
         world.getPlayerController().setCaptured(true);
         updateUiCapture();

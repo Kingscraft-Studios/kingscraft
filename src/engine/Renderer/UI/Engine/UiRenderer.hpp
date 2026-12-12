@@ -5,7 +5,7 @@
 #include "engine/Renderer/Vulkan/Memory/Buffer.hpp"
 #include "engine/Renderer/Vulkan/Pipeline/Pipeline.hpp"
 #include "engine/Renderer/Vulkan/Pipeline/PipelineLayout.hpp"
-#include "engine/Renderer/Texture/FallbackTexture.hpp"
+#include "engine/Renderer/Texture/TextureCacheManager.hpp"
 #include "engine/Renderer/Vulkan/Descriptor/DescriptorSetLayout.hpp"
 #include "engine/Renderer/Vulkan/Descriptor/DescriptorPool.hpp"
 #include "engine/Renderer/UI/Engine/UiBatchQueue.hpp"
@@ -22,7 +22,8 @@ namespace kc::engine {
         static constexpr uint32_t MAX_STYLES = 64;
         static constexpr uint32_t MAX_ELEMENTS = 1024;
 
-        UiRenderer(Device& device, DescriptorManager& descriptorManager, VkExtent2D extent);
+        UiRenderer(Device& device, DescriptorManager& descriptorManager,
+                   TextureCacheManager& textureCacheManager, VkExtent2D extent);
         ~UiRenderer();
 
         UiRenderer(const UiRenderer&) = delete;
@@ -40,9 +41,6 @@ namespace kc::engine {
         void setFontAtlas(VkImageView imageView, VkSampler sampler);
         bool hasFontAtlas() const { return atlasView_ != VK_NULL_HANDLE; }
 
-        void setBlockTexture(VkImageView imageView, VkSampler sampler);
-        bool hasBlockTexture() const { return blockTexView_ != VK_NULL_HANDLE; }
-
         void uploadStylePool(const void* data, uint32_t count);
         void uploadElementStyles(const void* data, uint32_t firstElement, uint32_t count);
 
@@ -57,6 +55,7 @@ namespace kc::engine {
 
         Device& device_;
         DescriptorManager& descriptorManager_;
+        TextureCacheManager& textureCacheManager_;
         VkExtent2D extent_;
         bool initialized_ = false;
 
@@ -101,18 +100,6 @@ namespace kc::engine {
         // Element→style index SSBO (binding 3) — maps elementId to styleIndex
         std::unique_ptr<Buffer> elementStylesBuffer_;
         VkDescriptorBufferInfo elementStylesInfo_{};
-
-        // Block texture array (set 1, binding 0)
-        std::unique_ptr<DescriptorSetLayout> blockTexLayout_;
-        std::unique_ptr<DescriptorPool> blockTexPool_;
-        std::array<VkDescriptorSet, MAX_FRAMES_IN_FLIGHT> blockTexSets_{};
-        VkImageView blockTexView_ = VK_NULL_HANDLE;
-        VkSampler blockTexSampler_ = VK_NULL_HANDLE;
-        bool blockTexDirty_ = false;
-
-        // Placeholder bound as the block texture until setBlockTexture() supplies
-        // the real atlas.
-        std::unique_ptr<FallbackTexture> fallbackTexture_;
     };
 
 } // namespace kc::engine

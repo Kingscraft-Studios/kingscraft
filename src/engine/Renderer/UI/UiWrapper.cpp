@@ -12,14 +12,15 @@ namespace kc::engine {
         shutdown();
     }
 
-    void UiWrapper::init(Device& device, DescriptorManager& descriptorManager, VkExtent2D extent) {
+    void UiWrapper::init(Device& device, DescriptorManager& descriptorManager,
+                         TextureCacheManager& textureCacheManager, VkExtent2D extent) {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
         if (initialized_) return;
 
         width_ = static_cast<int>(extent.width);
         height_ = static_cast<int>(extent.height);
 
-        engine_ = std::make_unique<UiEngine>(device, descriptorManager, extent);
+        engine_ = std::make_unique<UiEngine>(device, descriptorManager, textureCacheManager, extent);
         engine_->init();
 
         engine_->loadFont("resources/fonts/Arial.ttf", "default");
@@ -248,11 +249,6 @@ namespace kc::engine {
     void UiWrapper::updateStylePool() {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
         if (engine_) engine_->updateStylePool();
-    }
-
-    void UiWrapper::setBlockTexture(VkImageView imageView, VkSampler sampler) {
-        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
-        if (engine_) engine_->getRenderer().setBlockTexture(imageView, sampler);
     }
 
     void UiWrapper::setDebugMode(bool on) {

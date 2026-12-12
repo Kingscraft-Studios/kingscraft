@@ -23,8 +23,8 @@ namespace kc::engine {
             app->swapchainRecreate(recreate);
         }
 
-        void reloadTextures() {
-            app->refreshFromReload();
+        void reloadRegistryResources() {
+            app->rebuildAfterRegistryReload();
         }
 
         void requestTeardown();
@@ -32,7 +32,7 @@ namespace kc::engine {
         UiWrapper& getUI() { return app->getUiSystem(); }
         ProfilingCapture& getProfilerCapture() { return app->getProfileCapture(); }
         Renderer& getRenderer() { return *app; }
-        TextureCache& getTexCache() { return app->getTextureCache();}
+        TextureCacheManager& getTextureCacheManager() { return app->getTextureCacheManager();}
         Device& getDevice() { return app->getDevice(); }
         ChunkUploader& getChunkUploader() { return  app->getChunkUploader(); }
     private:

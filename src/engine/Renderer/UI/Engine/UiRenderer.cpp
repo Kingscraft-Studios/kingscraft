@@ -21,8 +21,10 @@
 
 namespace kc::engine {
 
-    UiRenderer::UiRenderer(Device& device, DescriptorManager& descriptorManager, VkExtent2D extent)
-        : device_(device), descriptorManager_(descriptorManager), extent_(extent) {}
+    UiRenderer::UiRenderer(Device& device, DescriptorManager& descriptorManager,
+                           TextureCacheManager& textureCacheManager, VkExtent2D extent)
+        : device_(device), descriptorManager_(descriptorManager),
+          textureCacheManager_(textureCacheManager), extent_(extent) {}
 
     UiRenderer::~UiRenderer() {
         shutdown();
@@ -32,9 +34,6 @@ namespace kc::engine {
         createDescriptorSetLayouts();
         createDescriptorPools();
         createUniformBuffer();
-        fallbackTexture_ = std::make_unique<FallbackTexture>(device_);
-        blockTexView_ = fallbackTexture_->getView();
-        blockTexSampler_ = fallbackTexture_->getSampler();
         allocateDescriptorSets();
         for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
             updateUiDescriptorSet(i);
@@ -54,17 +53,11 @@ namespace kc::engine {
         }
         uiPipeline_.reset();
         pipelineLayout_.reset();
-        blockTexLayout_.reset();
-        blockTexPool_.reset();
         uiDescriptorSetLayout_.reset();
         uiDescriptorPool_.reset();
         stylePoolBuffer_.reset();
         elementStylesBuffer_.reset();
         uniformBuffer_.reset();
-        fallbackTexture_.reset();
-        blockTexView_ = VK_NULL_HANDLE;
-        blockTexSampler_ = VK_NULL_HANDLE;
-        blockTexDirty_ = false;
         targetRenderPass_ = VK_NULL_HANDLE;
         initialized_ = false;
     }
@@ -107,7 +100,10 @@ namespace kc::engine {
             uiDescDirtyMask_ &= ~(1u << frameIndex);
         }
 
-        VkDescriptorSet bindSets[2] = { uiDescriptorSets_[frameIndex], blockTexSets_[frameIndex] };
+        VkDescriptorSet bindSets[2] = {
+            uiDescriptorSets_[frameIndex],
+            textureCacheManager_.getDescriptorSet()
+        };
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                 pipelineLayout_->getHandle(), 0, 2, bindSets, 0, nullptr);
 
@@ -133,18 +129,6 @@ namespace kc::engine {
         atlasView_ = imageView;
         atlasSampler_ = sampler;
         atlasDirty_ = true;
-        uiDescDirtyMask_ |= (1u << MAX_FRAMES_IN_FLIGHT) - 1;
-    }
-
-    void UiRenderer::setBlockTexture(VkImageView imageView, VkSampler sampler) {
-        // A null view/sampler must never reach a descriptor write, and the UI may
-        // ask for the atlas before the cache has built it. Keep whatever is
-        // currently bound (the fallback checkerboard, at worst) instead.
-        if (imageView == VK_NULL_HANDLE || sampler == VK_NULL_HANDLE) return;
-
-        blockTexView_ = imageView;
-        blockTexSampler_ = sampler;
-        blockTexDirty_ = true;
         uiDescDirtyMask_ |= (1u << MAX_FRAMES_IN_FLIGHT) - 1;
     }
 
@@ -184,15 +168,6 @@ namespace kc::engine {
 
         uiDescriptorSetLayout_ = DescriptorSetLayout::adopt(
             device_, descriptorManager_.createLayout(uiBindings));
-
-        std::vector<VkDescriptorSetLayoutBinding> blockBindings(1);
-        blockBindings[0].binding = 0;
-        blockBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        blockBindings[0].descriptorCount = 1;
-        blockBindings[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-
-        blockTexLayout_ = DescriptorSetLayout::adopt(
-            device_, descriptorManager_.createLayout(blockBindings));
     }
 
     void UiRenderer::createDescriptorPools() {
@@ -208,28 +183,19 @@ namespace kc::engine {
 
         uiDescriptorPool_ = DescriptorPool::adopt(
             device_, descriptorManager_.createPool(uiPoolSizes, MAX_FRAMES_IN_FLIGHT));
-
-        std::vector<VkDescriptorPoolSize> blockPoolSizes(1);
-        blockPoolSizes[0].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        blockPoolSizes[0].descriptorCount = MAX_FRAMES_IN_FLIGHT;
-
-        blockTexPool_ = DescriptorPool::adopt(
-            device_, descriptorManager_.createPool(blockPoolSizes, MAX_FRAMES_IN_FLIGHT));
     }
 
     void UiRenderer::allocateDescriptorSets() {
         for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
             uiDescriptorSets_[i] = descriptorManager_.allocateSet(
                 uiDescriptorPool_->getHandle(), uiDescriptorSetLayout_->getHandle());
-            blockTexSets_[i] = descriptorManager_.allocateSet(
-                blockTexPool_->getHandle(), blockTexLayout_->getHandle());
         }
     }
 
     void UiRenderer::createPipeline() {
         VkDescriptorSetLayout setLayouts[2] = {
             uiDescriptorSetLayout_->getHandle(),
-            blockTexLayout_->getHandle(),
+            textureCacheManager_.getLayout(),
         };
 
         VkPipelineLayoutCreateInfo layoutInfo{};
@@ -380,22 +346,9 @@ namespace kc::engine {
         elemWrite.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         elemWrite.pBufferInfo = &elementStylesInfo_;
 
-        // Write block texture binding (set 1, binding 0)
-        VkDescriptorImageInfo blockImageInfo{};
-        blockImageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        blockImageInfo.imageView = blockTexView_;
-        blockImageInfo.sampler = blockTexSampler_;
-
-        VkWriteDescriptorSet blockWrite{};
-        blockWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        blockWrite.dstSet = blockTexSets_[frameIndex];
-        blockWrite.dstBinding = 0;
-        blockWrite.descriptorCount = 1;
-        blockWrite.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        blockWrite.pImageInfo = &blockImageInfo;
-
-        // Collect all writes
-        VkWriteDescriptorSet writes[6];
+        // Collect all writes. Block textures are no longer written here: the UI
+        // binds TextureCacheManager's shared set as set 1.
+        VkWriteDescriptorSet writes[4];
         uint32_t writeCount = 0;
         writes[writeCount++] = uboWrite;
         writes[writeCount++] = poolWrite;
@@ -403,7 +356,6 @@ namespace kc::engine {
         if (atlasView_ != VK_NULL_HANDLE) {
             writes[writeCount++] = fontWrite;
         }
-        writes[writeCount++] = blockWrite;
 
         descriptorManager_.updateDescriptorSets(
             std::vector<VkWriteDescriptorSet>(writes, writes + writeCount));
