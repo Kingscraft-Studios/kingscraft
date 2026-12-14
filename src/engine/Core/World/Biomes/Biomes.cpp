@@ -11,7 +11,7 @@
 namespace kc::engine {
     namespace {
         [[maybe_unused]] const RegistryCatalog::Registration<Biome> kBiomesRegistration{
-            "biomes", &Biomes::registerBiomes, 1};
+            "biomes", &Biomes::registerBiomes, 2};
     }
 
     void Biomes::registerBiomes() {

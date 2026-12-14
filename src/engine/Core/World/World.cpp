@@ -348,16 +348,6 @@ namespace kc::engine {
         }
     }
 
-    void World::remeshAllChunks() {
-        {
-            std::lock_guard<std::mutex> lock(queueMutex_);
-            for (auto& [key, chunk] : chunks_)
-                chunk->markDirty();
-        }
-        mutationGen_.fetch_add(1, std::memory_order_relaxed);
-        remeshDirtyChunks();
-    }
-
     void World::loadChunkSync(int gridX, int gridZ) {
         if (isChunkLoaded(gridX, gridZ)) return;
 

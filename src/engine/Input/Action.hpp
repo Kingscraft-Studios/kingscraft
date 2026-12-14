@@ -39,7 +39,6 @@ namespace kc::engine {
         ToggleDebug,
         LogSelectedElement,
         StartProfiler,
-        ReloadRegistries,
         DumpRegions,
 
         Count

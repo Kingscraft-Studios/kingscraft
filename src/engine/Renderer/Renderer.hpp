@@ -46,11 +46,7 @@ namespace kc::engine {
 
         void swapchainRecreate(bool recreate) { requestSwapchainRecreate = recreate; }
 
-        // Runs on the renderer thread (dispatched from the registry-reload
-        // listener): rebuilds every texture cache and the world renderer from
-        // the reloaded registry. The UI binds the same shared texture set, so it
-        // follows automatically.
-        void rebuildAfterRegistryReload();
+
 
         Device& getDevice() { return device; }
         RenderEngine& getRenderEngine() { return *renderEngine; }

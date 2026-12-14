@@ -25,9 +25,9 @@ namespace kc::engine {
         cleanup();
     }
 
-    void WorldRenderer::init(Device &device, TextureCacheManager &textureCacheManager, VkRenderPass renderPass) {
+    void WorldRenderer::init(Device &device, const TextureBinding &blockTextures, VkRenderPass renderPass) {
         device_ = &device;
-        textureCacheManager_ = &textureCacheManager;
+        blockTextures_ = &blockTextures;
         renderPass_ = renderPass;
         createPipelineLayout();
         createPipeline(RendererSettings::get().disableTextures);
@@ -41,6 +41,7 @@ namespace kc::engine {
         transparentPipeline_.reset();
         pipeline_.reset();
         pipelineLayout_.reset();
+        blockTextures_ = nullptr;
     }
 
     void WorldRenderer::createPipelineLayout() {
@@ -51,7 +52,9 @@ namespace kc::engine {
         pushConstantRange.offset = 0;
         pushConstantRange.size = sizeof(TerrainPushConstants);
 
-        VkDescriptorSetLayout texLayout = textureCacheManager_->getLayout();
+        VkDescriptorSetLayout texLayout = blockTextures_
+            ? blockTextures_->layout
+            : VK_NULL_HANDLE;
 
         VkPipelineLayoutCreateInfo layoutInfo{};
         layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
@@ -182,12 +185,10 @@ namespace kc::engine {
 
         pipeline_->bind(cmd);
 
-        if (textureCacheManager_) {
-            VkDescriptorSet texSet = textureCacheManager_->getDescriptorSet();
-            if (texSet != VK_NULL_HANDLE) {
-                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                        pipelineLayout_->getHandle(), 0, 1, &texSet, 0, nullptr);
-            }
+        if (blockTextures_ && blockTextures_->set != VK_NULL_HANDLE) {
+            VkDescriptorSet texSet = blockTextures_->set;
+            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                    pipelineLayout_->getHandle(), 0, 1, &texSet, 0, nullptr);
         }
 
         TerrainPushConstants pc{};
@@ -215,12 +216,10 @@ namespace kc::engine {
         // list is sorted nearest-first, so iterate it in reverse.
         if (transparentPipeline_) {
             transparentPipeline_->bind(cmd);
-            if (textureCacheManager_) {
-                VkDescriptorSet texSet = textureCacheManager_->getDescriptorSet();
-                if (texSet != VK_NULL_HANDLE) {
-                    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                            pipelineLayout_->getHandle(), 0, 1, &texSet, 0, nullptr);
-                }
+            if (blockTextures_ && blockTextures_->set != VK_NULL_HANDLE) {
+                VkDescriptorSet texSet = blockTextures_->set;
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                        pipelineLayout_->getHandle(), 0, 1, &texSet, 0, nullptr);
             }
             for (auto it = scene.terrain.draws.rbegin(); it != scene.terrain.draws.rend(); ++it) {
                 pc.chunkOrigin = glm::vec4(it->worldOrigin, 0.0f);

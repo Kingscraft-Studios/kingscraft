@@ -87,7 +87,6 @@ private:
     ActionRouter::Subscription debugSub_;
     ActionRouter::Subscription logElementSub_;
     ActionRouter::Subscription profilerSub_;
-    ActionRouter::Subscription reloadSub_;
     ActionRouter::Subscription dumpSub_;
 
     std::atomic<uint64_t> currentBiomeEncoded_{0};

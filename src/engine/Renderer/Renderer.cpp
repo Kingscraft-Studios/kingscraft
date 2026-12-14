@@ -37,7 +37,8 @@ namespace kc::engine {
         if (!worldRendererInitialized) {
             Registries::waitForBuild();
             textureCacheManager_->updateFromRegistry();
-            worldRenderer.init(device, *textureCacheManager_, renderEngine->getWorldRenderPass());
+            worldRenderer.init(device, textureCacheManager_->getBlockTextures(),
+                               renderEngine->getWorldRenderPass());
             worldRendererInitialized = true;
         }
 
@@ -130,19 +131,6 @@ namespace kc::engine {
         renderState = RenderState::Running;
     }
 
-    void Renderer::rebuildAfterRegistryReload() {
-        // Routed to the Renderer thread by the dispatcher (via the
-        // RenderRegistryReloadListener), before the frame: the block set and its
-        // texture array changed, so the shared descriptor set now points at stale
-        // image views. Idle the GPU and rebuild everything the initial init
-        // created. The game-side remesh runs on the GameLogic mailbox once this
-        // listener completes (dispatch waits on it).
-        vkDeviceWaitIdle(device.device());
-
-        textureCacheManager_->updateFromRegistry();
-        worldRenderer.cleanup();
-        worldRenderer.init(device, *textureCacheManager_, renderEngine->getWorldRenderPass());
-    }
 
     void Renderer::recreateSwapChain() {
         auto extent = Runtime::get().inputThread->getExtent().toVKExtent();

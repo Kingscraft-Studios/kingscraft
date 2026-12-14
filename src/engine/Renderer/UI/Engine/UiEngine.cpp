@@ -4,10 +4,10 @@
 namespace kc::engine {
 
     UiEngine::UiEngine(Device& device, DescriptorManager& descriptorManager,
-                       TextureCacheManager& textureCacheManager, VkExtent2D extent)
+                       const TextureBinding& blockTextures, VkExtent2D extent)
         : device_(device),
           descriptorManager_(descriptorManager),
-          textureCacheManager_(textureCacheManager),
+          blockTextures_(&blockTextures),
           extent_(extent) {
         stylePool_.reserve(UiRenderer::MAX_STYLES);
         // Slot 0 is a permanently reserved fully transparent style. Invalid
@@ -31,7 +31,7 @@ namespace kc::engine {
 
         batchQueue_ = std::make_unique<UiBatchQueue>(device_);
         fontAtlas_ = std::make_unique<UiFontAtlas>(device_);
-        renderer_ = std::make_unique<UiRenderer>(device_, descriptorManager_, textureCacheManager_, extent_);
+        renderer_ = std::make_unique<UiRenderer>(device_, descriptorManager_, *blockTextures_, extent_);
 
         renderer_->init();
         initialized_ = true;

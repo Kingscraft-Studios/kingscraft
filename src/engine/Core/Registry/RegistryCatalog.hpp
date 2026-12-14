@@ -14,7 +14,6 @@ class RegistryCatalog {
 public:
     struct Entry {
         std::string name;
-        IRegistryBase* registry;
         RegistryBuildFn build;
         int order;
     };
@@ -31,16 +30,14 @@ public:
 
     template<typename T>
     static void add(std::string name, RegistryBuildFn build, int order = 0) {
-        insert(Entry{std::move(name), &Registry<T>::getRegistry(), build, order});
+        (void)Registry<T>::getRegistry();
+        insert(Entry{std::move(name), build, order});
     }
 
     // Calls every registered builder in ascending order (stable for equal
     // orders). Each builder is responsible for leaving its registry complete
     // when it returns.
     static void buildAll();
-
-    // Clears every registered registry through the type-erased base.
-    static void clearAll();
 
     static const std::vector<Entry>& entries();
 

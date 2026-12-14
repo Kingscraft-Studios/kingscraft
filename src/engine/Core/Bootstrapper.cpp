@@ -5,8 +5,6 @@
 #include "engine/Listener/PlayerBlockInteractionListener.hpp"
 #include "engine/Listener/PlayerLifecycleListener.hpp"
 #include "engine/Listener/ProfilingCaptureListener.hpp"
-#include "engine/Listener/RenderRegistryReloadListener.hpp"
-#include "engine/Listener/WorldRegistryReloadListener.hpp"
 #include "engine/Threads/Engine.hpp"
 
 namespace kc::engine {
@@ -34,8 +32,6 @@ namespace kc::engine {
         Engine::Get().getCacheManager().getPipelineCache().load();
 
         // Engine-wide event listeners ...
-        EventManager::get().registerListener<RenderRegistryReloadListener>();
-        EventManager::get().registerListener<WorldRegistryReloadListener>();
         EventManager::get().registerListener<PlayerBlockInteractionListener>();
         EventManager::get().registerListener<PlayerLifecycleListener>();
         EventManager::get().registerListener<ChunkLifecycleListener>();

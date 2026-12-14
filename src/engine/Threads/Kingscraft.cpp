@@ -13,7 +13,6 @@
 #include <thread>
 
 #include "engine/Core/Screen/MainMenuScreen.hpp"
-#include "engine/Core/Registry/Registries.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
 
 namespace kc::engine {
@@ -83,7 +82,6 @@ namespace kc::engine {
         debugSub_.reset();
         logElementSub_.reset();
         profilerSub_.reset();
-        reloadSub_.reset();
         dumpSub_.reset();
         actions_.setRegistry(nullptr);
 
@@ -170,7 +168,6 @@ namespace kc::engine {
                 {{Keys::F3, Keys::F6}, Action::ToggleDebug},
                 {{Keys::F7}, Action::LogSelectedElement},
                 {{Keys::F8}, Action::StartProfiler},
-                {{Keys::F10}, Action::ReloadRegistries},
                 {{Keys::F5}, Action::DumpRegions},
             },
         });
@@ -223,11 +220,6 @@ namespace kc::engine {
             auto& capture = renderer->getProfilerCapture();
             if (!capture.isActive())
                 capture.start();
-        });
-
-        reloadSub_ = actions_.subscribe(Action::ReloadRegistries, [](const ActionEvent& event) {
-            if (event.phase != Phase::Pressed) return;
-            Registries::reload();
         });
 
         dumpSub_ = actions_.subscribe(Action::DumpRegions, [](const ActionEvent& event) {

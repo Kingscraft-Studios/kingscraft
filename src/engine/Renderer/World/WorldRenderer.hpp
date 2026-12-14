@@ -13,7 +13,7 @@ namespace kc::engine {
         WorldRenderer() = default;
         ~WorldRenderer();
 
-        void init(Device& device, TextureCacheManager& textureCacheManager, VkRenderPass renderPass);
+        void init(Device& device, const TextureBinding& blockTextures, VkRenderPass renderPass);
         void cleanup();
 
         void render(VkCommandBuffer cmd, const glm::mat4& viewProj,
@@ -32,7 +32,7 @@ namespace kc::engine {
         void drawHighlight(VkCommandBuffer cmd, const glm::mat4& viewProj, const FrameScene& scene);
 
         Device* device_ = nullptr;
-        TextureCacheManager* textureCacheManager_ = nullptr;
+        const TextureBinding* blockTextures_ = nullptr;
         VkRenderPass renderPass_ = VK_NULL_HANDLE;
         std::unique_ptr<PipelineLayout> pipelineLayout_;
         std::unique_ptr<Pipeline> pipeline_;

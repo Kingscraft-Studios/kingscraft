@@ -2,6 +2,7 @@
 #include "engine/Renderer/UI/Elements/UiButton.hpp"
 #include "engine/Renderer/Vulkan/Core/Device.hpp"
 #include "engine/Renderer/Vulkan/Descriptor/DescriptorManager.hpp"
+#include "engine/Renderer/Texture/TextureCacheManager.hpp"
 
 namespace kc::engine {
 
@@ -20,7 +21,8 @@ namespace kc::engine {
         width_ = static_cast<int>(extent.width);
         height_ = static_cast<int>(extent.height);
 
-        engine_ = std::make_unique<UiEngine>(device, descriptorManager, textureCacheManager, extent);
+        engine_ = std::make_unique<UiEngine>(
+            device, descriptorManager, textureCacheManager.getBlockTextures(), extent);
         engine_->init();
 
         engine_->loadFont("resources/fonts/Arial.ttf", "default");

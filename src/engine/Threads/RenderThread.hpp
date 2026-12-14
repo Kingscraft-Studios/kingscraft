@@ -23,9 +23,7 @@ namespace kc::engine {
             app->swapchainRecreate(recreate);
         }
 
-        void reloadRegistryResources() {
-            app->rebuildAfterRegistryReload();
-        }
+
 
         void requestTeardown();
 

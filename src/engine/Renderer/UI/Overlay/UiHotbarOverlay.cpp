@@ -2,11 +2,41 @@
 #include "engine/Util/StringUtils.hpp"
 #include "engine/Renderer/UI/UiWrapper.hpp"
 #include "engine/Renderer/UI/Engine/UiStyle.hpp"
-#include "engine/Core/Blocks/Blocks.hpp"
 #include "engine/Core/Blocks/Block.hpp"
+#include "engine/Core/Items/BlockItem.hpp"
+#include "engine/Core/Items/Items.hpp"
 #include <string>
 
 namespace kc::engine {
+
+    namespace {
+        // A slot is just an Item. Only block-backed items currently have an
+        // icon source; plain items fall back to an empty slot for now.
+        const Block* blockForItem(const Item* item) {
+            const auto* blockItem = dynamic_cast<const BlockItem*>(item);
+            return blockItem ? &blockItem->getBlock() : nullptr;
+        }
+
+        int blockIconLayer(const Block* block) {
+            if (!block) return 0;
+            const Quad* side = block->getModel().findQuad(FaceDir::PosX);
+            return block->getTextureBaseOffset() + (side ? side->tileIndex : 0);
+        }
+
+        UiStyle itemIconStyle(const Item* item) {
+            if (const Block* block = blockForItem(item)) {
+                return UiStyle{
+                    .mode = RenderMode::Texture,
+                    .color1 = {1.0f, 1.0f, 1.0f, 1.0f},
+                    .textureLayer = static_cast<float>(blockIconLayer(block)),
+                };
+            }
+            return UiStyle{
+                .mode = RenderMode::Solid,
+                .color1 = {0.3f, 0.3f, 0.3f, 0.5f},
+            };
+        }
+    }
 
     void UiHotbarOverlay::init(UiWrapper& ui, float screenW, float screenH) {
         screenW_ = screenW;
@@ -24,53 +54,12 @@ namespace kc::engine {
             .color1 = {1.0f, 1.0f, 1.0f, 0.8f},
         });
 
-        // Register icon styles: texture-block slots use block textures, the
-        // rest are solid
-        const Block* grass = Blocks::GRASS_BLOCK;
-        const Block* dirt = Blocks::DIRT;
-        const Block* stone = Blocks::STONE;
-        const Block* sand = Blocks::SAND;
-        const Block* sandstone = Blocks::SANDSTONE;
-        const Block* gravel = Blocks::GRAVEL;
-        const Block* water = Blocks::WATER;
-        slotBlocks_[0] = Blocks::GRASS_BLOCK;
-        slotBlocks_[1] = Blocks::DIRT;
-        slotBlocks_[2] = Blocks::STONE;
-        slotBlocks_[3] = Blocks::SAND;
-        slotBlocks_[4] = Blocks::SANDSTONE;
-        slotBlocks_[5] = Blocks::GRAVEL;
-        slotBlocks_[6] = Blocks::WATER;
+        // The default hotbar holds items. Block items resolve their icon from
+        // the block's model/texture layer; empty slots stay solid.
+        assignDefaultItems();
 
-        auto iconLayer = [](const Block* block) -> int {
-            if (!block) return 0;
-            const Quad* side = block->getModel().findQuad(FaceDir::PosX);
-            return block->getTextureBaseOffset() + (side ? side->tileIndex : 0);
-        };
-
-        int layers[7] = {
-            iconLayer(grass),
-            iconLayer(dirt),
-            iconLayer(stone),
-            iconLayer(sand),
-            iconLayer(sandstone),
-            iconLayer(gravel),
-            iconLayer(water),
-        };
-
-        for (int i = 0; i < SLOT_COUNT; ++i) {
-            if (i < 7) {
-                iconStyles_[i] = ui.createStyle(UiStyle{
-                    .mode = RenderMode::Texture,
-                    .color1 = {1.0f, 1.0f, 1.0f, 1.0f},
-                    .textureLayer = static_cast<float>(layers[i]),
-                });
-            } else {
-                iconStyles_[i] = ui.createStyle(UiStyle{
-                    .mode = RenderMode::Solid,
-                    .color1 = {0.3f, 0.3f, 0.3f, 0.5f},
-                });
-            }
-        }
+        for (int i = 0; i < SLOT_COUNT; ++i)
+            iconStyles_[i] = ui.createStyle(itemIconStyle(getSlotItem(i)));
 
         float totalW = totalWidth();
         float anchorX = -totalW / 2.0f;
@@ -117,32 +106,22 @@ namespace kc::engine {
         group_.addToWrapper(ui);
     }
 
-    void UiHotbarOverlay::refresh(UiWrapper& ui) {
-        UiGuard guard(ui);
 
-        auto iconLayer = [](const Block* block) -> int {
-            if (!block) return 0;
-            const Quad* side = block->getModel().findQuad(FaceDir::PosX);
-            return block->getTextureBaseOffset() + (side ? side->tileIndex : 0);
-        };
+    void UiHotbarOverlay::assignDefaultItems() {
+        slotItems_[0] = Items::GRASS_BLOCK;
+        slotItems_[1] = Items::DIRT;
+        slotItems_[2] = Items::STONE;
+        slotItems_[3] = Items::SAND;
+        slotItems_[4] = Items::SANDSTONE;
+        slotItems_[5] = Items::GRAVEL;
+        slotItems_[6] = Items::WATER;
+        slotItems_[7] = nullptr;
+        slotItems_[8] = nullptr;
+    }
 
-        int layers[7] = {
-            iconLayer(Blocks::GRASS_BLOCK),
-            iconLayer(Blocks::DIRT),
-            iconLayer(Blocks::STONE),
-            iconLayer(Blocks::SAND),
-            iconLayer(Blocks::SANDSTONE),
-            iconLayer(Blocks::GRAVEL),
-            iconLayer(Blocks::WATER),
-        };
-
-        for (int i = 0; i < 7; ++i) {
-            iconStyles_[i].update(UiStyle{
-                .mode = RenderMode::Texture,
-                .color1 = {1.0f, 1.0f, 1.0f, 1.0f},
-                .textureLayer = static_cast<float>(layers[i]),
-            });
-        }
+    const Item* UiHotbarOverlay::getSlotItem(int slot) const {
+        if (slot < 0 || slot >= SLOT_COUNT) return nullptr;
+        return slotItems_[slot];
     }
 
     void UiHotbarOverlay::cleanup(UiWrapper& ui) {

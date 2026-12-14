@@ -28,9 +28,6 @@ namespace kc::engine {
         void onMouseButton(int button, int action, int mods) override;
         void onScroll(double dx, double dy) override;
 
-        // Rebuilds the hotbar icons after a registry reload changed the
-        // block textures (called from the GameLogic thread).
-        void refreshHotbar();
 
         // Driven by PlayerLifecycleListener when the player dies/respawns;
         // owns the cursor + UI-layer + death-overlay transition (GameLogic thread).

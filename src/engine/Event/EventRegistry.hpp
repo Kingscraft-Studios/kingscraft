@@ -10,7 +10,7 @@
 #include "engine/Event/Events/MetricsUpdateEvent.hpp"
 #include "engine/Event/Events/PlayerDeathEvent.hpp"
 #include "engine/Event/Events/PlayerRespawnEvent.hpp"
-#include "engine/Event/Events/RegistryReloadEvent.hpp"
+#include "engine/Event/Events/RegistryBuildEvent.hpp"
 #include "engine/Event/detail/TypeId.hpp"
 #include "engine/Event/detail/TypeTag.hpp"
 
@@ -39,7 +39,7 @@ namespace kc::engine {
     // When a new event class is created, add it here (one line). This is the
     // list registerListener<L>() folds over to discover L's handlers.
     using EventRegistryTypes = detail::TypeList<
-        RegistryReloadEvent,
+        RegistryBuildEvent,
         BlockBreakEvent,
         BlockPlaceEvent,
         BlockChangedEvent,

@@ -16,6 +16,7 @@
 #include "engine/Core/World/Physics/Raycast.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Blocks/Blocks.hpp"
+#include "engine/Core/Items/BlockItem.hpp"
 #include "engine/Core/World/Physics/CollisionSystem.hpp"
 #include "engine/Core/Screen/MainMenuScreen.hpp"
 #include "engine/Threads/Kingscraft.hpp"
@@ -178,11 +179,7 @@ namespace kc::engine {
         }
     }
 
-    void WorldScreen::refreshHotbar() {
-    hotbar_.refresh(Runtime::get().renderThread->getUI());
-}
-
-void WorldScreen::onPlayerDeath() {
+    void WorldScreen::onPlayerDeath() {
         World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
         if (!worldPtr) return;
         World& world = *worldPtr;
@@ -336,14 +333,17 @@ void WorldScreen::render(FrameScene& scene) {
         int placeY = hit.y + faceNormals[hit.face][1];
         int placeZ = hit.z + faceNormals[hit.face][2];
 
-        const Block* block = hotbar_.getSlotBlock(hotbar_.getSelectedSlot());
-        if (!block) return;
+        // Slots hold any Item; only block-backed items can be placed.
+        const Item* item = hotbar_.getSlotItem(hotbar_.getSelectedSlot());
+        const auto* blockItem = dynamic_cast<const BlockItem*>(item);
+        if (!blockItem) return;
+        const Block& block = blockItem->getBlock();
 
         const uint64_t replacedEnc = world.getBlock(placeX, placeY, placeZ);
         const Block* replaced = Registry<Block>::getRegistry().get(replacedEnc);
 
         EventManager::get().callEvent<BlockPlaceEvent>(
-            placeX, placeY, placeZ, block, replaced, hit.face);
+            placeX, placeY, placeZ, &block, replaced, hit.face);
     }
 
 } // namespace kc::engine

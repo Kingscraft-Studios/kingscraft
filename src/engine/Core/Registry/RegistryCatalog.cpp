@@ -20,7 +20,7 @@ namespace {
 void RegistryCatalog::insert(Entry entry) {
     auto& entries = storage();
     for (const auto& existing : entries) {
-        if (existing.registry == entry.registry) return;
+        if (existing.name == entry.name) return;
     }
     entries.push_back(std::move(entry));
 }
@@ -53,12 +53,6 @@ void RegistryCatalog::buildAll() {
 
     for (const auto& entry : entries) {
         if (entry.build) entry.build();
-    }
-}
-
-void RegistryCatalog::clearAll() {
-    for (const auto& entry : storage()) {
-        if (entry.registry) entry.registry->clear();
     }
 }
 

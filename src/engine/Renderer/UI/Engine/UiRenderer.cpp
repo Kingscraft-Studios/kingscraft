@@ -22,9 +22,9 @@
 namespace kc::engine {
 
     UiRenderer::UiRenderer(Device& device, DescriptorManager& descriptorManager,
-                           TextureCacheManager& textureCacheManager, VkExtent2D extent)
+                           const TextureBinding& blockTextures, VkExtent2D extent)
         : device_(device), descriptorManager_(descriptorManager),
-          textureCacheManager_(textureCacheManager), extent_(extent) {}
+          blockTextures_(&blockTextures), extent_(extent) {}
 
     UiRenderer::~UiRenderer() {
         shutdown();
@@ -102,7 +102,7 @@ namespace kc::engine {
 
         VkDescriptorSet bindSets[2] = {
             uiDescriptorSets_[frameIndex],
-            textureCacheManager_.getDescriptorSet()
+            blockTextures_->set
         };
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                 pipelineLayout_->getHandle(), 0, 2, bindSets, 0, nullptr);
@@ -195,7 +195,7 @@ namespace kc::engine {
     void UiRenderer::createPipeline() {
         VkDescriptorSetLayout setLayouts[2] = {
             uiDescriptorSetLayout_->getHandle(),
-            textureCacheManager_.getLayout(),
+            blockTextures_->layout,
         };
 
         VkPipelineLayoutCreateInfo layoutInfo{};
@@ -346,8 +346,8 @@ namespace kc::engine {
         elemWrite.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         elemWrite.pBufferInfo = &elementStylesInfo_;
 
-        // Collect all writes. Block textures are no longer written here: the UI
-        // binds TextureCacheManager's shared set as set 1.
+        // Collect all writes. Block textures are not written here: the UI binds
+        // TextureCacheManager's block-texture set as set 1.
         VkWriteDescriptorSet writes[4];
         uint32_t writeCount = 0;
         writes[writeCount++] = uboWrite;

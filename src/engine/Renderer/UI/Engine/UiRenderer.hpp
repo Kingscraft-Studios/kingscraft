@@ -23,7 +23,7 @@ namespace kc::engine {
         static constexpr uint32_t MAX_ELEMENTS = 1024;
 
         UiRenderer(Device& device, DescriptorManager& descriptorManager,
-                   TextureCacheManager& textureCacheManager, VkExtent2D extent);
+                   const TextureBinding& blockTextures, VkExtent2D extent);
         ~UiRenderer();
 
         UiRenderer(const UiRenderer&) = delete;
@@ -55,7 +55,7 @@ namespace kc::engine {
 
         Device& device_;
         DescriptorManager& descriptorManager_;
-        TextureCacheManager& textureCacheManager_;
+        const TextureBinding* blockTextures_ = nullptr;
         VkExtent2D extent_;
         bool initialized_ = false;
 

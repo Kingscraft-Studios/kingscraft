@@ -13,14 +13,8 @@
 
 namespace kc::engine {
 
-class IRegistryBase {
-public:
-    virtual ~IRegistryBase() = default;
-    virtual void clear() = 0;
-};
-
 template<typename T>
-class Registry : public IRegistryBase {
+class Registry {
     struct Entry {
         std::shared_ptr<T> entry;
         std::string identifier;
@@ -56,7 +50,7 @@ public:
     bool remove(const ResourceLocation& location) { return remove(location.encoded); }
     bool remove(uint64_t encoded);
 
-    void clear() override;
+
 
     T* get(uint64_t encoded) const {
         std::shared_lock<std::shared_mutex> lock(entriesMutex_);
@@ -117,11 +111,6 @@ bool Registry<T>::remove(uint64_t encoded) {
     return entries_.erase(encoded) > 0;
 }
 
-template<typename T>
-void Registry<T>::clear() {
-    std::unique_lock<std::shared_mutex> lock(entriesMutex_);
-    entries_.clear();
-}
 
 template<typename T>
 T* RegistryKey<T>::operator->() const {

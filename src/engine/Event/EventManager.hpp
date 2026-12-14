@@ -56,8 +56,8 @@ namespace kc::engine {
         void unregisterListener();
 
         // Fires an event on the caller's thread. The event is constructed here
-        // from the given ctor args, so firing sites don't have to instantiate +
-        // repeat the event object (e.g. callEvent<RegistryReloadEvent>()).
+        // from the given ctor args, so firing sites don't have to instantiate
+        // and repeat the event object.
         //
         // Synchronous: same-thread handlers run inline and cross-thread handlers
         // are awaited, so the effects are visible when callEvent returns.

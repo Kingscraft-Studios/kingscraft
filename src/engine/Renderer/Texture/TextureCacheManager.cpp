@@ -3,38 +3,66 @@
 #include "engine/Renderer/Vulkan/Descriptor/DescriptorPool.hpp"
 #include "engine/Renderer/Vulkan/Descriptor/DescriptorSetLayout.hpp"
 #include <stdexcept>
-#include <vector>
+#include <utility>
 
 namespace kc::engine {
 
-    namespace {
-        constexpr uint32_t BINDING_COUNT = static_cast<uint32_t>(TextureCategory::Count);
+    TextureCacheManager::TextureCacheManager(Device& device)
+        : device_(device) {
+        // One cache per texture family. Future item textures follow the same
+        // path; registering ItemTextureCache here creates its set automatically.
+        registerCache(TextureCategory::Block, std::make_unique<BlockTextureCache>(device_));
+        // registerCache(TextureCategory::Item, std::make_unique<ItemTextureCache>(device_));
     }
 
-    TextureCacheManager::TextureCacheManager(Device& device)
-        : device_(device),
-          blockTextureCache_(std::make_unique<BlockTextureCache>(device)) {
+    TextureCacheManager::~TextureCacheManager() = default;
 
-        caches_.resize(static_cast<size_t>(TextureCategory::Count), nullptr);
-        caches_[static_cast<size_t>(TextureCategory::Block)] = blockTextureCache_.get();
+    void TextureCacheManager::updateFromRegistry() {
+        for (CacheBinding& slot : slots_)
+            if (slot.cache) slot.cache->updateFromRegistry();
 
-        std::vector<VkDescriptorSetLayoutBinding> bindings(BINDING_COUNT);
-        for (uint32_t i = 0; i < BINDING_COUNT; ++i) {
-            bindings[i].binding = i;
-            bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            bindings[i].descriptorCount = 1;
-            bindings[i].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-        }
+        for (uint32_t i = 0; i < static_cast<uint32_t>(TextureCategory::Count); ++i)
+            writeDescriptor(static_cast<TextureCategory>(i));
+    }
+
+    const TextureBinding& TextureCacheManager::getBlockTextures() const {
+        return getTextures(TextureCategory::Block);
+    }
+
+    const TextureBinding& TextureCacheManager::getItemTextures() const {
+        return getTextures(TextureCategory::Item);
+    }
+
+    const TextureBinding& TextureCacheManager::getTextures(TextureCategory category) const {
+        return slots_[static_cast<size_t>(category)].binding;
+    }
+
+    void TextureCacheManager::registerCache(TextureCategory category,
+                                            std::unique_ptr<TextureCache> cache) {
+        CacheBinding& slot = slots_[static_cast<size_t>(category)];
+        if (slot.cache)
+            throw std::logic_error("texture cache already registered for this category");
+
+        slot.cache = std::move(cache);
+
+        // Each family is one descriptor set with one combined image/sampler at
+        // binding 0. The set-layout index is chosen by the consumer's pipeline,
+        // not baked into a shared global layout.
+        VkDescriptorSetLayoutBinding layoutBinding{};
+        layoutBinding.binding = 0;
+        layoutBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        layoutBinding.descriptorCount = 1;
+        layoutBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 
         VkDescriptorSetLayoutCreateInfo layoutInfo{};
         layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        layoutInfo.bindingCount = BINDING_COUNT;
-        layoutInfo.pBindings = bindings.data();
-        layout_ = std::make_unique<DescriptorSetLayout>(device_, layoutInfo);
+        layoutInfo.bindingCount = 1;
+        layoutInfo.pBindings = &layoutBinding;
+        slot.layout = std::make_unique<DescriptorSetLayout>(device_, layoutInfo);
 
-        VkDescriptorPoolSize poolSize;
+        VkDescriptorPoolSize poolSize{};
         poolSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        poolSize.descriptorCount = BINDING_COUNT;
+        poolSize.descriptorCount = 1;
 
         VkDescriptorPoolCreateInfo poolInfo{};
         poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -42,97 +70,48 @@ namespace kc::engine {
         poolInfo.poolSizeCount = 1;
         poolInfo.pPoolSizes = &poolSize;
         poolInfo.maxSets = 1;
-        pool_ = std::make_unique<DescriptorPool>(device_, poolInfo);
+        slot.pool = std::make_unique<DescriptorPool>(device_, poolInfo);
 
         VkDescriptorSetAllocateInfo allocInfo{};
         allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-        allocInfo.descriptorPool = pool_->getHandle();
+        allocInfo.descriptorPool = slot.pool->getHandle();
         allocInfo.descriptorSetCount = 1;
-        VkDescriptorSetLayout layoutHandle = layout_->getHandle();
+        VkDescriptorSetLayout layoutHandle = slot.layout->getHandle();
         allocInfo.pSetLayouts = &layoutHandle;
 
-        if (vkAllocateDescriptorSets(device_.device(), &allocInfo, &set_) != VK_SUCCESS)
-            throw std::runtime_error("failed to allocate unified texture descriptor set!");
+        if (vkAllocateDescriptorSets(device_.device(), &allocInfo, &slot.set) != VK_SUCCESS)
+            throw std::runtime_error("failed to allocate texture descriptor set!");
+
+        slot.binding.layout = slot.layout->getHandle();
+        slot.binding.set = slot.set;
     }
 
-    TextureCacheManager::~TextureCacheManager() {
-        if (pool_ && set_ != VK_NULL_HANDLE) pool_->freeSet(set_);
-        set_ = VK_NULL_HANDLE;
-    }
+    void TextureCacheManager::writeDescriptor(TextureCategory category) {
+        CacheBinding& slot = slots_[static_cast<size_t>(category)];
+        if (!slot.cache || slot.set == VK_NULL_HANDLE) return;
 
-    void TextureCacheManager::updateFromRegistry() {
-        for (TextureCache* cache : caches_)
-            if (cache) cache->updateFromRegistry();
+        VkImageView imageView = slot.cache->getImageView();
+        VkSampler sampler = slot.cache->getSampler();
+        if (imageView == VK_NULL_HANDLE || sampler == VK_NULL_HANDLE) return;
 
-        writeDescriptors();
-    }
+        VkDescriptorImageInfo imageInfo{};
+        imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        imageInfo.imageView = imageView;
+        imageInfo.sampler = sampler;
 
-    VkDescriptorSetLayout TextureCacheManager::getLayout() const {
-        return layout_ ? layout_->getHandle() : VK_NULL_HANDLE;
-    }
+        VkWriteDescriptorSet write{};
+        write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        write.dstSet = slot.set;
+        write.dstBinding = 0;
+        write.dstArrayElement = 0;
+        write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        write.descriptorCount = 1;
+        write.pImageInfo = &imageInfo;
+        vkUpdateDescriptorSets(device_.device(), 1, &write, 0, nullptr);
 
-    VkDescriptorSet TextureCacheManager::getDescriptorSet() const {
-        return set_;
-    }
-
-    VkImageView TextureCacheManager::getImageView(TextureCategory category) const {
-        TextureCache* cache = cacheFor(category);
-        return cache ? cache->getImageView() : VK_NULL_HANDLE;
-    }
-
-    VkSampler TextureCacheManager::getSampler(TextureCategory category) const {
-        TextureCache* cache = cacheFor(category);
-        return cache ? cache->getSampler() : VK_NULL_HANDLE;
-    }
-
-    uint32_t TextureCacheManager::getLayerCount(TextureCategory category) const {
-        TextureCache* cache = cacheFor(category);
-        return cache ? cache->getLayerCount() : 0;
-    }
-
-    TextureCache* TextureCacheManager::cacheFor(TextureCategory category) const {
-        const size_t index = static_cast<size_t>(category);
-        if (index >= caches_.size()) return nullptr;
-        return caches_[index];
-    }
-
-    void TextureCacheManager::writeDescriptors() {
-        std::vector<VkDescriptorImageInfo> imageInfos;
-        std::vector<VkWriteDescriptorSet> writes;
-        imageInfos.reserve(BINDING_COUNT);
-        writes.reserve(BINDING_COUNT);
-
-        for (uint32_t i = 0; i < BINDING_COUNT; ++i) {
-            TextureCache* cache = caches_[i];
-            if (!cache) continue;
-
-            VkImageView view = cache->getImageView();
-            VkSampler sampler = cache->getSampler();
-            if (view == VK_NULL_HANDLE || sampler == VK_NULL_HANDLE) continue;
-
-            VkDescriptorImageInfo info{};
-            info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            info.imageView = view;
-            info.sampler = sampler;
-            imageInfos.push_back(info);
-
-            VkWriteDescriptorSet write{};
-            write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            write.dstSet = set_;
-            write.dstBinding = i;
-            write.dstArrayElement = 0;
-            write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            write.descriptorCount = 1;
-            writes.push_back(write);
-        }
-
-        // Point every write at its image info after the vectors are stable.
-        for (size_t i = 0; i < writes.size(); ++i)
-            writes[i].pImageInfo = &imageInfos[i];
-
-        if (!writes.empty())
-            vkUpdateDescriptorSets(device_.device(),
-                static_cast<uint32_t>(writes.size()), writes.data(), 0, nullptr);
+        slot.binding.imageView = imageView;
+        slot.binding.sampler = sampler;
+        slot.binding.layerCount = slot.cache->getLayerCount();
     }
 
 } // namespace kc::engine

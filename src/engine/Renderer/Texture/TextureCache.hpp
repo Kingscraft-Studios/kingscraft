@@ -21,7 +21,7 @@ namespace kc::engine {
 
     // Owns one homogeneous texture array (image, view, sampler) built from an
     // implementation's collectLayers(). Descriptor-set ownership lives one level
-    // up in TextureCacheManager, which packs every cache into a single set.
+    // up in TextureCacheManager, which exposes each cache as its own binding.
     class TextureCache {
     public:
         explicit TextureCache(Device& device);

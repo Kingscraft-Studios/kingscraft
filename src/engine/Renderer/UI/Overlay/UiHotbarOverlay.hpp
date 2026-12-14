@@ -8,7 +8,7 @@
 #include "engine/Renderer/UI/Elements/UiGroup.hpp"
 #include <atomic>
 
-namespace kc::engine { class Block; }
+namespace kc::engine { class Item; }
 
 namespace kc::engine {
 
@@ -26,19 +26,18 @@ namespace kc::engine {
 
         void init(UiWrapper& ui, float screenW, float screenH) override;
         void cleanup(UiWrapper& ui) override;
-        // Recomputes the block-icon texture layers after a registry reload and
-        // patches the existing styles in place (no pool growth).
-        void refresh(UiWrapper& ui);
 
         void resize(float screenW, float screenH) override;
         void selectSlot(UiWrapper& ui, int index);
         int getSelectedSlot() const { return selectedSlot_.load(std::memory_order_relaxed); }
 
-        const Block* getSlotBlock(int slot) const {
-            return (slot >= 0 && slot < SLOT_COUNT) ? slotBlocks_[slot] : nullptr;
-        }
+        // Slots hold items, not blocks. Callers that need a block (placement,
+        // block icons) narrow to BlockItem themselves.
+        const Item* getSlotItem(int slot) const;
 
     private:
+        void assignDefaultItems();
+
         float totalWidth() const {
             return SLOT_COUNT * SLOT_SIZE + (SLOT_COUNT - 1) * SLOT_GAP;
         }
@@ -54,7 +53,7 @@ namespace kc::engine {
         UiImage slotIcons_[SLOT_COUNT];
         UiTextBlock slotNumbers_[SLOT_COUNT];
 
-        const Block* slotBlocks_[SLOT_COUNT] = {};
+        const Item* slotItems_[SLOT_COUNT] = {};
 
         UiStyleHandle bgStyle_;
         UiStyleHandle slotStyle_;

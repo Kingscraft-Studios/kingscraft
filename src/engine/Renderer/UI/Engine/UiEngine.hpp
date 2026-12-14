@@ -17,12 +17,11 @@
 namespace kc::engine {
 
     class UiElement;
-    class TextureCacheManager;
 
     class UiEngine {
     public:
         UiEngine(Device& device, DescriptorManager& descriptorManager,
-                 TextureCacheManager& textureCacheManager, VkExtent2D extent);
+                 const TextureBinding& blockTextures, VkExtent2D extent);
         ~UiEngine();
 
         UiEngine(const UiEngine&) = delete;
@@ -88,7 +87,7 @@ namespace kc::engine {
 
         Device& device_;
         DescriptorManager& descriptorManager_;
-        TextureCacheManager& textureCacheManager_;
+        const TextureBinding* blockTextures_ = nullptr;
         VkExtent2D extent_;
 
         std::unique_ptr<UiBatchQueue> batchQueue_;
