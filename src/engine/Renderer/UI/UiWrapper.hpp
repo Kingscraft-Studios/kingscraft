@@ -4,6 +4,7 @@
 
 #include "engine/Renderer/UI/Engine/UiEngine.hpp"
 #include "engine/Renderer/UI/Engine/UiStyleHandle.hpp"
+#include "engine/Renderer/UI/Engine/UiTextureHandle.hpp"
 #include "engine/Renderer/UI/Elements/UiElement.hpp"
 #include "engine/Renderer/UI/Engine/UiStyle.hpp"
 #include <functional>
@@ -31,6 +32,10 @@ namespace kc::engine {
         void shutdown();
         void update(double deltaTime);
         void resize(int width, int height);
+        VkExtent2D getExtent() const {
+            std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+            return {static_cast<uint32_t>(width_), static_cast<uint32_t>(height_)};
+        }
         void onMouseMove(double x, double y);
         void onMouseButton(int button, int action, int mods, double x, double y);
         using ScrollCallback = std::function<void(double, double)>;
@@ -64,6 +69,12 @@ namespace kc::engine {
         void updateStylePool();
         void markDirty(uint32_t elementId);
 
+        // Direct UI textures (RGBA data). Returns an RAII handle; the texture is
+        // uploaded/owned by the UI renderer (render-thread resource).
+        UiTextureHandle createUiTexture(const void* rgba, uint32_t width, uint32_t height);
+        bool updateUiTexture(const UiTextureHandle& handle, const void* rgba, uint32_t width, uint32_t height);
+        void releaseUiTexture(uint32_t index);
+
         // Debug editing mode — delegates to engine
         void setDebugMode(bool on);
         bool isDebugModeOn() const;
@@ -86,6 +97,7 @@ namespace kc::engine {
         // Shared lifetime token for UiStyleHandle. Reset in shutdown(), which
         // makes any handle that outlives the UI a harmless no-op.
         std::shared_ptr<UiStyleRegistry> styleRegistry_;
+        std::shared_ptr<UiTextureRegistry> textureRegistry_;
         std::vector<UiElement*> elements_;
 
         VkRenderPass currentRenderPass_ = VK_NULL_HANDLE;

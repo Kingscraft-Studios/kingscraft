@@ -12,6 +12,7 @@
 #include "engine/Renderer/UI/UiWrapper.hpp"
 #include "engine/Renderer/UI/Engine/UiStyle.hpp"
 #include "engine/Core/Config/RendererSettings.hpp"
+#include "engine/Core/Config/Constants.hpp"
 #include "engine/Core/Input/Keys.hpp"
 #include "engine/Core/World/Physics/Raycast.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
@@ -34,7 +35,7 @@ namespace kc::engine {
     }
 
     WorldScreen::WorldScreen() {
-        extent_ = Runtime::get().inputThread->getExtent().toVKExtent();
+        extent_ = Runtime::get().renderThread->getRenderer().getExtent();
     }
 
     WorldScreen::~WorldScreen() {
@@ -66,13 +67,17 @@ namespace kc::engine {
             .mode = RenderMode::Solid,
             .color1 = {1.0f, 1.0f, 1.0f, 0.9f},
         });
-        crosshairH_.setAnchor({0.5f, 0.5f}, {-10.0f, -1.0f});
-        crosshairH_.setSize({20.0f, 2.0f});
+        crosshairH_.setAnchor({0.5f - 10.0f / DEFAULT_WINDOW_WIDTH,
+                               0.5f - 1.0f / DEFAULT_WINDOW_HEIGHT}, {0.0f, 0.0f});
+        crosshairH_.setNormalizedSize({20.0f / DEFAULT_WINDOW_WIDTH,
+                                       2.0f / DEFAULT_WINDOW_HEIGHT});
         crosshairH_.setStyleIndex(crosshairStyle_.index());
         crosshairH_.setName("CrosshairH");
         ui.addElement(&crosshairH_);
-        crosshairV_.setAnchor({0.5f, 0.5f}, {-1.0f, -10.0f});
-        crosshairV_.setSize({2.0f, 20.0f});
+        crosshairV_.setAnchor({0.5f - 1.0f / DEFAULT_WINDOW_WIDTH,
+                               0.5f - 10.0f / DEFAULT_WINDOW_HEIGHT}, {0.0f, 0.0f});
+        crosshairV_.setNormalizedSize({2.0f / DEFAULT_WINDOW_WIDTH,
+                                       20.0f / DEFAULT_WINDOW_HEIGHT});
         crosshairV_.setStyleIndex(crosshairStyle_.index());
         crosshairV_.setName("CrosshairV");
         ui.addElement(&crosshairV_);
@@ -171,11 +176,9 @@ namespace kc::engine {
 
         world.tick(dt);
 
-        VkExtent2D currentExtent = Runtime::get().inputThread->getExtent().toVKExtent();
+        VkExtent2D currentExtent = Runtime::get().renderThread->getRenderer().getExtent();
         if (currentExtent.width != extent_.width || currentExtent.height != extent_.height) {
             extent_ = currentExtent;
-            hotbar_.resize(static_cast<float>(extent_.width), static_cast<float>(extent_.height));
-            deathScreen_.resize(static_cast<float>(extent_.width), static_cast<float>(extent_.height));
         }
     }
 
@@ -219,8 +222,9 @@ void WorldScreen::render(FrameScene& scene) {
     // Explicit, and independent of how many chunks survived culling. The world
     // screen always draws the world pass and clears to sky, so a frame where the
     // culling pass yields nothing shows an empty sky rather than the menu's flat
-    // grey.
+    // gray.
     scene.background = WorldBackground::Sky;
+    scene.ui.enabled = true;
 
     world.getPlayerController().updateProjection(extent_, settings.fov,
                                            settings.nearPlane, settings.farPlane);

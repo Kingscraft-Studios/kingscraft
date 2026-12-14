@@ -50,6 +50,11 @@ namespace kc::engine {
         void uploadStylePool(const void* data, uint32_t count);
         void uploadElementStyles(const void* data, uint32_t firstElement, uint32_t count);
 
+        // Direct UI textures (RGBA). Call from render thread (or while UI is locked / during render build).
+        uint32_t createUiTexture(const void* rgba, uint32_t width, uint32_t height);
+        bool updateUiTexture(uint32_t index, const void* rgba, uint32_t width, uint32_t height);
+        void releaseUiTexture(uint32_t index);
+
         // Style system
         static constexpr uint32_t INVALID_STYLE_SLOT = 0xFFFFFFFFu;
 

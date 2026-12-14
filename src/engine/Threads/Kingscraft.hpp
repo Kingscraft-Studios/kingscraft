@@ -1,7 +1,6 @@
 #pragma once
 
 #include <atomic>
-#include <functional>
 #include <memory>
 
 #include "engine/Threads/BaseThread.hpp"
@@ -10,19 +9,13 @@
 #include "engine/Core/Observability/Metrics/MetricsTypes.hpp"
 #include "engine/Core/Resources/BlockModel.hpp"
 #include "engine/Core/Screen/ScreenManager.hpp"
-#include "engine/Core/World/Biomes/BiomeProvider.hpp"
-#include "engine/Core/World/Generation/Generators/TerrainGenerator.hpp"
 #include "engine/Core/World/WorldManager.hpp"
 #include "engine/Input/ActionRouter.hpp"
-#include "engine/Core/Config/RendererSettings.hpp"
-#include "engine/Util/TimeUtil.hpp"
 
 namespace kc::engine {
 
 class Kingscraft : public BaseThread{
 public:
-
-    ~Kingscraft() override;
 
     void start() override;
     void run() override;
@@ -41,8 +34,6 @@ public:
     void setScreen(Args&&... args) {
         screenManager->setScreen<T>(std::forward<Args>(args)...);
     }
-
-    double getDelta() { return dt_; }
 
     // Game-logic metrics for the current tick. Written by tick()/WorldScreen and
     // handed to Observability at the end of the tick; kept here so the render
@@ -68,7 +59,7 @@ private:
     RequestHandle<DecodedTextureData> logoRequest_;
 
     double prevTime_ = 0.0;
-    double dt_ = 0.0;
+    double delta = 0.0;
     double tickAccumulator_ = 0.0;
     double cpuTickMs_ = 0.0;
 

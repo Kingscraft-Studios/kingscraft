@@ -1,7 +1,6 @@
 #include "engine/Renderer/UI/Engine/UiFontAtlas.hpp"
 
-#define STB_TRUETYPE_IMPLEMENTATION
-#include <stb_truetype.h>
+#include "engine/Core/Resources/Stb.hpp"
 
 #include "engine/Renderer/Texture/TextureUpload.hpp"
 #include <stdexcept>
@@ -32,23 +31,23 @@ namespace kc::engine {
     }
 
     bool UiFontAtlas::rasterizeGlyphs(FontFace& face) {
-        stbtt_fontinfo info;
-        if (!stbtt_InitFont(&info, face.fontData.data(), 0)) return false;
-        float scale = stbtt_ScaleForPixelHeight(&info, ATLAS_FONT_SIZE);
+        Stb::FontInfo info;
+        if (!Stb::initializeFont(info, face.fontData.data(), 0)) return false;
+        float scale = Stb::scaleForPixelHeight(info, ATLAS_FONT_SIZE);
 
         std::vector<unsigned char> atlasPixels(ATLAS_WIDTH * ATLAS_HEIGHT * 4, 0);
 
         int x = 1, y = 1, rowHeight = 0;
 
         auto placeGlyph = [&](char32_t codepoint) -> bool {
-            int glyphIndex = stbtt_FindGlyphIndex(&info, static_cast<int>(codepoint));
+            int glyphIndex = Stb::findGlyphIndex(info, static_cast<int>(codepoint));
             if (glyphIndex == 0) return false;
 
             int advanceWidth;
-            stbtt_GetGlyphHMetrics(&info, glyphIndex, &advanceWidth, nullptr);
+            Stb::getGlyphMetrics(info, glyphIndex, &advanceWidth, nullptr);
 
             int ix0, iy0, ix1, iy1;
-            stbtt_GetGlyphBitmapBox(&info, glyphIndex, scale, scale, &ix0, &iy0, &ix1, &iy1);
+            Stb::getGlyphBitmapBox(info, glyphIndex, scale, scale, &ix0, &iy0, &ix1, &iy1);
 
             int gw = ix1 - ix0;
             int gh = iy1 - iy0;
@@ -75,7 +74,7 @@ namespace kc::engine {
             if (y + gh + 1 > ATLAS_HEIGHT) return false;
 
             std::vector<unsigned char> bitmap(static_cast<size_t>(gw) * gh);
-            stbtt_MakeGlyphBitmap(&info, bitmap.data(), gw, gh, gw, scale, scale, glyphIndex);
+            Stb::makeGlyphBitmap(info, bitmap.data(), gw, gh, gw, scale, scale, glyphIndex);
 
             for (int py = 0; py < gh; py++) {
                 for (int px = 0; px < gw; px++) {

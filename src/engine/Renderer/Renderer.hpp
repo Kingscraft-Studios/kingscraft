@@ -54,7 +54,7 @@ namespace kc::engine {
         ProfilingCapture& getProfileCapture() { return profilingCapture_; }
         PostProcessing& getPostProcessor() { return *postProcessor_; }
         TextureCacheManager& getTextureCacheManager() { return *textureCacheManager_; }
-        VkExtent2D getExtent() { return Runtime::get().inputThread->getExtent().toVKExtent(); }
+        VkExtent2D getExtent() { return uiSystem->getExtent(); }
         ChunkUploader& getChunkUploader() { return chunkUploader; }
         double getCpuFrameTimeMs() const { return cpuFrameTimeMs_; }
         double getCpuSubmitMs() const { return cpuSubmitMs_; }

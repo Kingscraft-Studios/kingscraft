@@ -11,7 +11,8 @@ enum class RenderMode : int {
     GradientLinear = -2,
     GradientRadial = -3,
     RoundedRect    = -4,
-    Texture        = -5,
+    Texture        = -5, // block texture atlas layer
+    UiTexture      = -6, // directly uploaded UI texture (RGBA data)
 };
 
 struct GpuStyle {
@@ -30,7 +31,8 @@ struct UiStyle {
     float cornerRadius = 0.0f;
     float borderWidth = 0.0f;
     float coverage = 1.0f;
-    float textureLayer = -1.0f;
+    float textureLayer = -1.0f; // used by RenderMode::Texture (block atlas)
+    uint32_t textureId = 0;      // used by RenderMode::UiTexture (direct upload)
     glm::vec2 gradientDir{1.0f, 0.0f};
     glm::vec2 gradientCenter{0.5f, 0.5f};
 
@@ -43,6 +45,8 @@ struct UiStyle {
         gpu.params.w = coverage;
         if (mode == RenderMode::Texture) {
             gpu.params.y = textureLayer;
+        } else if (mode == RenderMode::UiTexture) {
+            gpu.params.y = static_cast<float>(textureId);
         } else {
             gpu.params.y = cornerRadius;
         }

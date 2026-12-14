@@ -2,8 +2,7 @@
 
 #include "engine/Core/Blocks/Block.hpp"
 #include "engine/Core/Registry/Registry.hpp"
-#include "engine/Core/Resources/BlockModel.hpp"
-#include <stb_image.h>
+#include "engine/Core/Resources/TextureDecoder.hpp"
 #include <string>
 #include <utility>
 #include <vector>
@@ -31,22 +30,16 @@ namespace kc::engine {
                     continue;
                 }
 
-                int w = 0, h = 0, channels = 0;
-                unsigned char* pixels = stbi_load_from_memory(
-                    reinterpret_cast<const stbi_uc*>(texData.rawData.data()),
-                    static_cast<int>(texData.rawData.size()),
-                    &w, &h, &channels, STBI_rgb_alpha);
-                if (!pixels || w <= 0 || h <= 0) {
-                    if (pixels) stbi_image_free(pixels);
+                DecodedTextureData decoded = TextureDecoder::decodeTextureData(texData);
+                if (!decoded.isValid() || decoded.width <= 0 || decoded.height <= 0) {
                     layer.failure = "decode failed";
                     source.push_back(std::move(layer));
                     continue;
                 }
 
-                layer.width = w;
-                layer.height = h;
-                layer.pixels.assign(pixels, pixels + static_cast<size_t>(w) * h * 4);
-                stbi_image_free(pixels);
+                layer.width = decoded.width;
+                layer.height = decoded.height;
+                layer.pixels = std::move(decoded.pixels);
                 source.push_back(std::move(layer));
             }
         });

@@ -6,7 +6,7 @@
 
 namespace kc::watchdog {
 
-    class GameEngineProcess {
+    class EngineProcess {
     public:
         static common::platform::ProcessId start(std::int64_t uptimeOriginNs);
         static int waitForExit(common::platform::ProcessId process);

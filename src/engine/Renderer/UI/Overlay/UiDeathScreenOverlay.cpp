@@ -7,8 +7,8 @@
 namespace kc::engine {
 
     void UiDeathScreenOverlay::init(UiWrapper& ui, float screenW, float screenH) {
-        screenW_ = screenW;
-        screenH_ = screenH;
+        (void)screenW;
+        (void)screenH;
 
         tintStyle_ = ui.createStyle(UiStyle{
             .mode = RenderMode::Solid,
@@ -81,20 +81,11 @@ namespace kc::engine {
     void UiDeathScreenOverlay::show(UiWrapper& ui) {
         UiGuard guard(ui);
         group_.setVisible(true);
-        tint_.updateLayout(screenW_, screenH_);
-        buttonBg_.updateLayout(screenW_, screenH_);
-        title_.updateLayout(screenW_, screenH_);
-        respawnButton_.updateLayout(screenW_, screenH_);
     }
 
     void UiDeathScreenOverlay::hide(UiWrapper& ui) {
         UiGuard guard(ui);
         group_.setVisible(false);
-    }
-
-    void UiDeathScreenOverlay::resize(float screenW, float screenH) {
-        screenW_ = screenW;
-        screenH_ = screenH;
     }
 
 } // namespace kc::engine

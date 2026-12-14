@@ -1,7 +1,7 @@
 #pragma once
 #include "engine/IO/Templates/IOTemplateBase.hpp"
-#include "stb_image.h"
-#include "engine/Core/Resources/BlockModel.hpp"
+#include "engine/Core/Resources/Stb.hpp"
+#include "engine/Core/Resources/TextureDecoder.hpp"
 
 namespace kc::engine {
     class TextureTemplate final : public IOTemplateBase {
@@ -18,7 +18,7 @@ namespace kc::engine {
             tex.rawData.assign(bytes->begin(), bytes->end());
 
             int w, h, ch = 0;
-            if (stbi_info_from_memory(tex.rawData.data(), static_cast<int>(tex.rawData.size()), &w, &h, &ch)) {
+            if (Stb::getImageInfoFromMemory(tex.rawData.data(), tex.rawData.size(), &w, &h, &ch)) {
                 tex.width = w;
                 tex.height = h;
             }
@@ -28,22 +28,8 @@ namespace kc::engine {
 
         DecodedTextureData loadDecoded(const std::string& path) {
             auto bytes = readBytes(path, MissingFile::Warn);
-            DecodedTextureData  tex;
-
-            if (!bytes || bytes->empty()) return tex;
-
-            int w, h, ch = 0;
-
-            unsigned char* pixels = stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(bytes->data()), static_cast<int>(bytes->size()), &w, &h, &ch, 4);
-
-            if (!pixels) return tex;
-
-            tex.width = w;
-            tex.height = h;
-            tex.pixels.assign(pixels, pixels + static_cast<size_t>(w) * h * 4);
-
-            stbi_image_free(pixels);
-            return tex;
+            if (!bytes || bytes->empty()) return {};
+            return TextureDecoder::decodeTextureData(bytes->data(), bytes->size());
         }
     };
 }

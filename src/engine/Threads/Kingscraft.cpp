@@ -16,7 +16,6 @@
 #include "engine/Core/Threading/Runtime.hpp"
 
 namespace kc::engine {
-    Kingscraft::~Kingscraft() = default;
 
     void Kingscraft::start() {
         mailbox_ = std::make_shared<Mailbox>();
@@ -92,9 +91,9 @@ namespace kc::engine {
 
     void Kingscraft::tick() {
         double currentTime = TimeUtil::uptimeSeconds();
-        dt_ = currentTime - prevTime_;
+        delta = currentTime - prevTime_;
         prevTime_ = currentTime;
-        if (dt_ > 0.25) dt_ = 0.25;
+        if (delta > 0.25) delta = 0.25;
 
         if (World* world = worldManager.getWorld()) {
             const glm::vec3 body = world->getPlayerController().getBodyPosition();
@@ -110,7 +109,7 @@ namespace kc::engine {
             playerFlying_.store(false, std::memory_order_relaxed);
         }
 
-        tickAccumulator_ += dt_;
+        tickAccumulator_ += delta;
         double tickStart = TimeUtil::uptimeSeconds();
         while (tickAccumulator_ >= TICK_INTERVAL) {
             // Tick Within 100hz Timer
@@ -125,7 +124,7 @@ namespace kc::engine {
         // Tick the profiler on the same thread that starts and feeds it, so the
         // capture's sample vectors are never read while feedFrame() appends.
         if (auto* renderThread = Runtime::get().renderThread)
-            renderThread->getProfilerCapture().tick(dt_);
+            renderThread->getProfilerCapture().tick(delta);
 
         // Publish diagnostics from the LAST tick's CPU metrics (cpu_ still holds
         // them) plus the renderer's latest GPU sample, before this tick mutates
@@ -133,7 +132,9 @@ namespace kc::engine {
         // tick, overlay self-throttles).
         MetricsExchange& metricsExchange = Engine::Get().getMetricsExchange();
         const RenderThreadMetrics& gpu = metricsExchange.readMetrics();
-        Engine::Get().getDiagnostics().update(getCPUMetrics(), gpu);
+
+        Engine::Get().getDiagnostics().update(cpu_, gpu);
+
         metricsExchange.endRead();
 
         FrameExchange& exchange = Engine::Get().getFrameExchange();
@@ -141,21 +142,23 @@ namespace kc::engine {
         if (!scene) {
             return;
         }
+
         if (screenManager->hasScreen()) {
             screenManager->render(*scene);
         }
+
         // Set Statistics
-        scene->stats.delta = dt_;
+        scene->stats.delta = delta;
         scene->stats.cpuTickMs = cpuTickMs_;
 
-        GameLogicMetrics& cpuMetrics = getCPUMetrics();
-        cpuMetrics.delta = dt_;
+        GameLogicMetrics& cpuMetrics = cpu_;
+        cpuMetrics.delta = delta;
         cpuMetrics.tickMs = cpuTickMs_;
         exchange.publish();
     }
 
     // All handlers below run on the GameLogic thread. Anything that touches
-    // InputThread or RenderThread is marshalled through MessageBus; the router
+    // InputThread or RenderThread is marshaled through MessageBus; the router
     // never auto-marshals, because one action often needs work on several
     // threads (F11 toggles the window and recreates the swapchain).
     void Kingscraft::registerAllKeys() {
@@ -213,7 +216,7 @@ namespace kc::engine {
 
             // ProfilingCapture is fed by ProfilingCaptureListener on GameLogic
             // (MetricsUpdateEvent is synchronous), so start() must stay on this
-            // thread or it would race feedFrame().
+            // thread, or it would race feedFrame().
             auto* renderer = Runtime::get().renderThread;
             if (!renderer) return;
 

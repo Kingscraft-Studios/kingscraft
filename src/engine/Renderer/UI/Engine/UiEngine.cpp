@@ -94,6 +94,19 @@ namespace kc::engine {
         if (initialized_) renderer_->uploadElementStyles(data, firstElement, count);
     }
 
+    uint32_t UiEngine::createUiTexture(const void* rgba, uint32_t width, uint32_t height) {
+        if (!initialized_ || !renderer_) return 0xFFFFFFFFu;
+        return renderer_->createUiTexture(rgba, width, height);
+    }
+
+    bool UiEngine::updateUiTexture(uint32_t index, const void* rgba, uint32_t width, uint32_t height) {
+        return initialized_ && renderer_ && renderer_->updateUiTexture(index, rgba, width, height);
+    }
+
+    void UiEngine::releaseUiTexture(uint32_t index) {
+        if (initialized_ && renderer_) renderer_->releaseUiTexture(index);
+    }
+
     // ---- Style System ----
 
     uint32_t UiEngine::registerStyle(const UiStyle& style) {

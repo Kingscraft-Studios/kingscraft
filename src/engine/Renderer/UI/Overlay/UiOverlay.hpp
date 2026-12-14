@@ -4,11 +4,9 @@ namespace kc::engine {
 
     class UiWrapper;
 
-    // Screen-attached overlay. The owning screen drives the lifecycle:
-    // init()/cleanup(), per-frame tick()/render(), and resize() on window size
-    // changes. Overlays only add their element groups to the shared UiWrapper,
-    // which the renderer composites every frame, so they overlap the screen's
-    // own UI instead of replacing it.
+    // Screen-attached overlay. The owning screen drives the lifecycle and adds
+    // its elements to the shared UiWrapper. Registered elements are resized by
+    // UiWrapper alongside screen-owned elements, including stacked overlays.
     class UiOverlay {
     public:
         virtual ~UiOverlay() = default;
@@ -18,7 +16,6 @@ namespace kc::engine {
 
         virtual void tick(UiWrapper& ui, double dt) {}
         virtual void render(UiWrapper& ui, double dt) {}
-        virtual void resize(float screenW, float screenH) {}
     };
 
 } // namespace kc::engine

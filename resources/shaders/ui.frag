@@ -12,6 +12,7 @@ layout(location = 2) flat in vec4 inColor2;
 layout(location = 3) flat in vec4 inParams;
 
 layout(set = 0, binding = 1) uniform sampler2D fontAtlas;
+layout(set = 0, binding = 4) uniform sampler2DArray uiTextures;
 layout(set = 1, binding = 0) uniform sampler2DArray blockTextures;
 
 layout(location = 0) out vec4 outColor;
@@ -19,10 +20,14 @@ layout(location = 0) out vec4 outColor;
 void main() {
     float mode = inParams.x;
 
+    // UiTexture (-6): sample from directly-uploaded UI texture array using inParams.y as layer
+    if (mode < -5.5) {
+        int layer = int(inParams.y + 0.5);
+        outColor = texture(uiTextures, vec3(inUv, float(layer)));
     // Texture (-5): sample from block texture array using inParams.y as layer
-    if (mode < -4.5) {
-        int layer = int(inParams.y);
-        outColor = texture(blockTextures, vec3(inUv, layer));
+    } else if (mode < -4.5) {
+        int layer = int(inParams.y + 0.5);
+        outColor = texture(blockTextures, vec3(inUv, float(layer)));
 
     // RoundedRect (-4): SDF-based rounded rect with optional border
     } else if (mode < -3.5) {

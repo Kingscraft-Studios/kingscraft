@@ -25,12 +25,7 @@ namespace kc::engine {
         void show(UiWrapper& ui);
         void hide(UiWrapper& ui);
 
-        void resize(float screenW, float screenH) override;
-
     private:
-        float screenW_ = 0.0f;
-        float screenH_ = 0.0f;
-
         UiGroup group_;
         UiRect tint_;
         UiRect buttonBg_;

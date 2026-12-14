@@ -1,7 +1,7 @@
 #include "watchdog/Watchdog.hpp"
 #include "common/StringUtils.hpp"
 
-#include "watchdog/GameEngineProcess.hpp"
+#include "watchdog/EngineProcess.hpp"
 #include "common/IPC/KCLinkMessage.hpp"
 #include "common/IPC/Messages/ControlMessages.hpp"
 #include "common/IPC/Messages/LogMessage.hpp"
@@ -46,7 +46,7 @@ namespace kc::watchdog {
     }
 
     void Watchdog::onProcessExit(Context& context) {
-        context.exitCode = GameEngineProcess::waitForExit(context.process);
+        context.exitCode = EngineProcess::waitForExit(context.process);
 
         if (!context.connectionAccepted) {
             WatchdogLog::error("Game Engine exited before connecting.");

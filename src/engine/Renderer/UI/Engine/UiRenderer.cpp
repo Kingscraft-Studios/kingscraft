@@ -9,15 +9,14 @@
 
 #include "engine/Renderer/UI/Engine/UiRenderer.hpp"
 
+#include <algorithm>
 #include <cstddef>
-#include <iostream>
+#include <cstring>
 #include <stdexcept>
-#include <bits/this_thread_sleep.h>
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "engine/Bus/MessageBus.hpp"
+#include "engine/Renderer/Texture/TextureUpload.hpp"
 #include "engine/Threads/Engine.hpp"
-#include "engine/Threads/RenderThread.hpp"
 
 namespace kc::engine {
 
@@ -51,6 +50,7 @@ namespace kc::engine {
             }
             slot.clear();
         }
+        for (auto& slot : retiredUiTextures_) slot.clear();
         uiPipeline_.reset();
         pipelineLayout_.reset();
         uiDescriptorSetLayout_.reset();
@@ -58,6 +58,12 @@ namespace kc::engine {
         stylePoolBuffer_.reset();
         elementStylesBuffer_.reset();
         uniformBuffer_.reset();
+        uiTextureSampler_.reset();
+        uiTextureView_.reset();
+        uiTextureImage_.reset();
+        uiTextureSlots_.clear();
+        freeUiTextureSlots_.clear();
+        uiTexturesDirty_ = false;
         targetRenderPass_ = VK_NULL_HANDLE;
         initialized_ = false;
     }
@@ -79,6 +85,25 @@ namespace kc::engine {
             rp.layout.reset();
         }
         retiredPipelines_[frameIndex].clear();
+        retiredUiTextures_[frameIndex].clear();
+
+        {
+            std::lock_guard<std::mutex> lock(uiTextureMutex_);
+            if (!pendingUiTextureUploads_.empty()) {
+                for (auto& up : pendingUiTextureUploads_) {
+                    if (up.slot < uiTextureSlots_.size() && uiTextureSlots_[up.slot].allocated) {
+                        uiTextureSlots_[up.slot].pixels = std::move(up.pixels);
+                    }
+                }
+                pendingUiTextureUploads_.clear();
+                uiTexturesDirty_ = true;
+            }
+            if (uiTexturesDirty_) {
+                rebuildUiTextureArray();
+                uiTexturesDirty_ = false;
+                uiDescDirtyMask_ |= (1u << MAX_FRAMES_IN_FLIGHT) - 1;
+            }
+        }
 
         if (!uiPipeline_) {
             createPipeline();
@@ -145,7 +170,7 @@ namespace kc::engine {
     }
 
     void UiRenderer::createDescriptorSetLayouts() {
-        std::vector<VkDescriptorSetLayoutBinding> uiBindings(4);
+        std::vector<VkDescriptorSetLayoutBinding> uiBindings(5);
         uiBindings[0].binding = 0;
         uiBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         uiBindings[0].descriptorCount = 1;
@@ -166,12 +191,18 @@ namespace kc::engine {
         uiBindings[3].descriptorCount = 1;
         uiBindings[3].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
 
+        // Direct-upload UI textures (RGBA data provided by caller), sampled by RenderMode::UiTexture.
+        uiBindings[4].binding = 4;
+        uiBindings[4].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        uiBindings[4].descriptorCount = 1;
+        uiBindings[4].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+
         uiDescriptorSetLayout_ = DescriptorSetLayout::adopt(
             device_, descriptorManager_.createLayout(uiBindings));
     }
 
     void UiRenderer::createDescriptorPools() {
-        std::vector<VkDescriptorPoolSize> uiPoolSizes(4);
+        std::vector<VkDescriptorPoolSize> uiPoolSizes(5);
         uiPoolSizes[0].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         uiPoolSizes[0].descriptorCount = MAX_FRAMES_IN_FLIGHT;
         uiPoolSizes[1].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -180,6 +211,8 @@ namespace kc::engine {
         uiPoolSizes[2].descriptorCount = MAX_FRAMES_IN_FLIGHT;
         uiPoolSizes[3].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         uiPoolSizes[3].descriptorCount = MAX_FRAMES_IN_FLIGHT;
+        uiPoolSizes[4].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        uiPoolSizes[4].descriptorCount = MAX_FRAMES_IN_FLIGHT;
 
         uiDescriptorPool_ = DescriptorPool::adopt(
             device_, descriptorManager_.createPool(uiPoolSizes, MAX_FRAMES_IN_FLIGHT));
@@ -279,7 +312,165 @@ namespace kc::engine {
         uniformBuffer_->write(&proj, 0, sizeof(glm::mat4));
     }
 
+    void UiRenderer::ensureUiTextureResources() {
+        if (uiTextureSampler_ && uiTextureView_ && uiTextureImage_) return;
+
+        // Ensure at least slot 0 exists as a transparent fallback.
+        {
+            std::lock_guard<std::mutex> lock(uiTextureMutex_);
+            if (uiTextureSlots_.empty()) {
+                UiTextureSlot fallback;
+                fallback.allocated = true;
+                fallback.pixels.assign(static_cast<size_t>(UI_TEXTURE_SIZE) * UI_TEXTURE_SIZE * 4, 0);
+                uiTextureSlots_.push_back(std::move(fallback));
+                uiTexturesDirty_ = true;
+            }
+            if (!pendingUiTextureUploads_.empty()) {
+                for (auto& up : pendingUiTextureUploads_) {
+                    if (up.slot < uiTextureSlots_.size() && uiTextureSlots_[up.slot].allocated) {
+                        uiTextureSlots_[up.slot].pixels = std::move(up.pixels);
+                    }
+                }
+                pendingUiTextureUploads_.clear();
+                uiTexturesDirty_ = true;
+            }
+            if (uiTexturesDirty_ || !uiTextureImage_) {
+                rebuildUiTextureArray();
+                uiTexturesDirty_ = false;
+            }
+        }
+        uiDescDirtyMask_ |= (1u << MAX_FRAMES_IN_FLIGHT) - 1;
+    }
+
+    void UiRenderer::rebuildUiTextureArray() {
+        const uint32_t layerCount = static_cast<uint32_t>(std::max<size_t>(1, uiTextureSlots_.size()));
+        std::vector<TextureUploadLayer> layers;
+        layers.reserve(layerCount);
+
+        std::vector<unsigned char> fallback(static_cast<size_t>(UI_TEXTURE_SIZE) * UI_TEXTURE_SIZE * 4, 0);
+        for (uint32_t i = 0; i < layerCount; ++i) {
+            // Keep upload pointers tied to the slot vectors. A conditional
+            // between the vector entry and a temporary UiTextureSlot would
+            // copy the entry, leaving TextureUploadLayer with a dangling pointer.
+            const UiTextureSlot& slot = uiTextureSlots_[i];
+            const auto* pixels = (!slot.pixels.empty()) ? slot.pixels.data() : fallback.data();
+            layers.push_back(TextureUploadLayer{pixels, static_cast<VkDeviceSize>(UI_TEXTURE_SIZE) * UI_TEXTURE_SIZE * 4});
+        }
+
+        TextureUploadInfo info{};
+        info.width = UI_TEXTURE_SIZE;
+        info.height = UI_TEXTURE_SIZE;
+        info.mipLevels = 1;
+        info.format = VK_FORMAT_R8G8B8A8_SRGB;
+
+        auto newImage = uploadTexture(device_, info, layers);
+        auto newView = std::make_unique<ImageView>(
+            device_, newImage->getHandle(), info.format, VK_IMAGE_ASPECT_COLOR_BIT,
+            1, 0, VK_IMAGE_VIEW_TYPE_2D_ARRAY, layerCount);
+        if (!uiTextureSampler_) {
+            VkSamplerCreateInfo samplerInfo{};
+            samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+            samplerInfo.magFilter = VK_FILTER_NEAREST;
+            samplerInfo.minFilter = VK_FILTER_NEAREST;
+            samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+            samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+            samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+            samplerInfo.anisotropyEnable = VK_FALSE;
+            samplerInfo.maxAnisotropy = 1.0f;
+            samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+            samplerInfo.unnormalizedCoordinates = VK_FALSE;
+            samplerInfo.compareEnable = VK_FALSE;
+            samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+            uiTextureSampler_ = std::make_unique<Sampler>(device_, samplerInfo);
+        }
+
+        if (uiTextureImage_ || uiTextureView_) {
+            retiredUiTextures_[currentFrameIndex_].push_back(RetiredUiTexture{std::move(uiTextureImage_), std::move(uiTextureView_)});
+        }
+        uiTextureImage_ = std::move(newImage);
+        uiTextureView_ = std::move(newView);
+        uiTextureLayerCount_ = layerCount;
+    }
+
+    uint32_t UiRenderer::createUiTexture(const void* rgbaData, uint32_t width, uint32_t height) {
+        // Can be called from game thread. We only queue pixel data here; Vulkan upload
+        // happens on the render thread during render().
+        std::vector<unsigned char> pixels(static_cast<size_t>(UI_TEXTURE_SIZE) * UI_TEXTURE_SIZE * 4, 0);
+        const auto* rgba = static_cast<const unsigned char*>(rgbaData);
+        if (rgba && width > 0 && height > 0) {
+            // Nearest-neighbor resize into fixed UI icon size.
+            for (uint32_t y = 0; y < UI_TEXTURE_SIZE; ++y) {
+                uint32_t sy = std::min(height - 1, (y * height) / UI_TEXTURE_SIZE);
+                for (uint32_t x = 0; x < UI_TEXTURE_SIZE; ++x) {
+                    uint32_t sx = std::min(width - 1, (x * width) / UI_TEXTURE_SIZE);
+                    const size_t src = (static_cast<size_t>(sy) * width + sx) * 4;
+                    const size_t dst = (static_cast<size_t>(y) * UI_TEXTURE_SIZE + x) * 4;
+                    std::memcpy(&pixels[dst], rgba + src, 4);
+                }
+            }
+        }
+
+        std::lock_guard<std::mutex> lock(uiTextureMutex_);
+        uint32_t slot = 0;
+        if (!freeUiTextureSlots_.empty()) {
+            slot = freeUiTextureSlots_.back();
+            freeUiTextureSlots_.pop_back();
+        } else {
+            if (uiTextureSlots_.size() >= MAX_UI_TEXTURES) return 0xFFFFFFFFu;
+            UiTextureSlot s;
+            s.allocated = false;
+            s.pixels.assign(static_cast<size_t>(UI_TEXTURE_SIZE) * UI_TEXTURE_SIZE * 4, 0);
+            uiTextureSlots_.push_back(std::move(s));
+            slot = static_cast<uint32_t>(uiTextureSlots_.size() - 1);
+        }
+        if (slot >= uiTextureSlots_.size()) return 0xFFFFFFFFu;
+        uiTextureSlots_[slot].allocated = true;
+        // Keep a transparent placeholder until render thread applies the upload.
+        if (uiTextureSlots_[slot].pixels.empty())
+            uiTextureSlots_[slot].pixels.assign(static_cast<size_t>(UI_TEXTURE_SIZE) * UI_TEXTURE_SIZE * 4, 0);
+        pendingUiTextureUploads_.push_back(PendingUiTextureUpload{slot, std::move(pixels)});
+        uiTexturesDirty_ = true;
+        return slot;
+    }
+
+    bool UiRenderer::updateUiTexture(uint32_t index, const void* rgbaData, uint32_t width, uint32_t height) {
+        const auto* rgba = static_cast<const unsigned char*>(rgbaData);
+        if (!rgba || width == 0 || height == 0) return false;
+        std::vector<unsigned char> pixels(static_cast<size_t>(UI_TEXTURE_SIZE) * UI_TEXTURE_SIZE * 4);
+        for (uint32_t y = 0; y < UI_TEXTURE_SIZE; ++y) {
+            const uint32_t sy = std::min(height - 1, (y * height) / UI_TEXTURE_SIZE);
+            for (uint32_t x = 0; x < UI_TEXTURE_SIZE; ++x) {
+                const uint32_t sx = std::min(width - 1, (x * width) / UI_TEXTURE_SIZE);
+                const size_t src = (static_cast<size_t>(sy) * width + sx) * 4;
+                const size_t dst = (static_cast<size_t>(y) * UI_TEXTURE_SIZE + x) * 4;
+                std::memcpy(&pixels[dst], rgba + src, 4);
+            }
+        }
+        std::lock_guard<std::mutex> lock(uiTextureMutex_);
+        if (index == 0 || index >= uiTextureSlots_.size() || !uiTextureSlots_[index].allocated) return false;
+        pendingUiTextureUploads_.push_back(PendingUiTextureUpload{index, std::move(pixels)});
+        uiTexturesDirty_ = true;
+        return true;
+    }
+
+    void UiRenderer::releaseUiTexture(uint32_t index) {
+        std::lock_guard<std::mutex> lock(uiTextureMutex_);
+        if (index == 0 || index >= uiTextureSlots_.size()) return;
+        if (!uiTextureSlots_[index].allocated) return;
+        uiTextureSlots_[index].allocated = false;
+        uiTextureSlots_[index].pixels.assign(static_cast<size_t>(UI_TEXTURE_SIZE) * UI_TEXTURE_SIZE * 4, 0);
+        // Drop any pending upload for this slot.
+        for (auto it = pendingUiTextureUploads_.begin(); it != pendingUiTextureUploads_.end(); ) {
+            if (it->slot == index) it = pendingUiTextureUploads_.erase(it);
+            else ++it;
+        }
+        freeUiTextureSlots_.push_back(index);
+        uiTexturesDirty_ = true;
+    }
+
     void UiRenderer::updateUiDescriptorSet(uint32_t frameIndex) {
+        ensureUiTextureResources();
+
         // Allocate SSBOs lazily on first descriptor update
         if (!stylePoolBuffer_) {
             stylePoolBuffer_ = std::make_unique<Buffer>(
@@ -346,15 +537,30 @@ namespace kc::engine {
         elemWrite.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         elemWrite.pBufferInfo = &elementStylesInfo_;
 
+        // Write direct UI texture array binding (4)
+        VkDescriptorImageInfo uiTexImageInfo{};
+        uiTexImageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        uiTexImageInfo.imageView = uiTextureView_ ? uiTextureView_->getHandle() : VK_NULL_HANDLE;
+        uiTexImageInfo.sampler = uiTextureSampler_ ? uiTextureSampler_->getHandle() : VK_NULL_HANDLE;
+
+        VkWriteDescriptorSet uiTexWrite{};
+        uiTexWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        uiTexWrite.dstSet = uiDescriptorSets_[frameIndex];
+        uiTexWrite.dstBinding = 4;
+        uiTexWrite.descriptorCount = 1;
+        uiTexWrite.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        uiTexWrite.pImageInfo = &uiTexImageInfo;
+
         // Collect all writes. Block textures are not written here: the UI binds
         // TextureCacheManager's block-texture set as set 1.
-        VkWriteDescriptorSet writes[4];
+        VkWriteDescriptorSet writes[5];
         uint32_t writeCount = 0;
         writes[writeCount++] = uboWrite;
+        if (atlasView_ != VK_NULL_HANDLE) writes[writeCount++] = fontWrite;
         writes[writeCount++] = poolWrite;
         writes[writeCount++] = elemWrite;
-        if (atlasView_ != VK_NULL_HANDLE) {
-            writes[writeCount++] = fontWrite;
+        if (uiTexImageInfo.imageView != VK_NULL_HANDLE && uiTexImageInfo.sampler != VK_NULL_HANDLE) {
+            writes[writeCount++] = uiTexWrite;
         }
 
         descriptorManager_.updateDescriptorSets(

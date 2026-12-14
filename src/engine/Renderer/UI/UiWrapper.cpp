@@ -32,15 +32,20 @@ namespace kc::engine {
                 [this](uint32_t slot) { releaseStyle(slot); },
                 [this](uint32_t slot, const UiStyle& style) { updateStyle(slot, style); });
         }
+        if (!textureRegistry_) {
+            textureRegistry_ = std::make_shared<UiTextureRegistry>(
+                [this](uint32_t slot) { releaseUiTexture(slot); });
+        }
 
         initialized_ = true;
     }
 
     void UiWrapper::shutdown() {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
-        // Drop the registry first: handles that outlive the UI then expire
+        // Drop registries first: handles that outlive the UI then expire
         // instead of calling back into a torn-down engine.
         styleRegistry_.reset();
+        textureRegistry_.reset();
         if (!initialized_) return;
         elements_.clear();
         engine_->shutdown();
@@ -185,6 +190,9 @@ namespace kc::engine {
 
     void UiWrapper::addElement(UiElement* element) {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        // New screen and overlay elements join the current layout immediately;
+        // future resize events will update them through resize() as usual.
+        element->updateLayout(static_cast<float>(width_), static_cast<float>(height_));
         uint32_t id = engine_->allocateElementId();
         element->setElementId(id);
         engine_->setElementStyle(id, element->getStyleIndex());
@@ -251,6 +259,25 @@ namespace kc::engine {
     void UiWrapper::updateStylePool() {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
         if (engine_) engine_->updateStylePool();
+    }
+
+    UiTextureHandle UiWrapper::createUiTexture(const void* rgba, uint32_t width, uint32_t height) {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        if (!engine_ || !textureRegistry_) return {};
+        const uint32_t slot = engine_->createUiTexture(rgba, width, height);
+        if (slot == 0xFFFFFFFFu) return {};
+        return UiTextureHandle(textureRegistry_, slot);
+    }
+
+    bool UiWrapper::updateUiTexture(const UiTextureHandle& handle, const void* rgba, uint32_t width, uint32_t height) {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        if (!engine_ || !handle.valid()) return false;
+        return engine_->updateUiTexture(handle.index(), rgba, width, height);
+    }
+
+    void UiWrapper::releaseUiTexture(uint32_t index) {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        if (engine_) engine_->releaseUiTexture(index);
     }
 
     void UiWrapper::setDebugMode(bool on) {

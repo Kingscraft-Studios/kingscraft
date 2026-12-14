@@ -2,13 +2,15 @@
 
 #include "engine/Renderer/UI/Overlay/UiOverlay.hpp"
 #include "engine/Renderer/UI/Engine/UiStyleHandle.hpp"
+#include "engine/Renderer/UI/Engine/UiTextureHandle.hpp"
 #include "engine/Renderer/UI/Elements/UiRect.hpp"
 #include "engine/Renderer/UI/Elements/UiTextBlock.hpp"
 #include "engine/Renderer/UI/Elements/UiImage.hpp"
 #include "engine/Renderer/UI/Elements/UiGroup.hpp"
 #include <atomic>
+#include <cstdint>
 
-namespace kc::engine { class Item; }
+namespace kc::engine { class Item; class BlockItem; }
 
 namespace kc::engine {
 
@@ -27,26 +29,31 @@ namespace kc::engine {
         void init(UiWrapper& ui, float screenW, float screenH) override;
         void cleanup(UiWrapper& ui) override;
 
-        void resize(float screenW, float screenH) override;
         void selectSlot(UiWrapper& ui, int index);
-        int getSelectedSlot() const { return selectedSlot_.load(std::memory_order_relaxed); }
+        void setSlot(UiWrapper& ui, int index, const Item* item);
+        int getSelectedSlot() const { return selectedSlot_.load(std::memory_order_acquire); }
 
         // Slots hold items, not blocks. Callers that need a block (placement,
         // block icons) narrow to BlockItem themselves.
         const Item* getSlotItem(int slot) const;
 
     private:
-        void assignDefaultItems();
+        struct SlotIconCache {
+            const Item* item = nullptr;
+            uint64_t blockId = 0; // valid for BlockItem icons
+            bool resolved = false;
+            UiTextureHandle texture;
+        };
 
-        float totalWidth() const {
-            return SLOT_COUNT * SLOT_SIZE + (SLOT_COUNT - 1) * SLOT_GAP;
-        }
+        void assignDefaultItems();
+        void layoutElements(float screenW, float screenH);
+        void ensureIconsResolved(UiWrapper& ui);
+        UiStyle resolveItemIconStyle(UiWrapper& ui, int slot, const Item* item);
+        UiStyle resolveBlockItemIcon(UiWrapper& ui, int slot, const BlockItem& item);
+        UiStyle resolveGenericItemIcon(const Item& item); // stub for non-block items
 
         UiGroup group_;
         std::atomic<int> selectedSlot_{0};
-        float screenW_ = 0.0f;
-        float screenH_ = 0.0f;
-
         UiRect bg_;
         UiRect selection_;
         UiRect slots_[SLOT_COUNT];
@@ -54,6 +61,8 @@ namespace kc::engine {
         UiTextBlock slotNumbers_[SLOT_COUNT];
 
         const Item* slotItems_[SLOT_COUNT] = {};
+        SlotIconCache iconCache_[SLOT_COUNT];
+        bool iconsDirty_ = true;
 
         UiStyleHandle bgStyle_;
         UiStyleHandle slotStyle_;

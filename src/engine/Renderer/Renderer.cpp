@@ -18,7 +18,7 @@ namespace kc::engine {
     Renderer::Renderer() {
         uiSystem->init(device, *descriptorManager_, *textureCacheManager_, renderEngine->getExtent());
 
-        VkExtent2D extent = Runtime::get().inputThread->getExtent().toVKExtent();
+        VkExtent2D extent = renderEngine->getExtent();
         postProcessor_ = std::make_unique<PostProcessing>();
         auto bloom = std::make_unique<Bloom>(device, extent, renderEngine->getWorldRenderPass(), *descriptorManager_);
         postProcessor_->addEffect(std::move(bloom));
@@ -53,7 +53,13 @@ namespace kc::engine {
             });
 
             recreateSwapChain();
-            uiSystem->resize(currentExtent.width, currentExtent.height);
+            // recreateSwapChain() reads the latest framebuffer size itself. The
+            // size captured above can be stale if the window changes while the
+            // swapchain is being rebuilt; keep the UI projection/layout tied to
+            // the extent the new swapchain actually selected.
+            const VkExtent2D swapchainExtent = renderEngine->getExtent();
+            uiSystem->resize(static_cast<int>(swapchainExtent.width),
+                             static_cast<int>(swapchainExtent.height));
             resumeRenderer();
         }
 
@@ -161,8 +167,8 @@ namespace kc::engine {
         if (!renderEngine->beginFrame()) {
             gpuMetrics_.skippedFrames++;
             recreateSwapChain();
-            auto newExtent = Runtime::get().inputThread->getExtent();
-            uiSystem->resize(newExtent.width, newExtent.height);
+            auto newExtent = renderEngine->getExtent();
+            uiSystem->resize(static_cast<int>(newExtent.width), static_cast<int>(newExtent.height));
             return;
         }
         // beginFrame() does more than wait (query readback, staging advance,
@@ -252,8 +258,8 @@ namespace kc::engine {
                 Runtime::get().inputThread->resetWindowResizedFlag();
             });
             recreateSwapChain();
-            auto newExtent = Runtime::get().inputThread->getExtent();
-            uiSystem->resize(newExtent.width, newExtent.height);
+            auto newExtent = renderEngine->getExtent();
+            uiSystem->resize(static_cast<int>(newExtent.width), static_cast<int>(newExtent.height));
         }
         cpuSubmitMs_ = (TimeUtil::uptimeSeconds() - submitStart) * 1000.0;
 

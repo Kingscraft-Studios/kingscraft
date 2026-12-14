@@ -2,7 +2,7 @@
 #include "common/StringUtils.hpp"
 #include "common/Versions.hpp"
 #include "engine/Core/Config/Constants.hpp"
-#include "watchdog/GameEngineProcess.hpp"
+#include "watchdog/EngineProcess.hpp"
 #include "common/Platform/Ipc.hpp"
 #include "watchdog/Watchdog.hpp"
 #include "watchdog/WatchdogLog.hpp"
@@ -32,7 +32,7 @@ namespace kc::watchdog {
         WatchdogLog::info("Starting Game Engine...");
         common::platform::ProcessId process = common::platform::invalidProcessId;
         try {
-            process = GameEngineProcess::start(WatchdogLog::startTime());
+            process = EngineProcess::start(WatchdogLog::startTime());
         } catch (const std::exception& error) {
             WatchdogLog::error(StringUtils::build("Could not start Game Engine: {}", error.what()));
             server.stop();
@@ -46,7 +46,7 @@ namespace kc::watchdog {
             exitCode = watchdog.run(server, process);
         } catch (const std::exception& error) {
             WatchdogLog::error(StringUtils::build("Watchdog failure: {}", error.what()));
-            GameEngineProcess::terminateAndWait(process);
+            EngineProcess::terminateAndWait(process);
             exitCode = 1;
         }
 

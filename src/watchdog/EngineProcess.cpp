@@ -1,4 +1,4 @@
-#include "watchdog/GameEngineProcess.hpp"
+#include "watchdog/EngineProcess.hpp"
 #include "common/StringUtils.hpp"
 
 #include "common/Platform/Ipc.hpp"
@@ -19,7 +19,7 @@ namespace kc::watchdog {
         }
     }
 
-    common::platform::ProcessId GameEngineProcess::start(std::int64_t uptimeOriginNs) {
+    common::platform::ProcessId EngineProcess::start(std::int64_t uptimeOriginNs) {
         const std::string executable = common::platform::currentExecutablePath();
         if (executable.empty()) {
             throw std::runtime_error("Could not locate the running executable");
@@ -35,7 +35,7 @@ namespace kc::watchdog {
         return common::platform::spawn(executable, arguments);
     }
 
-    int GameEngineProcess::waitForExit(common::platform::ProcessId process) {
+    int EngineProcess::waitForExit(common::platform::ProcessId process) {
         try {
             return common::platform::waitForExit(process);
         } catch (const std::system_error& error) {
@@ -44,11 +44,11 @@ namespace kc::watchdog {
         }
     }
 
-    bool GameEngineProcess::tryWaitForExit(common::platform::ProcessId process, int& exitCode) {
+    bool EngineProcess::tryWaitForExit(common::platform::ProcessId process, int& exitCode) {
         return common::platform::tryWaitForExit(process, exitCode);
     }
 
-    int GameEngineProcess::terminateAndWait(common::platform::ProcessId process) {
+    int EngineProcess::terminateAndWait(common::platform::ProcessId process) {
         try {
             return common::platform::terminateAndWait(process);
         } catch (const std::system_error& error) {
