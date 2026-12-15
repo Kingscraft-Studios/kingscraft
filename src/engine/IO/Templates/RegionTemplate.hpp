@@ -164,10 +164,9 @@ namespace kc::engine {
             for (const auto& [k, p] : pending_) if (!p.empty()) keys.push_back(k);
             std::sort(keys.begin(), keys.end());
             keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
-            bool ok = true;
-            for (uint64_t k : keys) if (!flushRegion(k)) ok = false;
-            logStorageStatsLocked();
-            return ok;
+            bool success = true;
+            for (uint64_t k : keys) if (!flushRegion(k)) success = false;
+            return success;
         }
 
     private:
@@ -460,33 +459,6 @@ namespace kc::engine {
                     break;
                 }
                 states_.erase(it);
-            }
-        }
-
-        void logStorageStatsLocked() {
-            std::size_t physical = 0, live = 0;
-            int regions = 0;
-            for (auto& [k, s] : states_) {
-                if (!s.loaded || !s.headerOk) continue;
-                ++regions;
-                const std::string path = builtPath(regionXOfKey(k), regionZOfKey(k));
-                std::size_t fs = fileSize(path);
-                physical += fs;
-                std::size_t l = kcr::REGION_DATA_OFFSET;
-                for (const auto& e : s.dir) if (e.flags & kcr::FLAG_PRESENT) l += e.size;
-                live += l;
-            }
-            if (physical > 0 && physical > live) {
-                LogUtils::info(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR regions: {} physical={} live={} garbage={}", regions,
-                                        static_cast<unsigned long long>(physical),
-                                        static_cast<unsigned long long>(live),
-                                        static_cast<unsigned long long>(physical - live)));
-            } else if (regions > 0) {
-                LogUtils::info(ThreadName::Engine,
-                    "Regions", StringUtils::build("KCR regions: {} physical={} live={}", regions,
-                                        static_cast<unsigned long long>(physical),
-                                        static_cast<unsigned long long>(live)));
             }
         }
     };

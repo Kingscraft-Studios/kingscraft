@@ -17,6 +17,12 @@ namespace kc::engine {
     static constexpr float DDA_SAMPLE_OFFSET = 0.001f;
     static constexpr int OCCLUSION_GRID_SLACK = 2;   // extra columns past farPlane
 
+    static uint64_t mixOcclusionHash(uint64_t hash, uint64_t value) {
+        // Order-dependent boost-style mix: swapping two chunk generations must
+        // not accidentally produce the same fingerprint.
+        return hash ^ (value + 0x9e3779b97f4a7c15ull + (hash << 6) + (hash >> 2));
+    }
+
     // DDA traversal of a single ray through chunk columns on the XZ plane.
     // Marks every column the ray passes through as "reached".
     // Stops when terrain heightmap blocks the ray.
@@ -114,7 +120,8 @@ namespace kc::engine {
     void TerrainRenderer::computeFrustumVisibleChunks(
         const glm::vec3& cameraPos, const glm::mat4& viewProj,
         float cs, ChunkLookupFn lookupFn, void* lookupContext,
-        const std::vector<Chunk*>& chunks, uint64_t mutationGen) {
+        const std::vector<Chunk*>& chunks, uint64_t mutationGen,
+        ChunkOcclusionGenFn occlusionGenFn, void* occlusionContext) {
         auto& settings = RendererSettings::get();
 
         // Cache inverse viewProj — only recompute when viewProj changes.
@@ -125,18 +132,43 @@ namespace kc::engine {
             invVPCacheValid_ = true;
         }
 
-        // Temporal cache: with identical camera position, view-projection and
-        // world data, a recompute would reproduce the current reach stamps
-        // exactly, so skip the ray pass and keep the previous frame's result.
+        int camGx = static_cast<int>(std::floor(cameraPos.x / cs));
+        int camGz = static_cast<int>(std::floor(cameraPos.z / cs));
+
+        const float maxDist = settings.farPlane;
+        const int r = static_cast<int>(std::ceil(maxDist / cs)) + OCCLUSION_GRID_SLACK;
+        const int side = 2 * r + 1;
+
+        // Fingerprint only what the ray pass actually reads: the loaded chunk set
+        // and the per-column OCEAN_FLOOR generation of chunks inside the grid.
+        // An edit in an unloaded/far column, or one that does not move the solid
+        // top, leaves this unchanged and keeps the cached reach stamps valid.
+        uint64_t occlusionFingerprint = 0xcbf29ce484222325ull;
+        for (const Chunk* chunk : chunks) {
+            if (!chunk) continue;
+            const glm::ivec2 gp = chunk->getGridPos();
+            occlusionFingerprint = mixOcclusionHash(occlusionFingerprint, static_cast<uint64_t>(gp.x));
+            occlusionFingerprint = mixOcclusionHash(occlusionFingerprint, static_cast<uint64_t>(gp.y));
+            if (occlusionGenFn) {
+                const int dx = gp.x - camGx;
+                const int dz = gp.y - camGz;
+                if (dx >= -r && dx <= r && dz >= -r && dz <= r) {
+                    occlusionFingerprint = mixOcclusionHash(
+                        occlusionFingerprint,
+                        occlusionGenFn(gp.x, gp.y, occlusionContext));
+                }
+            }
+        }
+        if (!occlusionGenFn)
+            occlusionFingerprint = mixOcclusionHash(occlusionFingerprint, mutationGen);
+
+        // Temporal cache: same camera/view, same chunk set, same occlusion state.
         if (occlCacheValid_ && !viewProjChanged &&
             cameraPos == lastOcclCamPos_ &&
-            mutationGen == lastMutationGen_ &&
+            occlusionFingerprint == lastOcclusionFingerprint_ &&
             chunks.size() == lastChunkCount_) {
             return;
         }
-
-        int camGx = static_cast<int>(std::floor(cameraPos.x / cs));
-        int camGz = static_cast<int>(std::floor(cameraPos.z / cs));
 
         // Underground detection.
         // Note: this tests "below highest terrain", not truly underground.
@@ -154,15 +186,10 @@ namespace kc::engine {
             }
         }
 
-        float maxDist = settings.farPlane;
-
         int gridW = settings.occlusionGridW;
         int gridH = settings.occlusionGridH;
 
-        // Dense column grid covering the whole ray domain around the camera.
-        int r = static_cast<int>(std::ceil(maxDist / cs)) + OCCLUSION_GRID_SLACK;
-        int side = 2 * r + 1;
-        size_t total = static_cast<size_t>(side) * side;
+        const size_t total = static_cast<size_t>(side) * side;
         if (gridSide_ != side) {
             colGrid_.assign(total, nullptr);
             reachStamp_.assign(total, 0);
@@ -181,7 +208,7 @@ namespace kc::engine {
 
         if (underground) {
             lastOcclCamPos_ = cameraPos;
-            lastMutationGen_ = mutationGen;
+            lastOcclusionFingerprint_ = occlusionFingerprint;
             lastChunkCount_ = chunks.size();
             occlCacheValid_ = true;
             return;     // Occlusion disabled underground — empty reach set
@@ -240,7 +267,7 @@ namespace kc::engine {
         }
 
         lastOcclCamPos_ = cameraPos;
-        lastMutationGen_ = mutationGen;
+        lastOcclusionFingerprint_ = occlusionFingerprint;
         lastChunkCount_ = chunks.size();
         occlCacheValid_ = true;
     }
@@ -253,7 +280,9 @@ namespace kc::engine {
                                   uint32_t* outVisibleChunks,
                                   uint32_t* outVisibleSubChunks,
                                   uint32_t* outOcclusionTested,
-                                  uint32_t* outOcclusionRemoved) {
+                                  uint32_t* outOcclusionRemoved,
+                                  ChunkOcclusionGenFn occlusionGenFn,
+                                  void* occlusionContext) {
 
         scene.camera.position = cameraPos;
         visibleBuf_.clear();
@@ -344,7 +373,8 @@ namespace kc::engine {
                 mutationGen = world->getMutationGen();
             }
 
-            computeFrustumVisibleChunks(cameraPos, viewProj, cs, lookupFn, lookupContext, chunks, mutationGen);
+            computeFrustumVisibleChunks(cameraPos, viewProj, cs, lookupFn, lookupContext,
+                                        chunks, mutationGen, occlusionGenFn, occlusionContext);
 
             int camGx = static_cast<int>(std::floor(cameraPos.x / cs));
             int camGz = static_cast<int>(std::floor(cameraPos.z / cs));

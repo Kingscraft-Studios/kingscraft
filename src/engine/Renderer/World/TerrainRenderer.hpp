@@ -11,6 +11,7 @@
 namespace kc::engine {
 
     using ChunkLookupFn = const Chunk* (*)(int gridX, int gridZ, void* context);
+    using ChunkOcclusionGenFn = uint64_t (*)(int gridX, int gridZ, void* context);
 
     class TerrainRenderer {
     public:
@@ -25,14 +26,17 @@ namespace kc::engine {
                     uint32_t* outVisibleChunks = nullptr,
                     uint32_t* outVisibleSubChunks = nullptr,
                     uint32_t* outOcclusionTested = nullptr,
-                    uint32_t* outOcclusionRemoved = nullptr);
+                    uint32_t* outOcclusionRemoved = nullptr,
+                     ChunkOcclusionGenFn occlusionGenFn = nullptr,
+                     void* occlusionContext = nullptr);
 
     private:
 
         void computeFrustumVisibleChunks(
             const glm::vec3& cameraPos, const glm::mat4& viewProj,
             float cs, ChunkLookupFn lookupFn, void* lookupContext,
-            const std::vector<Chunk*>& chunks, uint64_t mutationGen);
+            const std::vector<Chunk*>& chunks, uint64_t mutationGen,
+            ChunkOcclusionGenFn occlusionGenFn, void* occlusionContext);
 
         bool lastDisableTextures_ = false;
 
@@ -59,12 +63,12 @@ namespace kc::engine {
         int gridSide_ = 0;      // 2*r+1 (0 = not built yet)
         int gridR_ = 0;         // coverage radius, in columns
 
-        // Temporal cache: the reach stamps are only valid for the exact inputs
-        // that produced them. Reuse the previous frame's stamps when the camera
-        // position, view-projection and world block-data fingerprint are all
-        // unchanged — the result is then provably identical.
+        // Temporal cache: the reach stamps are only valid for the camera/view and
+        // for the occlusion heightmap state of loaded chunks inside the ray grid.
+        // The fingerprint combines per-chunk OCEAN_FLOOR generations plus the
+        // loaded chunk set, so an unrelated edit does not force a full ray pass.
         glm::vec3 lastOcclCamPos_{};
-        uint64_t lastMutationGen_ = 0;
+        uint64_t lastOcclusionFingerprint_ = 0;
         size_t lastChunkCount_ = 0;
         bool occlCacheValid_ = false;
 

@@ -264,8 +264,14 @@ namespace kc::engine {
 
         const uint64_t previousEncoded = getBlock(worldX, worldY, worldZ);
         const uint64_t currentEncoded = block.getEncodedId();
+        // OCEAN_FLOOR is the only heightmap value the occlusion pass samples.
+        // Snapshot it before the edit so a change below the floor top (or a
+        // liquid-only edit) does not invalidate the whole occlusion cache.
+        const int previousFloorTop = chunk->getOceanFloorTopY(lx, lz);
+
         // Local Y, same as the read above -- see the note in getBlock().
         chunk->setBlock(Location(lx, worldY - minY_, lz), currentEncoded);
+        const int currentFloorTop = chunk->getOceanFloorTopY(lx, lz);
 
         // chunk->setBlock copy-on-writes to a fresh buffer; point the cache at
         // the same handle so cache and live chunk always share one grid.
@@ -273,6 +279,8 @@ namespace kc::engine {
             std::lock_guard<std::mutex> lock(cacheMutex_);
             blockCache_[makeChunkKey(gx, gz)] = chunk->getBlockGrid();
             unsavedChunks_.insert(makeChunkKey(gx, gz));
+            if (previousFloorTop != currentFloorTop)
+                ++occlusionGen_[makeChunkKey(gx, gz)];
         }
 
         if (lx == 0) queueGateRemesh(gx - 1, gz, 4);              // -X neighbor: re-cut its +X face
@@ -287,6 +295,12 @@ namespace kc::engine {
 
         mutationGen_.fetch_add(1, std::memory_order_relaxed);
         return true;
+    }
+
+    uint64_t World::getChunkOcclusionGen(int gridX, int gridZ) const {
+        std::lock_guard<std::mutex> lock(cacheMutex_);
+        auto it = occlusionGen_.find(makeChunkKey(gridX, gridZ));
+        return (it != occlusionGen_.end()) ? it->second : 0;
     }
 
     uint64_t World::getBlock(int worldX, int worldY, int worldZ) const {

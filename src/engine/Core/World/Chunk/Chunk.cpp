@@ -314,8 +314,8 @@ namespace kc::engine {
                 ChunkUploadData emptyData{};
                 emptyData.chunkKey = makeChunkKey(gridPos_.x, gridPos_.y);
 
-                MessageBus::Get().send(ThreadName::Renderer, [emptyData = std::move(emptyData)]() {
-                    Runtime::get().renderThread->getChunkUploader().upload(emptyData);
+                MessageBus::Get().send(ThreadName::Renderer, [emptyData = std::move(emptyData)]() mutable {
+                    Runtime::get().renderThread->getChunkUploader().upload(std::move(emptyData));
                 });
 
                 hasUploaded_ = false;
@@ -380,8 +380,8 @@ namespace kc::engine {
         uploadData.transparentVertices = std::move(combinedTransparentVerts);
         uploadData.transparentIndices = std::move(combinedTransparentIndices);
 
-        MessageBus::Get().send(ThreadName::Renderer, [uploadData = std::move(uploadData)]() {
-            Runtime::get().renderThread->getChunkUploader().upload(uploadData);
+        MessageBus::Get().send(ThreadName::Renderer, [uploadData = std::move(uploadData)]() mutable {
+            Runtime::get().renderThread->getChunkUploader().upload(std::move(uploadData));
         });
 
         lastMeshHash_ = hash;

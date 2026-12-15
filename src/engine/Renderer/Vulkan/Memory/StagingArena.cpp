@@ -1,14 +1,17 @@
 #include "engine/Renderer/Vulkan/Memory/StagingArena.hpp"
 #include "engine/Renderer/Vulkan/Memory/Buffer.hpp"
 #include "engine/Renderer/Vulkan/Core/Device.hpp"
-#include <cassert>
 
 namespace kc::engine {
 
     static constexpr int RECYCLE_DELAY = 2;
 
+    static VkDeviceSize align4(VkDeviceSize value) {
+        return (value + 3) & ~static_cast<VkDeviceSize>(3);
+    }
+
     StagingArena::StagingArena(Device& device, VkDeviceSize slotSize)
-        : device_(device), slotSize_(slotSize) {
+        : device_(device), slotSize_(align4(slotSize)) {
 
         buffer_ = std::make_unique<Buffer>(
             device_,
@@ -23,13 +26,22 @@ namespace kc::engine {
 
     StagingArena::~StagingArena() = default;
 
-    StagingAllocation StagingArena::alloc(VkDeviceSize size) {
-        int slot = frameIndex_ % SLOT_COUNT;
-        VkDeviceSize offset = slotOffset_[slot];
-        assert(offset + size <= slotSize_ && "Staging arena slot overflow!");
+    std::optional<StagingAllocation> StagingArena::tryAlloc(VkDeviceSize size) {
+        if (size == 0) return std::nullopt;
+
+        size = align4(size);
+        if (size > slotSize_) return std::nullopt;
+
+        const int slot = static_cast<int>(frameIndex_ % SLOT_COUNT);
+        const VkDeviceSize offset = slotOffset_[slot];
+
+        if (offset > slotSize_ || size > slotSize_ - offset) return std::nullopt;
+
         slotOffset_[slot] = offset + size;
-        return { buffer_->getHandle(), static_cast<VkDeviceSize>(slot) * slotSize_ + offset,
-                 static_cast<char*>(mapped_) + slot * slotSize_ + offset };
+        return StagingAllocation{
+            buffer_->getHandle(),
+            static_cast<VkDeviceSize>(slot) * slotSize_ + offset,
+            static_cast<char*>(mapped_) + static_cast<VkDeviceSize>(slot) * slotSize_ + offset};
     }
 
     void StagingArena::advanceFrame() {

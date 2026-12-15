@@ -3,6 +3,7 @@
 #include <vulkan/vulkan.h>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 namespace kc::engine {
 
@@ -18,12 +19,18 @@ namespace kc::engine {
     class StagingArena {
     public:
         static constexpr int SLOT_COUNT = 4;
-        static constexpr VkDeviceSize SLOT_SIZE = 8 * 1024 * 1024;
+        // 28-byte vertices made each chunk upload ~1.75x larger than before.
+        // This is only a fast path; uploads that do not fit fall back to a
+        // dedicated staging buffer, so a fixed size can never overflow again.
+        static constexpr VkDeviceSize SLOT_SIZE = 32 * 1024 * 1024;
 
         StagingArena(Device& device, VkDeviceSize slotSize = SLOT_SIZE);
         ~StagingArena();
 
-        StagingAllocation alloc(VkDeviceSize size);
+        // Returns std::nullopt when the current frame's slot cannot fit the
+        // request (or the request is larger than a whole slot). Callers must
+        // handle that case; no out-of-bounds pointer is ever returned.
+        std::optional<StagingAllocation> tryAlloc(VkDeviceSize size);
 
         void advanceFrame();
 

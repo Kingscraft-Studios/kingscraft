@@ -54,10 +54,14 @@ namespace kc::engine {
         // against getMinY() rather than against 0.
         static constexpr int UNLOADED_SURFACE = std::numeric_limits<int>::min();
 
-        // Incremented whenever block data that the occlusion heightmap reads
-        // could change (block edits, heightmap rebuilds). Consumers use this to
-        // invalidate cached per-frame results.
+        // Global block-data counter. Kept for consumers that have no per-chunk
+        // context; occlusion uses the per-chunk counter below so an edit in one
+        // column does not invalidate every column's cached reach stamps.
         uint64_t getMutationGen() const { return mutationGen_.load(std::memory_order_relaxed); }
+
+        // Bumped only when an edit changes OCEAN_FLOOR for this chunk column --
+        // the only heightmap value the occlusion ray pass samples.
+        uint64_t getChunkOcclusionGen(int gridX, int gridZ) const;
 
         const Chunk* getChunk(int gridX, int gridZ) const;
 
@@ -236,6 +240,10 @@ namespace kc::engine {
         mutable bool chunkCacheDirty_ = false;
 
         std::atomic<uint64_t> mutationGen_{0};
+
+        // Guarded by cacheMutex_. Sparse: only chunks with occlusion-changing
+        // edits get an entry, so unedited chunks compare as generation 0.
+        std::unordered_map<uint64_t, uint64_t> occlusionGen_;
 
         PlayerController playerController_;
     };

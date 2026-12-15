@@ -32,6 +32,10 @@ namespace kc::engine {
         const Chunk* worldChunkLookup(int gx, int gz, void* ctx) {
             return static_cast<const World*>(ctx)->getChunk(gx, gz);
         }
+
+        uint64_t worldChunkOcclusionGen(int gx, int gz, void* ctx) {
+            return static_cast<const World*>(ctx)->getChunkOcclusionGen(gx, gz);
+        }
     }
 
     WorldScreen::WorldScreen() {
@@ -254,7 +258,8 @@ void WorldScreen::render(FrameScene& scene) {
                                 worldChunkLookup, &world,
                                 &frustumMs, &drawMs, &visibleChunks,
                                 &visibleSubChunks, &occlusionTested,
-                                &occlusionRemoved);
+                                &occlusionRemoved,
+                                 worldChunkOcclusionGen, &world);
 
         auto& cpuMetrics = Runtime::get().kingscraft->getCPUMetrics();
         cpuMetrics.frustumMs = frustumMs;

@@ -235,8 +235,9 @@ namespace kc::engine {
         const GpuChunkData* data = Runtime::get().renderThread->getChunkUploader().getChunkData(chunkKey);
 
         if (!data || !data->transparentVertexBuffer || !data->transparentIndexBuffer) return;
-        if (data->uploadFence && data->uploadFence->status() != VK_SUCCESS)
-            return;
+        // No fence check here: the copy and this draw are submitted to the same
+        // graphics queue, so submission order makes the buffers ready. Waiting
+        // on the fence would hide the chunk for a frame on every remesh.
 
         VkBuffer vb = data->transparentVertexBuffer->getHandle();
         VkBuffer ib = data->transparentIndexBuffer->getHandle();
@@ -255,13 +256,10 @@ namespace kc::engine {
         const GpuChunkData* data = Runtime::get().renderThread->getChunkUploader().getChunkData(chunkKey);
 
         if (!data || !data->vertexBuffer || !data->indexBuffer) return;
-        // The buffers are allocated before the async upload fence signals, so the
-        // handles can exist while the GPU is still copying into them. Wait until
-        // the upload fence is signaled before issuing drawIndexed to avoid drawing
-        // un-arrived data. Once signaled the fence stays signaled for this chunk's
-        // lifetime (created unsignaled, never reset), so this is safe to check each frame.
-        if (data->uploadFence && data->uploadFence->status() != VK_SUCCESS)
-            return;
+        // Same queue, same submission order: vkCmdCopyBuffer from the upload is
+        // complete before this draw executes. The fence is only used to retire
+        // old buffers, never to gate visibility; gating here caused the brief
+        // "reload" flash after each edit.
 
         VkBuffer vb;
         VkBuffer ib;
