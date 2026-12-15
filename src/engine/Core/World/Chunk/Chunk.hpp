@@ -39,59 +39,23 @@ namespace kc::engine {
         }
     };
 
-    // Per-vertex chunk-local position + face + tile, packed into two 32-bit
-    // words (8 bytes) so the vertex fetch reads two attributes instead of five.
-    // Field ranges are what the mesher can actually emit:
-    //   px / pz  0..16   (chunkSize, one extra for the far plane of a chunk)
-    //   py       0..384  (chunk-local Y; a top face of the highest block is 384)
-    //   face     0..5
-    //   uvX/uvY  0..16   (greedy-mesh tile repeat)
-    // The vertex shader unpacks this word; the code below keeps the C++ side in
-    // one place so the bit layout cannot drift from resources/shaders/terrain.vert.
+    // Terrain vertex. Uses float local position + UV so it can represent both
+    // full-block greedy quads and arbitrary non-full block elements (slabs,
+    // stairs, etc.). localPos is chunk-local (x/z 0..16, y 0..384).
     struct ChunkVertex {
-        static constexpr uint32_t PX_SHIFT  = 0,  PX_BITS  = 5;
-        static constexpr uint32_t PZ_SHIFT  = 5,  PZ_BITS  = 5;
-        static constexpr uint32_t PY_SHIFT  = 10, PY_BITS  = 9;
-        static constexpr uint32_t FACE_SHIFT = 19, FACE_BITS = 3;
-        static constexpr uint32_t UVX_SHIFT = 22, UVX_BITS = 5;
-        static constexpr uint32_t UVY_SHIFT = 27, UVY_BITS = 5;
+        glm::vec3 pos{};      // chunk-local position
+        glm::vec2 uv{};       // texture UV (tile-repeat for greedy full cubes, 0..1 for elements)
+        uint32_t texIndex = 0; // texture array layer index
+        uint32_t face = 0;     // FaceDir (kept for border/gate splicing)
 
-        static constexpr uint32_t PX_MASK   = (1u << PX_BITS) - 1u;
-        static constexpr uint32_t PZ_MASK   = (1u << PZ_BITS) - 1u;
-        static constexpr uint32_t PY_MASK   = (1u << PY_BITS) - 1u;
-        static constexpr uint32_t FACE_MASK = (1u << FACE_BITS) - 1u;
-        static constexpr uint32_t UVX_MASK  = (1u << UVX_BITS) - 1u;
-        static constexpr uint32_t UVY_MASK  = (1u << UVY_BITS) - 1u;
-
-        static_assert(PX_SHIFT + PX_BITS == PZ_SHIFT, "packed vertex bits overlap");
-        static_assert(PZ_SHIFT + PZ_BITS == PY_SHIFT, "packed vertex bits overlap");
-        static_assert(PY_SHIFT + PY_BITS == FACE_SHIFT, "packed vertex bits overlap");
-        static_assert(FACE_SHIFT + FACE_BITS == UVX_SHIFT, "packed vertex bits overlap");
-        static_assert(UVX_SHIFT + UVX_BITS == UVY_SHIFT, "packed vertex bits overlap");
-        static_assert(UVY_SHIFT + UVY_BITS == 32, "packed vertex word must be full");
-
-        uint32_t packed = 0;    // position, face and uv
-        uint32_t texIndex = 0;  // texture array layer index
-
-        static ChunkVertex make(uint32_t px, uint32_t py, uint32_t pz, uint32_t face,
-                                int uvX, int uvY, uint32_t texIndex) {
+        static ChunkVertex make(const glm::vec3& pos, const glm::vec2& uv, uint32_t texIndex, uint32_t face = 0) {
             ChunkVertex v;
-            v.packed = ((px & PX_MASK) << PX_SHIFT)
-                     | ((pz & PZ_MASK) << PZ_SHIFT)
-                     | ((py & PY_MASK) << PY_SHIFT)
-                     | ((face & FACE_MASK) << FACE_SHIFT)
-                     | ((static_cast<uint32_t>(uvX) & UVX_MASK) << UVX_SHIFT)
-                     | ((static_cast<uint32_t>(uvY) & UVY_MASK) << UVY_SHIFT);
+            v.pos = pos;
+            v.uv = uv;
             v.texIndex = texIndex;
+            v.face = face;
             return v;
         }
-
-        uint32_t px() const { return (packed >> PX_SHIFT) & PX_MASK; }
-        uint32_t pz() const { return (packed >> PZ_SHIFT) & PZ_MASK; }
-        uint32_t py() const { return (packed >> PY_SHIFT) & PY_MASK; }
-        uint32_t face() const { return (packed >> FACE_SHIFT) & FACE_MASK; }
-        uint32_t uvX() const { return (packed >> UVX_SHIFT) & UVX_MASK; }
-        uint32_t uvY() const { return (packed >> UVY_SHIFT) & UVY_MASK; }
 
         static VkVertexInputBindingDescription getBindingDescription() {
             VkVertexInputBindingDescription desc{};
@@ -101,22 +65,28 @@ namespace kc::engine {
             return desc;
         }
 
-        static std::array<VkVertexInputAttributeDescription, 2> getAttributeDescriptions() {
-            std::array<VkVertexInputAttributeDescription, 2> desc{};
+        static std::array<VkVertexInputAttributeDescription, 3> getAttributeDescriptions() {
+            std::array<VkVertexInputAttributeDescription, 3> desc{};
             desc[0].binding = 0;
             desc[0].location = 0;
-            desc[0].format = VK_FORMAT_R32_UINT;       // packed position/face/uv
-            desc[0].offset = offsetof(ChunkVertex, packed);
+            desc[0].format = VK_FORMAT_R32G32B32_SFLOAT;
+            desc[0].offset = offsetof(ChunkVertex, pos);
             desc[1].binding = 0;
             desc[1].location = 1;
-            desc[1].format = VK_FORMAT_R32_UINT;       // texture array layer index
-            desc[1].offset = offsetof(ChunkVertex, texIndex);
+            desc[1].format = VK_FORMAT_R32G32_SFLOAT;
+            desc[1].offset = offsetof(ChunkVertex, uv);
+            desc[2].binding = 0;
+            desc[2].location = 2;
+            desc[2].format = VK_FORMAT_R32_UINT;
+            desc[2].offset = offsetof(ChunkVertex, texIndex);
             return desc;
         }
     };
 
-    static_assert(sizeof(ChunkVertex) == 8, "ChunkVertex must be 8 bytes");
-    static_assert(offsetof(ChunkVertex, texIndex) == 4, "texIndex must be 4-byte aligned");
+    static_assert(sizeof(ChunkVertex) == 28, "ChunkVertex must be 28 bytes");
+    static_assert(offsetof(ChunkVertex, uv) == 12, "uv must follow pos");
+    static_assert(offsetof(ChunkVertex, texIndex) == 20, "texIndex must follow uv");
+    static_assert(offsetof(ChunkVertex, face) == 24, "face must follow texIndex");
 
     struct SubChunk {
         int yBase = 0;

@@ -6,6 +6,8 @@
 #include <glm/glm.hpp>
 #include <algorithm>
 #include <unordered_map>
+#include <cmath>
+#include <functional>
 
 namespace kc::engine {
 
@@ -33,77 +35,48 @@ namespace {
         glm::vec3(0, 0, 1)
     };
 
-    // Precomputed: true when cross(uAxis, vAxis) dot outward > 0
-    // (triangle would be CCW from outside → back face → needs reversal)
+    // Winding for full-cube greedy quads built from (base, du, dv) with the
+    // axis conventions above. true => reverse the default triangle order.
     constexpr bool reverseWinding[6] = {
-        false,  // dir 0 (PosY): cross(X, Z) = -Y, outward = +Y, dot < 0 → CW → keep
-        true,   // dir 1 (NegY): cross(X, Z) = -Y, outward = -Y, dot > 0 → CCW → flip
-        true,   // dir 2 (PosZ): cross(X, Y) = +Z, outward = +Z, dot > 0 → CCW → flip
-        false,  // dir 3 (NegZ): cross(X, Y) = +Z, outward = -Z, dot < 0 → CW → keep
-        false,  // dir 4 (PosX): cross(Z, Y) = -X, outward = +X, dot < 0 → CW → keep
-        true    // dir 5 (NegX): cross(Z, Y) = -X, outward = -X, dot > 0 → CCW → flip
+        false,  // PosY
+        true,   // NegY
+        true,   // PosZ
+        false,  // NegZ
+        false,  // PosX
+        true    // NegX
     };
 
-    // Cheap per-block-id transparency query, rebuilt once per mesh call from
-    // the registry (a small, fixed set of registered blocks). Lets the cull
-    // predicate decide visibility from ids alone in the inner loop, so the
-    // comparatively expensive shared-ptr registry lookup only runs for faces
-    // that actually emit.
-    class BlockTransparencyTable {
+    class BlockInfoTable {
     public:
         void build() {
-            flags_.clear();
+            transparent_.clear();
+            fullCube_.clear();
             Registry<Block>::getRegistry().forEach([this](uint64_t encoded, const Block& block) {
-                flags_.emplace(encoded, block.isTransparent());
+                transparent_.emplace(encoded, block.isTransparent());
+                fullCube_.emplace(encoded, block.getModel().isFullCube());
             });
         }
         bool isTransparent(uint64_t encoded) const {
-            auto it = flags_.find(encoded);
-            return it != flags_.end() && it->second;
+            auto it = transparent_.find(encoded);
+            return it != transparent_.end() && it->second;
+        }
+        bool isFullCube(uint64_t encoded) const {
+            auto it = fullCube_.find(encoded);
+            return it != fullCube_.end() && it->second;
         }
 
     private:
-        std::unordered_map<uint64_t, bool> flags_;
+        std::unordered_map<uint64_t, bool> transparent_;
+        std::unordered_map<uint64_t, bool> fullCube_;
     };
 
-    // Appends one merged quad (4 vertices + 6 indices) to the requested stream.
-    // Opaque blocks land in subChunk.vertices/indices, transparent blocks in
-    // subChunk.transparentVertices/transparentIndices; the GPU keeps two buffer
-    // pairs so the transparent pass can blend at 60% with depth writes off.
-    void appendQuad(
-        SubChunk& subChunk,
-        bool isTransparent,
-        int dir,
-        const glm::vec3& baseLocal,
-        const glm::vec3& du,
-        const glm::vec3& dv,
-        const int8_t uvs[4][2],
-        uint16_t cellTex)
-    {
-        auto& vertices = isTransparent ? subChunk.transparentVertices : subChunk.vertices;
-        auto& indices  = isTransparent ? subChunk.transparentIndices  : subChunk.indices;
+    void pushVertex(std::vector<ChunkVertex>& vertices, const glm::vec3& pos,
+                    const glm::vec2& uv, uint32_t texIndex, uint32_t face = 0) {
+        vertices.push_back(ChunkVertex::make(pos, uv, texIndex, face));
+    }
 
-        glm::vec3 localCorners[4] = {
-            baseLocal,
-            baseLocal + du,
-            baseLocal + du + dv,
-            baseLocal + dv
-        };
-
-        int baseVertex = static_cast<int>(vertices.size());
-
-        for (int vi = 0; vi < 4; ++vi) {
-            vertices.push_back(ChunkVertex::make(
-                static_cast<uint32_t>(localCorners[vi].x),
-                static_cast<uint32_t>(localCorners[vi].y),
-                static_cast<uint32_t>(localCorners[vi].z),
-                static_cast<uint32_t>(dir),
-                uvs[vi][0],
-                uvs[vi][1],
-                cellTex));
-        }
-
-        if (reverseWinding[dir]) {
+    void pushIndices(std::vector<uint16_t>& indices, int baseVertex, bool flip) {
+        if (flip) {
             indices.push_back(static_cast<uint16_t>(baseVertex));
             indices.push_back(static_cast<uint16_t>(baseVertex + 2));
             indices.push_back(static_cast<uint16_t>(baseVertex + 1));
@@ -117,6 +90,193 @@ namespace {
             indices.push_back(static_cast<uint16_t>(baseVertex));
             indices.push_back(static_cast<uint16_t>(baseVertex + 2));
             indices.push_back(static_cast<uint16_t>(baseVertex + 3));
+        }
+    }
+
+    // Greedy full-cube quad. UVs are tile-repeat units (sampler repeats).
+    void appendGreedyQuad(
+        SubChunk& subChunk,
+        bool isTransparent,
+        int dir,
+        const glm::vec3& baseLocal,
+        const glm::vec3& du,
+        const glm::vec3& dv,
+        int rectW,
+        int rectH,
+        uint16_t cellTex)
+    {
+        auto& vertices = isTransparent ? subChunk.transparentVertices : subChunk.vertices;
+        auto& indices  = isTransparent ? subChunk.transparentIndices  : subChunk.indices;
+
+        glm::vec3 corners[4] = { baseLocal, baseLocal + du, baseLocal + du + dv, baseLocal + dv };
+        glm::vec2 uvs[4] = {
+            {0.0f, static_cast<float>(rectH)},
+            {static_cast<float>(rectW), static_cast<float>(rectH)},
+            {static_cast<float>(rectW), 0.0f},
+            {0.0f, 0.0f}
+        };
+
+        int baseVertex = static_cast<int>(vertices.size());
+        for (int i = 0; i < 4; ++i) pushVertex(vertices, corners[i], uvs[i], cellTex, static_cast<uint32_t>(dir));
+        pushIndices(indices, baseVertex, reverseWinding[dir]);
+    }
+
+    glm::vec2 normalizeUv(const glm::ivec2& px, const RawTextureData& tex) {
+        float w = tex.width > 0 ? static_cast<float>(tex.width) : 16.0f;
+        float h = tex.height > 0 ? static_cast<float>(tex.height) : 16.0f;
+        return { static_cast<float>(px.x) / w, static_cast<float>(px.y) / h };
+    }
+
+    // Build 4 corner positions for an element quad in chunk-local space.
+    // Corners follow the same (base, base+du, base+du+dv, base+dv) convention as
+    // the greedy full-cube path so winding/culling matches the existing renderer.
+    bool buildElementQuad(const Element& el, const Quad& q, const glm::vec3& blockLocal,
+                          glm::vec3 outPos[4]) {
+        glm::vec3 mn = glm::vec3(el.from) / 16.0f;
+        glm::vec3 mx = glm::vec3(el.to) / 16.0f;
+        glm::vec3 a = glm::min(mn, mx);
+        glm::vec3 b = glm::max(mn, mx);
+
+        switch (q.face) {
+            case FaceDir::PosY: { // u=X, v=Z, plane y=b.y
+                glm::vec3 base = blockLocal + glm::vec3(a.x, b.y, a.z);
+                glm::vec3 du = glm::vec3(b.x - a.x, 0, 0);
+                glm::vec3 dv = glm::vec3(0, 0, b.z - a.z);
+                outPos[0]=base; outPos[1]=base+du; outPos[2]=base+du+dv; outPos[3]=base+dv;
+                return true;
+            }
+            case FaceDir::NegY: { // u=X, v=Z, plane y=a.y
+                glm::vec3 base = blockLocal + glm::vec3(a.x, a.y, a.z);
+                glm::vec3 du = glm::vec3(b.x - a.x, 0, 0);
+                glm::vec3 dv = glm::vec3(0, 0, b.z - a.z);
+                outPos[0]=base; outPos[1]=base+du; outPos[2]=base+du+dv; outPos[3]=base+dv;
+                return true;
+            }
+            case FaceDir::PosZ: { // u=X, v=Y, plane z=b.z
+                glm::vec3 base = blockLocal + glm::vec3(a.x, a.y, b.z);
+                glm::vec3 du = glm::vec3(b.x - a.x, 0, 0);
+                glm::vec3 dv = glm::vec3(0, b.y - a.y, 0);
+                outPos[0]=base; outPos[1]=base+du; outPos[2]=base+du+dv; outPos[3]=base+dv;
+                return true;
+            }
+            case FaceDir::NegZ: { // u=X, v=Y, plane z=a.z
+                glm::vec3 base = blockLocal + glm::vec3(a.x, a.y, a.z);
+                glm::vec3 du = glm::vec3(b.x - a.x, 0, 0);
+                glm::vec3 dv = glm::vec3(0, b.y - a.y, 0);
+                outPos[0]=base; outPos[1]=base+du; outPos[2]=base+du+dv; outPos[3]=base+dv;
+                return true;
+            }
+            case FaceDir::PosX: { // u=Z, v=Y, plane x=b.x
+                glm::vec3 base = blockLocal + glm::vec3(b.x, a.y, a.z);
+                glm::vec3 du = glm::vec3(0, 0, b.z - a.z);
+                glm::vec3 dv = glm::vec3(0, b.y - a.y, 0);
+                outPos[0]=base; outPos[1]=base+du; outPos[2]=base+du+dv; outPos[3]=base+dv;
+                return true;
+            }
+            case FaceDir::NegX: { // u=Z, v=Y, plane x=a.x
+                glm::vec3 base = blockLocal + glm::vec3(a.x, a.y, a.z);
+                glm::vec3 du = glm::vec3(0, 0, b.z - a.z);
+                glm::vec3 dv = glm::vec3(0, b.y - a.y, 0);
+                outPos[0]=base; outPos[1]=base+du; outPos[2]=base+du+dv; outPos[3]=base+dv;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Emit a single model quad (non-greedy). Winding is derived from geometry so
+    // it works for arbitrary axis-aligned element faces.
+    void appendElementQuad(
+        SubChunk& subChunk,
+        bool isTransparent,
+        const glm::vec3& blockLocal,
+        const Element& el,
+        const Quad& q,
+        const BlockModel& model,
+        uint32_t textureBaseOffset)
+    {
+        glm::vec3 corners[4];
+        if (!buildElementQuad(el, q, blockLocal, corners)) return;
+
+        const auto& textures = model.getTextures();
+        int texIdxLocal = q.tileIndex;
+        RawTextureData dummy;
+        dummy.width = 16; dummy.height = 16;
+        const RawTextureData& tex = (texIdxLocal >= 0 && texIdxLocal < static_cast<int>(textures.size()))
+            ? textures[texIdxLocal] : dummy;
+
+        glm::vec2 uvMin = normalizeUv(q.uvFrom, tex);
+        glm::vec2 uvMax = normalizeUv(q.uvTo, tex);
+        // Map corners in the same order as buildElementQuad: (minU,minV),(maxU,minV),(maxU,maxV),(minU,maxV)
+        glm::vec2 uvs[4] = {
+            {uvMin.x, uvMin.y},
+            {uvMax.x, uvMin.y},
+            {uvMax.x, uvMax.y},
+            {uvMin.x, uvMax.y}
+        };
+
+        auto& vertices = isTransparent ? subChunk.transparentVertices : subChunk.vertices;
+        auto& indices  = isTransparent ? subChunk.transparentIndices  : subChunk.indices;
+
+        uint32_t layer = textureBaseOffset + static_cast<uint32_t>(std::max(0, texIdxLocal));
+        int baseVertex = static_cast<int>(vertices.size());
+        for (int i = 0; i < 4; ++i) pushVertex(vertices, corners[i], uvs[i], layer, static_cast<uint32_t>(q.face));
+
+        // Same winding convention as greedy full-cube faces.
+        bool flip = false;
+        switch (q.face) {
+            case FaceDir::PosY: flip = false; break;
+            case FaceDir::NegY: flip = true;  break;
+            case FaceDir::PosZ: flip = true;  break;
+            case FaceDir::NegZ: flip = false; break;
+            case FaceDir::PosX: flip = false; break;
+            case FaceDir::NegX: flip = true;  break;
+        }
+        pushIndices(indices, baseVertex, flip);
+    }
+
+    bool isFullCubeBlockId(const BlockInfoTable& info, uint64_t id) {
+        return id != 0 && info.isFullCube(id);
+    }
+
+    void emitNonFullBlock(
+        SubChunk& subChunk,
+        const Block& block,
+        int x, int yLocal, int z,
+        const std::function<uint64_t(int,int,int)>& getBlock,
+        const BlockInfoTable& info)
+    {
+        const auto& model = block.getModel();
+        const glm::vec3 blockLocal(static_cast<float>(x), static_cast<float>(yLocal), static_cast<float>(z));
+        bool transparent = block.isTransparent();
+        uint32_t base = block.getTextureBaseOffset();
+        for (const auto& el : model.getElements()) {
+            for (const auto& q : el.quads) {
+                // Skip faces that lie on the block boundary and are covered by a
+                // neighboring full opaque cube. This avoids z-fighting/overlap
+                // when a non-full block sits against a full block.
+                bool coveredByFullNeighbor = false;
+                if (!transparent) {
+                    int nxv=0, nyv=0, nzv=0;
+                    int boundary = 0;
+                    switch (q.face) {
+                        case FaceDir::PosX: nxv=1; boundary = el.to.x;   coveredByFullNeighbor = (boundary == 16); break;
+                        case FaceDir::NegX: nxv=-1; boundary = el.from.x; coveredByFullNeighbor = (boundary == 0); break;
+                        case FaceDir::PosY: nyv=1; boundary = el.to.y;   coveredByFullNeighbor = (boundary == 16); break;
+                        case FaceDir::NegY: nyv=-1; boundary = el.from.y; coveredByFullNeighbor = (boundary == 0); break;
+                        case FaceDir::PosZ: nzv=1; boundary = el.to.z;   coveredByFullNeighbor = (boundary == 16); break;
+                        case FaceDir::NegZ: nzv=-1; boundary = el.from.z; coveredByFullNeighbor = (boundary == 0); break;
+                    }
+                    if (coveredByFullNeighbor) {
+                        uint64_t neighbor = getBlock(x + nxv, yLocal + nyv, z + nzv);
+                        if (isFullCubeBlockId(info, neighbor) && !info.isTransparent(neighbor)) {
+                            continue;
+                        }
+                    }
+                }
+
+                appendElementQuad(subChunk, transparent, blockLocal, el, q, model, base);
+            }
         }
     }
 }
@@ -148,8 +308,8 @@ void ChunkMesher::generateSubChunk(
 
     auto& registry = Registry<Block>::getRegistry();
 
-    BlockTransparencyTable transparency;
-    transparency.build();
+    BlockInfoTable info;
+    info.build();
 
     auto getBlock = [&](int x, int y, int z) -> uint64_t {
         if (y < 0 || y >= height)
@@ -176,6 +336,23 @@ void ChunkMesher::generateSubChunk(
         return blockGrid.get(Location(x, y, z));
     };
 
+    // Pass 1: emit non-full-cube blocks directly (slabs, stairs, etc.).
+    // No occlusion culling for these for now - emit all their model quads.
+    for (int y = yBase; y < yEnd; ++y) {
+        for (int z = 0; z < N; ++z) {
+            for (int x = 0; x < N; ++x) {
+                uint64_t blockId = getBlock(x, y, z);
+                if (blockId == 0) continue;
+                if (info.isFullCube(blockId)) continue;
+
+                auto block = registry.getShared(blockId);
+                if (!block) continue;
+                emitNonFullBlock(subChunk, *block, x, y, z, getBlock, info);
+            }
+        }
+    }
+
+    // Pass 2: greedy mesh full-cube blocks.
     for (int dir = 0; dir < 6; ++dir) {
         int na = normAxis[dir];
         int ns = normSign[dir];
@@ -205,20 +382,36 @@ void ChunkMesher::generateSubChunk(
 
                     uint64_t blockId = getBlock(coords[0], coords[1], coords[2]);
                     if (blockId == 0) continue;
+                    if (!info.isFullCube(blockId)) continue; // non-full handled in pass 1
 
-                    // General opaque/transparent culling. An opaque block emits
-                    // its face unless the neighbor is opaque (unknown blocks
-                    // count as opaque), so lakebeds and banks stay visible
-                    // through water. A transparent block only emits against air,
-                    // so interior water–water and water–solid faces are removed.
-                    // Both tests use the cheap id→transparency table so no
-                    // registry lookup happens for culled faces.
-                    bool selfTrans = transparency.isTransparent(blockId);
+                    bool selfTrans = info.isTransparent(blockId);
                     uint64_t neighbor = getBlock(coords[0] + nx[dir], coords[1] + ny[dir], coords[2] + nz[dir]);
-                    if (selfTrans) {
-                        if (neighbor != 0) continue;
+                    // Neighbor occlusion.
+                    if (neighbor != 0 && info.isFullCube(neighbor)) {
+                        if (selfTrans) {
+                            continue;
+                        } else {
+                            if (!info.isTransparent(neighbor)) continue;
+                        }
+                    } else if (neighbor != 0 && !info.isFullCube(neighbor)) {
+                        // Non-full neighbor: only cull if it fully covers this face (prevents z-fighting overlap).
+                        auto neighborBlock = registry.getShared(neighbor);
+                        if (!selfTrans && neighborBlock && !neighborBlock->isTransparent()) {
+                            // opposite face of dir
+                            FaceDir opp = faceDirs[dir];
+                            switch (faceDirs[dir]) {
+                                case FaceDir::PosX: opp = FaceDir::NegX; break;
+                                case FaceDir::NegX: opp = FaceDir::PosX; break;
+                                case FaceDir::PosY: opp = FaceDir::NegY; break;
+                                case FaceDir::NegY: opp = FaceDir::PosY; break;
+                                case FaceDir::PosZ: opp = FaceDir::NegZ; break;
+                                case FaceDir::NegZ: opp = FaceDir::PosZ; break;
+                            }
+                            if (neighborBlock->getModel().coversFullFace(opp)) continue;
+                        }
+                        // otherwise emit (no occlusion culling for partial coverage)
                     } else {
-                        if (neighbor != 0 && !transparency.isTransparent(neighbor)) continue;
+                        // neighbor is air: emit
                     }
 
                     auto block = registry.getShared(blockId);
@@ -265,9 +458,9 @@ void ChunkMesher::generateSubChunk(
                         if (canExpand) rectH++;
                     }
 
-                    for (int dv = 0; dv < rectH; ++dv) {
-                        for (int du = 0; du < rectW; ++du) {
-                            visited[(v + dv) * uDim + (u + du)] = true;
+                    for (int dv2 = 0; dv2 < rectH; ++dv2) {
+                        for (int du2 = 0; du2 < rectW; ++du2) {
+                            visited[(v + dv2) * uDim + (u + du2)] = true;
                         }
                     }
 
@@ -284,17 +477,10 @@ void ChunkMesher::generateSubChunk(
                         static_cast<float>(basePos[2])
                     );
 
-                    glm::vec3 du = axisVec[ua] * static_cast<float>(rectW);
-                    glm::vec3 dv = axisVec[va] * static_cast<float>(rectH);
+                    glm::vec3 duVec = axisVec[ua] * static_cast<float>(rectW);
+                    glm::vec3 dvVec = axisVec[va] * static_cast<float>(rectH);
 
-                    int8_t uvs[4][2] = {
-                        {0, static_cast<int8_t>(rectH)},
-                        {static_cast<int8_t>(rectW), static_cast<int8_t>(rectH)},
-                        {static_cast<int8_t>(rectW), 0},
-                        {0, 0}
-                    };
-
-                    appendQuad(subChunk, cellTrans, dir, baseLocal, du, dv, uvs, cellTex);
+                    appendGreedyQuad(subChunk, cellTrans, dir, baseLocal, duVec, dvVec, rectW, rectH, cellTex);
                 }
             }
         }
@@ -323,8 +509,8 @@ void ChunkMesher::emitGateFaces(
 
     auto& registry = Registry<Block>::getRegistry();
 
-    BlockTransparencyTable transparency;
-    transparency.build();
+    BlockInfoTable info;
+    info.build();
 
     auto getBlock = [&](int x, int y, int z) -> uint64_t {
         if (y < 0 || y >= height)
@@ -360,6 +546,51 @@ void ChunkMesher::emitGateFaces(
     int vDim = (va == 1) ? (yEnd - yBase) : N;
     int depth = (ns == 1) ? (N - 1) : 0;
 
+    // Emit non-full blocks on the border slice (only quads facing the gate).
+    for (int v = 0; v < vDim; ++v) {
+        for (int u = 0; u < uDim; ++u) {
+            int coords[3] = {};
+            coords[na] = depth;
+            coords[ua] = u;
+            coords[va] = v;
+            if (ua == 1) coords[1] += yBase;
+            if (va == 1) coords[1] += yBase;
+
+            uint64_t blockId = getBlock(coords[0], coords[1], coords[2]);
+            if (blockId == 0) continue;
+            if (info.isFullCube(blockId)) continue;
+
+            auto block = registry.getShared(blockId);
+            if (!block) continue;
+            // emit only quads on the gate face for this border pass
+            const auto& model = block->getModel();
+            glm::vec3 blockLocal(static_cast<float>(coords[0]), static_cast<float>(coords[1]), static_cast<float>(coords[2]));
+            for (const auto& el : model.getElements()) {
+                for (const auto& q : el.quads) {
+                    if (q.face != faceDirs[gate]) continue;
+                    bool coveredByFullNeighbor = false;
+                    if (!block->isTransparent()) {
+                        int boundary = 0;
+                        switch (q.face) {
+                            case FaceDir::PosX: boundary = el.to.x; coveredByFullNeighbor = (boundary == 16); break;
+                            case FaceDir::NegX: boundary = el.from.x; coveredByFullNeighbor = (boundary == 0); break;
+                            case FaceDir::PosY: boundary = el.to.y; coveredByFullNeighbor = (boundary == 16); break;
+                            case FaceDir::NegY: boundary = el.from.y; coveredByFullNeighbor = (boundary == 0); break;
+                            case FaceDir::PosZ: boundary = el.to.z; coveredByFullNeighbor = (boundary == 16); break;
+                            case FaceDir::NegZ: boundary = el.from.z; coveredByFullNeighbor = (boundary == 0); break;
+                        }
+                        if (coveredByFullNeighbor) {
+                            uint64_t neighbor = getBlock(coords[0] + nx[gate], coords[1] + ny[gate], coords[2] + nz[gate]);
+                            if (isFullCubeBlockId(info, neighbor) && !info.isTransparent(neighbor)) continue;
+                        }
+                    }
+                    appendElementQuad(subChunk, block->isTransparent(), blockLocal, el, q, model, block->getTextureBaseOffset());
+                }
+            }
+        }
+    }
+
+    // Greedy full-cube faces for this gate.
     size_t sliceSize = static_cast<size_t>(uDim) * vDim;
     std::vector<bool> mask(sliceSize, false);
     std::vector<bool> transMask(sliceSize, false);
@@ -377,15 +608,18 @@ void ChunkMesher::emitGateFaces(
 
             uint64_t blockId = getBlock(coords[0], coords[1], coords[2]);
             if (blockId == 0) continue;
+            if (!info.isFullCube(blockId)) continue;
 
-            // Same general culling predicate as generateSubChunk (see there).
-            bool selfTrans = transparency.isTransparent(blockId);
+            bool selfTrans = info.isTransparent(blockId);
             uint64_t neighbor = getBlock(coords[0] + nx[gate], coords[1] + ny[gate], coords[2] + nz[gate]);
-            if (selfTrans) {
-                if (neighbor != 0) continue;
-            } else {
-                if (neighbor != 0 && !transparency.isTransparent(neighbor)) continue;
+            if (neighbor != 0 && info.isFullCube(neighbor)) {
+                if (selfTrans) {
+                    continue;
+                } else {
+                    if (!info.isTransparent(neighbor)) continue;
+                }
             }
+            // if neighbor is air or non-full, emit (no occlusion culling for now)
 
             auto block = registry.getShared(blockId);
             if (!block) continue;
@@ -430,9 +664,9 @@ void ChunkMesher::emitGateFaces(
                 if (canExpand) rectH++;
             }
 
-            for (int dv = 0; dv < rectH; ++dv) {
-                for (int du = 0; du < rectW; ++du) {
-                    visited[(v + dv) * uDim + (u + du)] = true;
+            for (int dv2 = 0; dv2 < rectH; ++dv2) {
+                for (int du2 = 0; du2 < rectW; ++du2) {
+                    visited[(v + dv2) * uDim + (u + du2)] = true;
                 }
             }
 
@@ -449,17 +683,10 @@ void ChunkMesher::emitGateFaces(
                 static_cast<float>(basePos[2])
             );
 
-            glm::vec3 du = axisVec[ua] * static_cast<float>(rectW);
-            glm::vec3 dv = axisVec[va] * static_cast<float>(rectH);
+            glm::vec3 duVec = axisVec[ua] * static_cast<float>(rectW);
+            glm::vec3 dvVec = axisVec[va] * static_cast<float>(rectH);
 
-            int8_t uvs[4][2] = {
-                {0, static_cast<int8_t>(rectH)},
-                {static_cast<int8_t>(rectW), static_cast<int8_t>(rectH)},
-                {static_cast<int8_t>(rectW), 0},
-                {0, 0}
-            };
-
-            appendQuad(subChunk, cellTrans, gate, baseLocal, du, dv, uvs, cellTex);
+            appendGreedyQuad(subChunk, cellTrans, gate, baseLocal, duVec, dvVec, rectW, rectH, cellTex);
         }
     }
 

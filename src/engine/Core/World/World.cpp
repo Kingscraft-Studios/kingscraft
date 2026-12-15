@@ -48,12 +48,13 @@ namespace {
         const int edge = N;   // face plane at N or 0
 
         auto isGateFace = [mask, edge](const kc::engine::ChunkVertex& v) -> bool {
-            if (!(mask & (static_cast<uint8_t>(1) << v.face()))) return false;
-            switch (v.face()) {
-                case 4: return static_cast<int>(v.px()) == edge;   // PosX
-                case 5: return static_cast<int>(v.px()) == 0;      // NegX
-                case 2: return static_cast<int>(v.pz()) == edge;   // PosZ
-                default: return static_cast<int>(v.pz()) == 0;     // NegZ
+            if (!(mask & (static_cast<uint8_t>(1) << v.face))) return false;
+            const float eps = 0.001f;
+            switch (v.face) {
+                case 4: return std::abs(v.pos.x - static_cast<float>(edge)) < eps; // PosX
+                case 5: return std::abs(v.pos.x) < eps;                            // NegX
+                case 2: return std::abs(v.pos.z - static_cast<float>(edge)) < eps; // PosZ
+                default: return std::abs(v.pos.z) < eps;                           // NegZ
             }
         };
 
