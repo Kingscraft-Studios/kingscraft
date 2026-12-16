@@ -5,18 +5,18 @@ layout(push_constant) uniform PushConstants {
     vec4 chunkOrigin;
 } pc;
 
-layout(location = 0) in vec3 inPos;
+// Packed vertex: xyz = local position in 1/16 block units (uint16), w = texIndex | (face<<13)
+layout(location = 0) in uvec4 inPacked;
 layout(location = 1) in vec2 inUv;
-layout(location = 2) in uint inTexIndex;
 
 layout(location = 0) out vec2  fragUv;
 layout(location = 1) out float fragTexIndex;
 
 void main() {
     // chunkOrigin.y carries the world's minY, so local Y 0 maps to world minY.
-    vec3 worldPos = inPos + pc.chunkOrigin.xyz;
+    vec3 localPos = vec3(inPacked.xyz) / 16.0;
+    vec3 worldPos = localPos + pc.chunkOrigin.xyz;
     gl_Position = pc.viewProj * vec4(worldPos, 1.0);
     fragUv = inUv;
-    fragTexIndex = float(inTexIndex);
+    fragTexIndex = float(inPacked.w & 0x1FFFu);
 }
-

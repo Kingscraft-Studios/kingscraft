@@ -7,6 +7,8 @@
 #include <vector>
 #include <memory>
 #include <array>
+#include <cstdint>
+#include <cstring>
 #include <glm/glm.hpp>
 
 namespace kc::engine {
@@ -39,23 +41,64 @@ namespace kc::engine {
         }
     };
 
-    // Terrain vertex. Uses float local position + UV so it can represent both
-    // full-block greedy quads and arbitrary non-full block elements (slabs,
-    // stairs, etc.). localPos is chunk-local (x/z 0..16, y 0..384).
+    // Packed terrain vertex (12 bytes).
+    // localPos is chunk-local (x/z 0..16, y 0..384) quantized to 1/16 block units.
+    // UV is stored as float16 (supports tile-repeat >1 and normalized 0..1).
+    // texFace packs texture layer index (bits 0-12) and FaceDir (bits 13-15) for
+    // CPU-side border/gate splicing.
     struct ChunkVertex {
-        glm::vec3 pos{};      // chunk-local position
-        glm::vec2 uv{};       // texture UV (tile-repeat for greedy full cubes, 0..1 for elements)
-        uint32_t texIndex = 0; // texture array layer index
-        uint32_t face = 0;     // FaceDir (kept for border/gate splicing)
+        uint16_t x = 0;        // pos.x * 16
+        uint16_t y = 0;        // pos.y * 16
+        uint16_t z = 0;        // pos.z * 16
+        uint16_t texFace = 0;  // [12:0]=texIndex, [15:13]=face
+        uint16_t u = 0;        // half-float UV.u
+        uint16_t v = 0;        // half-float UV.v
+
+        static constexpr uint32_t POS_SCALE = 16;
+        static constexpr uint16_t TEX_INDEX_MASK = 0x1FFFu;
+        static constexpr uint32_t FACE_SHIFT = 13;
+
+        static uint16_t floatToHalf(float f) {
+            uint32_t bits;
+            std::memcpy(&bits, &f, sizeof(bits));
+            uint32_t sign = (bits >> 16) & 0x8000u;
+            uint32_t mantissa = bits & 0x7FFFFFu;
+            int exp = static_cast<int>((bits >> 23) & 0xFFu) - 127 + 15;
+
+            if (exp >= 0x1F) {
+                // Inf/NaN -> clamp to finite max to avoid shader surprises.
+                return static_cast<uint16_t>(sign | 0x7BFFu);
+            }
+            if (exp <= 0) {
+                if (exp < -10) return static_cast<uint16_t>(sign);
+                mantissa = (mantissa | 0x800000u) >> (1 - exp);
+                return static_cast<uint16_t>(sign + ((mantissa + 0x00001000u) >> 13));
+            }
+            return static_cast<uint16_t>(sign | (static_cast<uint32_t>(exp) << 10) | ((mantissa + 0x00001000u) >> 13));
+        }
+
+        static uint16_t packPos(float v) {
+            // Values are chunk-local and non-negative; quantize to 1/16 block.
+            float scaled = v * static_cast<float>(POS_SCALE);
+            int q = static_cast<int>(scaled + (scaled >= 0.0f ? 0.5f : -0.5f));
+            if (q < 0) q = 0;
+            if (q > 0xFFFF) q = 0xFFFF;
+            return static_cast<uint16_t>(q);
+        }
 
         static ChunkVertex make(const glm::vec3& pos, const glm::vec2& uv, uint32_t texIndex, uint32_t face = 0) {
-            ChunkVertex v;
-            v.pos = pos;
-            v.uv = uv;
-            v.texIndex = texIndex;
-            v.face = face;
-            return v;
+            ChunkVertex vtx;
+            vtx.x = packPos(pos.x);
+            vtx.y = packPos(pos.y);
+            vtx.z = packPos(pos.z);
+            vtx.texFace = static_cast<uint16_t>((texIndex & TEX_INDEX_MASK) | ((face & 0x7u) << FACE_SHIFT));
+            vtx.u = floatToHalf(uv.x);
+            vtx.v = floatToHalf(uv.y);
+            return vtx;
         }
+
+        uint32_t texIndex() const { return static_cast<uint32_t>(texFace & TEX_INDEX_MASK); }
+        uint32_t face() const { return (texFace >> FACE_SHIFT) & 0x7u; }
 
         static VkVertexInputBindingDescription getBindingDescription() {
             VkVertexInputBindingDescription desc{};
@@ -65,28 +108,26 @@ namespace kc::engine {
             return desc;
         }
 
-        static std::array<VkVertexInputAttributeDescription, 3> getAttributeDescriptions() {
-            std::array<VkVertexInputAttributeDescription, 3> desc{};
+        static std::array<VkVertexInputAttributeDescription, 2> getAttributeDescriptions() {
+            std::array<VkVertexInputAttributeDescription, 2> desc{};
+            // location 0: packed local position + tex/face (x,y,z,texFace) as uint16x4
             desc[0].binding = 0;
             desc[0].location = 0;
-            desc[0].format = VK_FORMAT_R32G32B32_SFLOAT;
-            desc[0].offset = offsetof(ChunkVertex, pos);
+            desc[0].format = VK_FORMAT_R16G16B16A16_UINT;
+            desc[0].offset = offsetof(ChunkVertex, x);
+            // location 1: UV as float16x2
             desc[1].binding = 0;
             desc[1].location = 1;
-            desc[1].format = VK_FORMAT_R32G32_SFLOAT;
-            desc[1].offset = offsetof(ChunkVertex, uv);
-            desc[2].binding = 0;
-            desc[2].location = 2;
-            desc[2].format = VK_FORMAT_R32_UINT;
-            desc[2].offset = offsetof(ChunkVertex, texIndex);
+            desc[1].format = VK_FORMAT_R16G16_SFLOAT;
+            desc[1].offset = offsetof(ChunkVertex, u);
             return desc;
         }
     };
 
-    static_assert(sizeof(ChunkVertex) == 28, "ChunkVertex must be 28 bytes");
-    static_assert(offsetof(ChunkVertex, uv) == 12, "uv must follow pos");
-    static_assert(offsetof(ChunkVertex, texIndex) == 20, "texIndex must follow uv");
-    static_assert(offsetof(ChunkVertex, face) == 24, "face must follow texIndex");
+    static_assert(sizeof(ChunkVertex) == 12, "ChunkVertex must be 12 bytes");
+    static_assert(offsetof(ChunkVertex, texFace) == 6, "texFace must follow xyz");
+    static_assert(offsetof(ChunkVertex, u) == 8, "u must follow texFace");
+    static_assert(offsetof(ChunkVertex, v) == 10, "v must follow u");
 
     struct SubChunk {
         int yBase = 0;

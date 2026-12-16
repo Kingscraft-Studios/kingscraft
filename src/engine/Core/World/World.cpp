@@ -45,16 +45,16 @@ namespace {
     // (e.g. an +X face against an interior air pocket) are untouched — they
     // border the chunk's own blocks, not the neighbor.
     void spliceGateFaces(kc::engine::SubChunk& dst, const kc::engine::SubChunk& slab, uint8_t mask, int N) {
-        const int edge = N;   // face plane at N or 0
+        const int edgeUnits = N * static_cast<int>(kc::engine::ChunkVertex::POS_SCALE); // face plane at N or 0 (quantized)
 
-        auto isGateFace = [mask, edge](const kc::engine::ChunkVertex& v) -> bool {
-            if (!(mask & (static_cast<uint8_t>(1) << v.face))) return false;
-            const float eps = 0.001f;
-            switch (v.face) {
-                case 4: return std::abs(v.pos.x - static_cast<float>(edge)) < eps; // PosX
-                case 5: return std::abs(v.pos.x) < eps;                            // NegX
-                case 2: return std::abs(v.pos.z - static_cast<float>(edge)) < eps; // PosZ
-                default: return std::abs(v.pos.z) < eps;                           // NegZ
+        auto isGateFace = [mask, edgeUnits](const kc::engine::ChunkVertex& v) -> bool {
+            const uint32_t face = v.face();
+            if (!(mask & (static_cast<uint8_t>(1) << face))) return false;
+            switch (face) {
+                case 4: return v.x == static_cast<uint16_t>(edgeUnits); // PosX
+                case 5: return v.x == 0;                                 // NegX
+                case 2: return v.z == static_cast<uint16_t>(edgeUnits); // PosZ
+                default: return v.z == 0;                                // NegZ
             }
         };
 
