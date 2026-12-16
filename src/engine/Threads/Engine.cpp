@@ -136,7 +136,11 @@ namespace kc::engine {
         } else {
             LogUtils::error(ThreadName::Engine, "Core", "Lost KCLink connection to Watchdog.");
         }
-        signalStop();
+
+        MessageBus::Get().send(ThreadName::Input, []() {
+        if (auto* input = Runtime::get().inputThread)
+            input->setWindowClose();
+        });
     }
 
 } // namespace kc::engine

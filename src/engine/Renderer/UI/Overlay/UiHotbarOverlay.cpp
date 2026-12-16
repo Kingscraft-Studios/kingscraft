@@ -278,14 +278,6 @@ namespace kc::engine {
             slotIcons_[i].setStyleIndex(iconStyles_[i].index());
             slotIcons_[i].setName(StringUtils::build("HotbarIcon_{}", i));
             group_.add(&slotIcons_[i]);
-
-            slotNumbers_[i].setText(StringUtils::build("{}", (i + 1) % 10));
-            slotNumbers_[i].setFont("default");
-            slotNumbers_[i].setFontSize(12.0f);
-            slotNumbers_[i].setColor({1.0f, 1.0f, 1.0f, 0.7f});
-            slotNumbers_[i].setStyleIndex(slotStyle_.index());
-            slotNumbers_[i].setName(StringUtils::build("HotbarNum_{}", i));
-            group_.add(&slotNumbers_[i]);
         }
 
         layoutElements(screenW, screenH);
@@ -359,11 +351,6 @@ namespace kc::engine {
             slotIcons_[i].setAnchor(anchor({offsetX + inset, -slotSize - bottomMargin + inset}), {0.0f, 0.0f});
             slotIcons_[i].setNormalizedSize(size({slotSize - inset * 2.0f, slotSize - inset * 2.0f}));
             slotIcons_[i].updateLayout(screenW, screenH);
-
-            const float numberInset = 4.0f;
-            slotNumbers_[i].setAnchor(anchor({offsetX + numberInset, -slotSize - bottomMargin + numberInset}), {0.0f, 0.0f});
-            slotNumbers_[i].setNormalizedSize(size({16.0f, 16.0f}));
-            slotNumbers_[i].updateLayout(screenW, screenH);
         }
     }
 

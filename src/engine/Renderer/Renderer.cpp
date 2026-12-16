@@ -74,6 +74,15 @@ namespace kc::engine {
 
             const FrameScene& scene = Engine::Get().getFrameExchange().readFrame();
 
+            // Timestamp/pipeline-stat queries cost command space and a readback
+            // every frame. Only pay for them while something actually displays
+            // them: a screen with a live stats overlay (published in FrameScene),
+            // an F8 capture, or the UI element-inspector debug mode.
+            renderEngine->setProfilingQueriesEnabled(
+                scene.profilingQueriesEnabled ||
+                profilingCapture_.isActive() ||
+                uiSystem->isDebugModeOn());
+
             // Everything between entering tick() and having a scene to record,
             // minus the swapchain checks: this is the only stretch of the frame
             // that no other counter covers.

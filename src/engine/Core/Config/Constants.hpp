@@ -9,6 +9,10 @@ namespace kc::engine {
     constexpr const char* ENGINE_NAME = "Kingscraft Engine";
 
     // Some Misc Constants
+    // Two CPU frame contexts with the swapchain's usual three images is the
+    // sweet spot here. Three CPU frames in flight over-queues immediate present,
+    // inflates fence waits, and makes GPU timestamps include image-available wait.
+    // RenderEngine still waits per-image fences before reusing a command buffer.
     constexpr int MAX_FRAMES_IN_FLIGHT = 2;
     constexpr int DEFAULT_WINDOW_WIDTH = 900;
     constexpr int DEFAULT_WINDOW_HEIGHT = 650;

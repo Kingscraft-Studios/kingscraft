@@ -58,7 +58,10 @@ namespace kc::engine {
         VkPresentModeKHR presentMode = chooseSwapPresentMode(swapChainSupport.presentModes);
         VkExtent2D extent = chooseSwapExtent(swapChainSupport.capabilities);
 
-        uint32_t imageCount = swapChainSupport.capabilities.minImageCount + 1;
+        // Keep at least three swapchain images so presentation can hold one
+        // image while the CPU records/submits another. CPU frame contexts stay
+        // at two (see Constants.hpp); more than that over-queues immediate mode.
+        uint32_t imageCount = std::max(3u, swapChainSupport.capabilities.minImageCount + 1);
         if (swapChainSupport.capabilities.maxImageCount > 0 &&
             imageCount > swapChainSupport.capabilities.maxImageCount) {
             imageCount = swapChainSupport.capabilities.maxImageCount;
@@ -103,6 +106,9 @@ namespace kc::engine {
         vkGetSwapchainImagesKHR(device.device(), swapChain, &imageCount, nullptr);
         swapChainImages.resize(imageCount);
         vkGetSwapchainImagesKHR(device.device(), swapChain, &imageCount, swapChainImages.data());
+
+        LogUtils::info(ThreadName::Renderer, "Vulkan",
+            "Swapchain images: " + std::to_string(imageCount));
 
         swapChainImageFormat = surfaceFormat.format;
         swapChainExtent = extent;

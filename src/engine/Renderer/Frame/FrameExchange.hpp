@@ -29,6 +29,11 @@ public:
         if (writeIndex_ == published || writeIndex_ == inUse) {
             return nullptr;
         }
+
+        // Buffers are recycled. Put this one back into the state a fresh
+        // FrameScene would have before the producer starts filling it, so no
+        // screen inherits another screen's flags, draws, or stats.
+        buffers_[writeIndex_].reset();
         return &buffers_[writeIndex_];
     }
 

@@ -417,9 +417,21 @@ namespace kc::engine {
         // the target still needs its sky-blue clear and depth.
         scene.terrain.renderTerrain = true;
         for (Chunk* c : visible) {
+            uint32_t opaqueIndexCount = 0;
+            uint32_t transparentIndexCount = 0;
+            for (const auto& sub : c->getSubChunks()) {
+                opaqueIndexCount += sub.indexCount;
+                transparentIndexCount += sub.transparentIndexCount;
+            }
+            // A chunk can survive culling and still have no renderable geometry
+            // (for example transparent-only water that was just removed).
+            if (opaqueIndexCount == 0 && transparentIndexCount == 0) continue;
+
             scene.terrain.draws.push_back({
-            makeChunkKey(c->getGridPos().x, c->getGridPos().y),
-            c->getWorldOrigin()});
+                makeChunkKey(c->getGridPos().x, c->getGridPos().y),
+                c->getWorldOrigin(),
+                opaqueIndexCount,
+                transparentIndexCount});
         }
         if (outDrawMs)
             *outDrawMs = (TimeUtil::uptimeSeconds() - drawStart) * 1000.0;

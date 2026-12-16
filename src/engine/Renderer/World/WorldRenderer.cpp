@@ -198,6 +198,7 @@ namespace kc::engine {
         const VkShaderStageFlags terrainStages = VK_SHADER_STAGE_VERTEX_BIT;
 
         for (const TerrainDraw& draw : scene.terrain.draws) {
+            if (draw.opaqueIndexCount == 0) continue;
             pc.chunkOrigin = glm::vec4(draw.worldOrigin, 0.0f);
             vkCmdPushConstants(cmd, pipelineLayout_->getHandle(), terrainStages, 0, sizeof(TerrainPushConstants), &pc);
             drawChunk(cmd, draw.chunkKey);
@@ -222,6 +223,7 @@ namespace kc::engine {
                                         pipelineLayout_->getHandle(), 0, 1, &texSet, 0, nullptr);
             }
             for (auto it = scene.terrain.draws.rbegin(); it != scene.terrain.draws.rend(); ++it) {
+                if (it->transparentIndexCount == 0) continue;
                 pc.chunkOrigin = glm::vec4(it->worldOrigin, 0.0f);
                 vkCmdPushConstants(cmd, pipelineLayout_->getHandle(), terrainStages, 0, sizeof(TerrainPushConstants), &pc);
                 drawTransparentChunk(cmd, it->chunkKey);

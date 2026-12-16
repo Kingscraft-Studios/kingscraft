@@ -21,7 +21,7 @@ namespace kc::engine {
         size_t size() const { return shaders.size(); }
 
     private:
-        bool loadCached(const std::string& key, const std::string& cacheName,
+        bool loadCached(const std::string& cacheName,
                         const std::array<uint8_t, 16>& hash, std::vector<char>& out);
 
         ShaderCacheValidator validator_;

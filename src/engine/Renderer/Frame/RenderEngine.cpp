@@ -69,6 +69,13 @@ void RenderEngine::recreateSwapChain(VkExtent2D newExtent) {
 bool RenderEngine::beginFrame() {
     cIdleMs_ = 0.0;
     VkFence inFlightFence = syncObjects_->getInFlight(currentFrame_);
+
+    // Wait for this frame slot before reading its query results. Then acquire
+    // and wait for the specific swapchain image's fence before touching its
+    // command buffer. Doing this here (not in endFrame()) keeps the wait before
+    // command-buffer reset/record even if the swapchain has fewer images than
+    // the frame-context count.
+    VkResult result;
     {
         ScopedTimer t(cIdleMs_);
         vkWaitForFences(
@@ -77,11 +84,24 @@ bool RenderEngine::beginFrame() {
             &inFlightFence,
             VK_TRUE,
             std::numeric_limits<uint64_t>::max());
+
+        result = swapchain_->acquireNextImage(
+            &currentImageIndex_, syncObjects_->getImageAvailable(currentFrame_));
+        if (result == VK_ERROR_OUT_OF_DATE_KHR) return false;
+        if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
+            throw std::runtime_error("failed to acquire swap chain image!");
+
+        VkFence imageFence = imagesInFlight_[currentImageIndex_];
+        if (imageFence != VK_NULL_HANDLE && imageFence != inFlightFence) {
+            vkWaitForFences(
+                device_.device(), 1, &imageFence, VK_TRUE,
+                std::numeric_limits<uint64_t>::max());
+        }
     }
 
     device_.getStagingArena().advanceFrame();
 
-    {
+    if (profilingQueriesEnabled_) {
         uint32_t qBase = currentFrame_ * QUERIES_PER_FRAME;
         uint64_t ts[QUERIES_PER_FRAME];
         VkResult r = vkGetQueryPoolResults(
@@ -93,17 +113,24 @@ bool RenderEngine::beginFrame() {
                 return (static_cast<double>(ts[end]) - static_cast<double>(ts[start]))
                        * timestampPeriod_ / 1000000.0;
             };
-            gpuFrameTimeMs_  = toMs(TS_FRAME_END, TS_FRAME_START);
-            worldGpuMs_      = toMs(TS_WORLD_END, TS_WORLD_START);
+            gpuFrameTimeMs_   = toMs(TS_FRAME_END, TS_FRAME_START);
+            worldGpuMs_       = toMs(TS_WORLD_END, TS_WORLD_START);
             // The UI is drawn directly at the end of the world pass.
-            uiGpuMs_         = toMs(TS_WORLD_END, TS_SCENE_END);
-            opaqueGpuMs_     = toMs(TS_OPAQUE_END, TS_WORLD_START);
+            uiGpuMs_          = toMs(TS_WORLD_END, TS_SCENE_END);
+            opaqueGpuMs_      = toMs(TS_OPAQUE_END, TS_WORLD_START);
             transparentGpuMs_ = toMs(TS_SCENE_END, TS_OPAQUE_END);
-            terrainGpuMs_    = toMs(TS_SCENE_END, TS_WORLD_START);
+            terrainGpuMs_     = toMs(TS_SCENE_END, TS_WORLD_START);
         }
+    } else {
+        gpuFrameTimeMs_ = 0.0;
+        worldGpuMs_ = 0.0;
+        uiGpuMs_ = 0.0;
+        opaqueGpuMs_ = 0.0;
+        transparentGpuMs_ = 0.0;
+        terrainGpuMs_ = 0.0;
     }
 
-    {
+    if (profilingQueriesEnabled_) {
         uint32_t qStatsBase = currentFrame_ * PIPELINE_STATS_PER_FRAME;
         VkResult r = vkGetQueryPoolResults(
             device_.device(), pipelineStatsPool_->getHandle(),
@@ -129,18 +156,10 @@ bool RenderEngine::beginFrame() {
             overdraw_ = 0.0;
             memBandwidthGBs_ = 0.0;
         }
-    }
-
-    VkResult result;
-    {
-        ScopedTimer t(cIdleMs_);
-        result = swapchain_->acquireNextImage(&currentImageIndex_, syncObjects_->getImageAvailable(currentFrame_));
-    }
-    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
-        return false;
-    }
-    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
-        throw std::runtime_error("failed to acquire swap chain image!");
+    } else {
+        pipelineStats_.fill(0);
+        overdraw_ = 0.0;
+        memBandwidthGBs_ = 0.0;
     }
 
     VkCommandBuffer cmd = commandBuffers_[currentImageIndex_];
@@ -151,12 +170,15 @@ bool RenderEngine::beginFrame() {
         throw std::runtime_error("failed to begin recording command buffer!");
     }
 
-    uint32_t qi = currentFrame_ * QUERIES_PER_FRAME;
-    vkCmdResetQueryPool(cmd, gpuQueryPool_->getHandle(), qi, QUERIES_PER_FRAME);
-    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, gpuQueryPool_->getHandle(), qi + TS_FRAME_START);
+    if (profilingQueriesEnabled_) {
+        uint32_t qi = currentFrame_ * QUERIES_PER_FRAME;
+        vkCmdResetQueryPool(cmd, gpuQueryPool_->getHandle(), qi, QUERIES_PER_FRAME);
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                            gpuQueryPool_->getHandle(), qi + TS_FRAME_START);
 
-    uint32_t qs = currentFrame_ * PIPELINE_STATS_PER_FRAME;
-    vkCmdResetQueryPool(cmd, pipelineStatsPool_->getHandle(), qs, PIPELINE_STATS_PER_FRAME);
+        uint32_t qs = currentFrame_ * PIPELINE_STATS_PER_FRAME;
+        vkCmdResetQueryPool(cmd, pipelineStatsPool_->getHandle(), qs, PIPELINE_STATS_PER_FRAME);
+    }
 
     return true;
 }
@@ -167,11 +189,13 @@ void RenderEngine::executeRenderPass(
 
     VkCommandBuffer cmd = commandBuffers_[currentImageIndex_];
     uint32_t qi = currentFrame_ * QUERIES_PER_FRAME;
-
-    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, gpuQueryPool_->getHandle(), qi + TS_WORLD_START);
-
     uint32_t qs = currentFrame_ * PIPELINE_STATS_PER_FRAME;
-    vkCmdBeginQuery(cmd, pipelineStatsPool_->getHandle(), qs, 0);
+
+    if (profilingQueriesEnabled_) {
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                            gpuQueryPool_->getHandle(), qi + TS_WORLD_START);
+        vkCmdBeginQuery(cmd, pipelineStatsPool_->getHandle(), qs, 0);
+    }
 
     VkRenderPassBeginInfo rpInfo{};
     rpInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -192,32 +216,42 @@ void RenderEngine::executeRenderPass(
 
     vkCmdEndRenderPass(cmd);
 
-    vkCmdEndQuery(cmd, pipelineStatsPool_->getHandle(), qs);
-
-    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, gpuQueryPool_->getHandle(), qi + TS_WORLD_END);
+    if (profilingQueriesEnabled_) {
+        vkCmdEndQuery(cmd, pipelineStatsPool_->getHandle(), qs);
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                            gpuQueryPool_->getHandle(), qi + TS_WORLD_END);
+    }
 }
 
 bool RenderEngine::endFrame() {
     VkCommandBuffer cmd = commandBuffers_[currentImageIndex_];
     uint32_t qi = currentFrame_ * QUERIES_PER_FRAME;
 
-    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, gpuQueryPool_->getHandle(), qi + TS_FRAME_END);
+    if (profilingQueriesEnabled_) {
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                            gpuQueryPool_->getHandle(), qi + TS_FRAME_END);
+    }
 
     if (vkEndCommandBuffer(cmd) != VK_SUCCESS) {
         throw std::runtime_error("failed to record command buffer!");
     }
 
-    if (imagesInFlight_[currentImageIndex_] != VK_NULL_HANDLE) {
-        ScopedTimer t(cIdleMs_);
-        vkWaitForFences(device_.device(), 1, &imagesInFlight_[currentImageIndex_], VK_TRUE, UINT64_MAX);
-    }
-    imagesInFlight_[currentImageIndex_] = syncObjects_->getInFlight(currentFrame_);
+    // The per-image fence is waited in beginFrame(), before this command buffer
+    // is reset/recorded. Waiting here would be too late once a frame slot can
+    // be reused for the same swapchain image.
+    VkFence inFlightFence = syncObjects_->getInFlight(currentFrame_);
+    imagesInFlight_[currentImageIndex_] = inFlightFence;
 
     VkSubmitInfo submitInfo{};
     submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 
+    // Waiting at TOP_OF_PIPE makes the TS_FRAME_START timestamp (also written
+    // at TOP_OF_PIPE) execute after the image is actually available. With a
+    // COLOR_ATTACHMENT_OUTPUT wait, the timestamp can be recorded before the
+    // semaphore resolves and the present/compositor wait gets charged to GPU
+    // time, which made the profiler show a fake GPU-time spike.
     VkSemaphore waitSemaphores[] = {syncObjects_->getImageAvailable(currentFrame_)};
-    VkPipelineStageFlags waitStages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
+    VkPipelineStageFlags waitStages[] = {VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT};
     submitInfo.waitSemaphoreCount = 1;
     submitInfo.pWaitSemaphores = waitSemaphores;
     submitInfo.pWaitDstStageMask = waitStages;
@@ -229,7 +263,6 @@ bool RenderEngine::endFrame() {
     submitInfo.signalSemaphoreCount = 1;
     submitInfo.pSignalSemaphores = signalSemaphores;
 
-    VkFence inFlightFence = syncObjects_->getInFlight(currentFrame_);
     vkResetFences(device_.device(), 1, &inFlightFence);
 
     if (vkQueueSubmit(device_.graphicsQueue(), 1, &submitInfo, inFlightFence) != VK_SUCCESS) {

@@ -9,8 +9,8 @@ layout(push_constant) uniform PushConstants {
 layout(location = 0) in uvec4 inPacked;
 layout(location = 1) in vec2 inUv;
 
-layout(location = 0) out vec2  fragUv;
-layout(location = 1) out float fragTexIndex;
+layout(location = 0) out vec2 fragUv;
+layout(location = 1) flat out uint fragTexLayer;
 
 void main() {
     // chunkOrigin.y carries the world's minY, so local Y 0 maps to world minY.
@@ -18,5 +18,6 @@ void main() {
     vec3 worldPos = localPos + pc.chunkOrigin.xyz;
     gl_Position = pc.viewProj * vec4(worldPos, 1.0);
     fragUv = inUv;
-    fragTexIndex = float(inPacked.w & 0x1FFFu);
+    // Texture layer is constant across a primitive; don't pay for interpolation.
+    fragTexLayer = inPacked.w & 0x1FFFu;
 }

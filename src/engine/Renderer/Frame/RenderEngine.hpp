@@ -107,8 +107,18 @@ public:
     double getTransparentGpuMs() const { return transparentGpuMs_; }
     double getTerrainGpuMs() const { return terrainGpuMs_; }
 
-    VkQueryPool getGpuQueryPool() const { return gpuQueryPool_ ? gpuQueryPool_->getHandle() : VK_NULL_HANDLE; }
-    VkQueryPool getPipelineStatsPool() const { return pipelineStatsPool_ ? pipelineStatsPool_->getHandle() : VK_NULL_HANDLE; }
+    // GPU timestamp/pipeline-stat queries are only needed while the debug
+    // overlay or a profiler capture is active. Keeping them off during normal
+    // play avoids per-frame query resets, writes, and readbacks.
+    void setProfilingQueriesEnabled(bool enabled) { profilingQueriesEnabled_ = enabled; }
+    bool profilingQueriesEnabled() const { return profilingQueriesEnabled_; }
+
+    VkQueryPool getGpuQueryPool() const {
+        return profilingQueriesEnabled_ && gpuQueryPool_ ? gpuQueryPool_->getHandle() : VK_NULL_HANDLE;
+    }
+    VkQueryPool getPipelineStatsPool() const {
+        return profilingQueriesEnabled_ && pipelineStatsPool_ ? pipelineStatsPool_->getHandle() : VK_NULL_HANDLE;
+    }
 
     RenderTarget buildRenderTarget(const FrameScene& scene) const {
         // Keyed on the screen's chosen background, NOT on renderTerrain. The
@@ -172,6 +182,7 @@ private:
     double timestampPeriod_ = 1.0;
 
     std::unique_ptr<QueryPool> pipelineStatsPool_;
+    bool profilingQueriesEnabled_ = false;
 
     std::unique_ptr<CommandPool> commandPool_;
 

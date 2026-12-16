@@ -1,5 +1,8 @@
 #include "engine/Renderer/Frame/GLFWWindow.hpp"
 
+#include "engine/Util/LogUtils.hpp"
+#include "engine/Util/StringUtils.hpp"
+
 #include <stdexcept>
 
 namespace kc::engine {
@@ -14,6 +17,12 @@ namespace kc::engine {
     }
 
     void GLFWWindow::initWindow() {
+        glfwSetErrorCallback([](int error, const char* description) {
+            LogUtils::error(ThreadName::Input, "GLFW",
+                StringUtils::build("GLFW error {}: {}", error,
+                                   description ? description : "unknown"));
+        });
+
         glfwInit();
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);

@@ -60,6 +60,9 @@ namespace kc::engine {
         // down (cleanup() flips it inactive so late events are no-ops).
         std::shared_ptr<UiDebugOverlay> debugOverlay_;
         EventSubscription debugOverlaySub_;
+        // Mirrored into FrameScene::profilingQueriesEnabled each render pass so
+        // the renderer knows the GPU/pipeline stats have a live consumer.
+        bool debugOverlayActive_ = false;
         bool wasDebugOn_ = false;
         UiHotbarOverlay hotbar_;
         UiDeathScreenOverlay deathScreen_;

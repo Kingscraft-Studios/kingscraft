@@ -64,6 +64,7 @@ namespace kc::engine {
         debugOverlay_ = std::make_shared<UiDebugOverlay>();
         debugOverlay_->init(ui, static_cast<float>(extent_.width), static_cast<float>(extent_.height));
         debugOverlaySub_ = EventManager::get().registerScopedListener(debugOverlay_);
+        debugOverlayActive_ = true;
         hotbar_.init(ui, static_cast<float>(extent_.width), static_cast<float>(extent_.height));
         deathScreen_.init(ui, static_cast<float>(extent_.width), static_cast<float>(extent_.height));
 
@@ -211,13 +212,15 @@ namespace kc::engine {
     }
 
 void WorldScreen::render(FrameScene& scene) {
+    // Publish whether a live stats overlay needs GPU/pipeline queries. Do this
+    // before the early-out so even an empty world frame carries the flag.
+    scene.profilingQueriesEnabled = debugOverlayActive_;
+
     World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
     if (!worldPtr) {
         // World destroyed between ticks (or screen outliving its session):
-        // submit an empty sky frame rather than dereferencing a null world.
-        scene.background = WorldBackground::Sky;
-        scene.terrain.draws.clear();
-        scene.terrain.renderTerrain = false;
+        // FrameExchange already reset this buffer to the empty-sky defaults,
+        // so just skip filling it instead of dereferencing a null world.
         return;
     }
     World& world = *worldPtr;
@@ -283,6 +286,7 @@ void WorldScreen::render(FrameScene& scene) {
         auto& ui = Runtime::get().renderThread->getUI();
         hotbar_.cleanup(ui);
         if (debugOverlay_) {
+            debugOverlayActive_ = false;
             debugOverlay_->cleanup(ui);
             debugOverlaySub_.unsubscribe();
         }

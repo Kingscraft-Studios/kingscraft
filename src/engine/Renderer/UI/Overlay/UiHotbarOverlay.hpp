@@ -4,7 +4,6 @@
 #include "engine/Renderer/UI/Engine/UiStyleHandle.hpp"
 #include "engine/Renderer/UI/Engine/UiTextureHandle.hpp"
 #include "engine/Renderer/UI/Elements/UiRect.hpp"
-#include "engine/Renderer/UI/Elements/UiTextBlock.hpp"
 #include "engine/Renderer/UI/Elements/UiImage.hpp"
 #include "engine/Renderer/UI/Elements/UiGroup.hpp"
 #include <atomic>
@@ -58,7 +57,6 @@ namespace kc::engine {
         UiRect selection_;
         UiRect slots_[SLOT_COUNT];
         UiImage slotIcons_[SLOT_COUNT];
-        UiTextBlock slotNumbers_[SLOT_COUNT];
 
         const Item* slotItems_[SLOT_COUNT] = {};
         SlotIconCache iconCache_[SLOT_COUNT];

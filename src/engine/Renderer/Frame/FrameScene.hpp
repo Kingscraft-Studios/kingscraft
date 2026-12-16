@@ -1,4 +1,5 @@
 #pragma once
+#include <utility>
 #include <vector>
 #include <glm/glm.hpp>
 
@@ -10,8 +11,12 @@ namespace kc::engine {
     };
 
     struct TerrainDraw {
-        uint64_t chunkKey;
-        glm::vec3 worldOrigin;
+        uint64_t chunkKey = 0;
+        glm::vec3 worldOrigin{0.0f};
+        // CPU mesh counts mirrored from the chunk's SubChunks. Lets the renderer
+        // skip empty opaque/transparent passes before buffer binds/push constants.
+        uint32_t opaqueIndexCount = 0;
+        uint32_t transparentIndexCount = 0;
     };
 
     struct TerrainPass {
@@ -19,7 +24,7 @@ namespace kc::engine {
         // Whether the world pass runs this frame. Kept separate from
         // WorldBackground so that a screen which wants the world drawn can never
         // be mistaken for one that does not.
-        bool renderTerrain;
+        bool renderTerrain = false;
     };
 
     // Which clear colour the frame starts from. This used to be inferred from
@@ -35,7 +40,7 @@ namespace kc::engine {
     };
 
     struct UiPass {
-        bool enabled;
+        bool enabled = false;
     };
 
     struct HighlightPass {
@@ -44,10 +49,10 @@ namespace kc::engine {
     };
 
     struct FrameStats {
-        float delta;
+        float delta = 0.0f;
 
-        double cpuTickMs;
-        double cpuFrameTimeMs;
+        double cpuTickMs = 0.0;
+        double cpuFrameTimeMs = 0.0;
     };
 
     struct Settings {
@@ -55,6 +60,11 @@ namespace kc::engine {
     };
 
     struct FrameScene {
+        // Set by the screen that owns a live metrics overlay. The renderer
+        // keeps GPU timestamp/pipeline-stat queries enabled only while some
+        // consumer needs the values, so this defaults to false (e.g. menu).
+        bool profilingQueriesEnabled = false;
+
         CameraData camera;
 
     TerrainPass terrain;
@@ -70,6 +80,17 @@ namespace kc::engine {
     Settings settings;
 
     FrameStats stats;
+
+    // Restores every field to the same state as a freshly default-constructed
+    // FrameScene. The draw vector's allocation is moved out and back so the
+    // next world frame does not reallocate its chunk list every time a buffer
+    // is recycled.
+    void reset() {
+        auto draws = std::move(terrain.draws);
+        draws.clear();
+        *this = FrameScene{};
+        terrain.draws = std::move(draws);
+    }
 };
 
 } // namespace kc::engine

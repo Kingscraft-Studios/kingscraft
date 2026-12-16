@@ -16,16 +16,6 @@ namespace kc::engine {
             return StringUtils::build("{}-{}", StringUtils::toLower(name), shaderStageSuffix(stage));
         }
 
-        std::string hexDigest(const std::array<uint8_t, 16>& d) {
-            static const char* k = "0123456789abcdef";
-            std::string s;
-            s.reserve(32);
-            for (uint8_t b : d) {
-                s.push_back(k[b >> 4]);
-                s.push_back(k[b & 0x0F]);
-            }
-            return s;
-        }
     }
 
     void ShaderCacheStorage::load() {
@@ -74,10 +64,7 @@ namespace kc::engine {
             const auto hash = Md5::hash(source);
 
             std::vector<char> spv;
-            if (loadCached(key, cacheName, hash, spv)) {
-                LogUtils::info(ThreadName::Engine,
-                    "Shaders", StringUtils::build("{} up to date (cached, {} bytes)",
-                                         key, spv.size()));
+            if (loadCached(cacheName, hash, spv)) {
                 shaders[key] = std::move(spv);
                 ++cached;
                 continue;
@@ -96,9 +83,6 @@ namespace kc::engine {
 
             IO::Get().getBuiltinTemplates().getCacheTemplate().write(cacheName, header, *compiledSpv);
 
-            LogUtils::info(ThreadName::Engine,
-                "Shaders", StringUtils::build("Compiled {} ({} bytes SPIR-V, hash {})", key,
-                                     compiledSpv->size(), hexDigest(hash)));
             shaders[key] = std::move(*compiledSpv);
             ++compiled;
         }
@@ -124,8 +108,7 @@ namespace kc::engine {
         return it->second;
     }
 
-    bool ShaderCacheStorage::loadCached(const std::string& key,
-                                        const std::string& cacheName,
+    bool ShaderCacheStorage::loadCached(const std::string& cacheName,
                                         const std::array<uint8_t, 16>& hash,
                                         std::vector<char>& out) {
         auto& cacheTemplate = IO::Get().getBuiltinTemplates().getCacheTemplate();
@@ -135,8 +118,6 @@ namespace kc::engine {
             return false; // no cache yet -> compile
 
         if (!validator_.validate(header, hash)) {
-            LogUtils::info(ThreadName::Engine,
-                "Shaders", StringUtils::build("{} stale; recompiling", key));
             return false;
         }
 
