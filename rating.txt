@@ -1,13 +1,13 @@
 Category                       Score (0-100)
 
-Architecture & Design	       89
-Code Quality	               88
-Performance & Optimization	   85
-API User-Friendliness	       77
-Graphics / Rendering	       83
-Threading & Concurrency	       90
-Documentation	               45
-Error Handling & Robustness	   71
+Architecture & Design	       92
+Code Quality	               89
+Performance & Optimization	   91
+API User-Friendliness	       80
+Graphics / Rendering	       89
+Threading & Concurrency	       93
+Documentation	               61
+Error Handling & Robustness	   79
 
 
-Overall	                       87
+Overall	                       90
