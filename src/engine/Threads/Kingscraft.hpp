@@ -11,6 +11,7 @@
 #include "engine/Core/Screen/ScreenManager.hpp"
 #include "engine/Core/World/WorldManager.hpp"
 #include "engine/Input/ActionRouter.hpp"
+#include "engine/Renderer/UI/Debug/ProfilingCapture.hpp"
 
 namespace kc::engine {
 
@@ -40,12 +41,9 @@ public:
     // thread never touches it directly.
     GameLogicMetrics& getCPUMetrics() { return cpu_; }
 
-    // Biome encoding at the player's feet, updated each tick on this thread,
-    // read atomically from the renderer thread (UiDebugOverlay).
-    uint64_t getCurrentBiome() { return currentBiomeEncoded_.load(std::memory_order_relaxed); }
-
-    // FLY state for the debug overlay (double-jump fly mode).
-    bool isPlayerFlying() { return playerFlying_.load(std::memory_order_relaxed); }
+    // Owned here because start(), tick() and feedFrame() all run on GameLogic.
+    // ProfilingCaptureListener reads this through Runtime on the same thread.
+    ProfilingCapture& getProfilerCapture() { return profilerCapture_; }
 
 private:
     void tick();
@@ -80,10 +78,8 @@ private:
     ActionRouter::Subscription profilerSub_;
     ActionRouter::Subscription dumpSub_;
 
-    std::atomic<uint64_t> currentBiomeEncoded_{0};
-    std::atomic<bool> playerFlying_{false};
-
     GameLogicMetrics cpu_;
+    ProfilingCapture profilerCapture_;
 };
 
 }

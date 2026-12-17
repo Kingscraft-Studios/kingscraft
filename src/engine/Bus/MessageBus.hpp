@@ -10,7 +10,7 @@
 #include "engine/Bus/Message.hpp"
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Bus/RequestHandle.hpp"
-#include "engine/Event/detail/CurrentThread.hpp"
+#include "../Event/Meta/CurrentThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 
 namespace kc::engine {
@@ -69,7 +69,7 @@ public:
 
         // Same-thread request: the target is this thread, so queueing would
         // deadlock any wait(). The context is already correct, so run inline.
-        if (detail::currentThread() != ThreadName::Unknown && detail::currentThread() == target) {
+        if (currentThread() != ThreadName::Unknown && currentThread() == target) {
             payload();
             return RequestHandle<T>(std::move(state), true);
         }

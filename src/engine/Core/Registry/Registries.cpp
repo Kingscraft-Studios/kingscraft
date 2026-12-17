@@ -1,7 +1,7 @@
 #include "engine/Core/Registry/Registries.hpp"
 
 #include "engine/Core/Registry/RegistryCatalog.hpp"
-#include "engine/Event/EventManager.hpp"
+#include "../../Event/Core/EventManager.hpp"
 #include "engine/Event/Events/RegistryBuildEvent.hpp"
 
 namespace kc::engine {

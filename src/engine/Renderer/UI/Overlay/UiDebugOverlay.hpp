@@ -7,12 +7,18 @@
 #include "engine/Util/TimeUtil.hpp"
 #include "engine/Core/Observability/Metrics/MetricsTypes.hpp"
 #include "engine/Event/Events/MetricsUpdateEvent.hpp"
-#include "engine/Event/KCEventHandler.hpp"
+#include "../../../Event/Meta/KCEventHandler.hpp"
 #include "engine/Event/Listener.hpp"
-#include "engine/Event/detail/EventRegistrar.hpp"
+#include "../../../Event/Meta/EventRegistrar.hpp"
 
 #include <atomic>
+#include <cmath>
 #include <memory>
+
+#include "engine/Core/Registry/RegistryKey.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
+#include "engine/Core/World/Biomes/Biome.hpp"
+#include "engine/Threads/Kingscraft.hpp"
 
 namespace kc::engine {
 
@@ -25,12 +31,32 @@ namespace kc::engine {
         void setFrame(const FrameMetrics& frame);
         void cleanup(UiWrapper& ui) override;
 
-        // Must be public: EventManager's generated dispatch lambda calls the
-        // kcOnEvent helper from outside the class. Runs on the renderer thread
-        // (the event is posted there by Observability).
-        KC_EVENT_HANDLER(MetricsUpdateEvent, onMetricsUpdate, ThreadName::Renderer)
+        KC_EVENT_HANDLER(MetricsUpdateEvent, onMetricsUpdate, ThreadName::GameLogic)
 
     private:
+        std::string getBiomeName() {
+            if (World* world = Runtime::get().kingscraft->getWorldManager().getWorld()) {
+                const glm::vec3 body = world->getPlayer().getBodyPosition();
+
+                if (const auto* terrainGenerator = dynamic_cast<const DefaultTerrainGenerator*>(&world->getTerrainGenerator())) {
+                    // getBiomeAt() returns a RegistryKey by value; resolve it into a
+                    // guarded Biome* instead of binding a reference to the temporary.
+                    const RegistryKey<Biome> key = terrainGenerator->getBiomeAt(
+                        static_cast<int>(std::floor(body.x)),
+                        static_cast<int>(std::floor(body.z)));
+
+                    if (const Biome* biome = key) {
+                        const std::string& name = biome->getName();
+                        if (!name.empty()) {
+                            return name;
+                        }
+                    }
+                }
+            }
+
+            return "--";
+        }
+
         void onMetricsUpdate(MetricsUpdateEvent& event);
 
         // Flipped false in cleanup() BEFORE the elements are detached, so an

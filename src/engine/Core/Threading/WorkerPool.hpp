@@ -5,7 +5,7 @@
 
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Bus/MessageBus.hpp"
-#include "engine/Event/detail/CurrentThread.hpp"
+#include "../../Event/Meta/CurrentThread.hpp"
 #include "engine/Threads/BaseThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 
@@ -43,7 +43,7 @@ namespace kc::engine {
             ThreadName threadName = workerToThreadName(worker);
 
             std::thread t([p = std::move(promise), threadName, ...capturedArgs = std::forward<Args>(args)]() mutable {
-                detail::setCurrentThread(threadName);
+                setCurrentThread(threadName);
                 auto instance = std::make_unique<T>(std::forward<decltype(capturedArgs)>(capturedArgs)...);
                 BaseThread* rawPtr = instance.get();
                 p.set_value(std::move(instance));

@@ -1,6 +1,6 @@
 #pragma once
 
-namespace kc::engine::detail {
+namespace kc::engine {
 
     template<typename EventType>
     struct TypeTag {

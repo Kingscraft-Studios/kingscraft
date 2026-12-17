@@ -1,5 +1,5 @@
-#include "engine/Event/EventSubscription.hpp"
-#include "engine/Event/EventManager.hpp"
+#include "engine/Event/Core//EventSubscription.hpp"
+#include "EventManager.hpp"
 
 namespace kc::engine {
     EventSubscription::~EventSubscription() {

@@ -3,7 +3,7 @@
 #include <atomic>
 #include <cstdint>
 
-namespace kc::engine::detail {
+namespace kc::engine {
 
     inline uint64_t typeIdCounter() {
         static std::atomic<uint64_t> counter{1};

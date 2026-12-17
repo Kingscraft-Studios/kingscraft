@@ -4,7 +4,7 @@
 #include <memory>
 
 #include "engine/Bus/Message.hpp"
-#include "engine/Event/EventPriority.hpp"
+#include "EventPriority.hpp"
 
 namespace kc::engine {
 

@@ -6,7 +6,7 @@
 #include <cmath>
 
 namespace kc::engine {
-    MountainsBiome::MountainsBiome() {
+    MountainsBiome::MountainsBiome(const std::string& name) : Biome(name) {
         layers = {
             {Blocks::GRASS_BLOCK, 1}, // grass cap on the lower slopes
             {Blocks::DIRT,        3}, // soil under that cap

@@ -33,12 +33,8 @@ namespace kc::engine {
         // Returns the active world, or nullptr when no world session exists.
         // Callers must null-check; there is intentionally no reference-returning
         // accessor.
-        [[nodiscard]] World* getWorld() { return world.get(); }
-        [[nodiscard]] const World* getWorld() const { return world.get(); }
-
-        DefaultTerrainGenerator* getTerrainGenerator() {
-            return terrainGenerator.get();
-        }
+        World* getWorld() { return world.get(); }
+        const World* getWorld() const { return world.get(); }
     private:
         std::unique_ptr<DefaultTerrainGenerator> terrainGenerator;
         std::unique_ptr<World> world;

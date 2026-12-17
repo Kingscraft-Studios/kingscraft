@@ -4,8 +4,6 @@
 #include "engine/Renderer/UI/Engine/UiStyle.hpp"
 #include "engine/Threads/Engine.hpp"
 #include "engine/Threads/Kingscraft.hpp"
-#include "engine/Core/Threading/Runtime.hpp"
-#include "engine/Core/Registry/Registry.hpp"
 
 namespace kc::engine {
 
@@ -100,10 +98,10 @@ namespace kc::engine {
             char buf2[256];
             int n2 = snprintf(buf2, sizeof(buf2),
                 "Verts: %llu  Tris: %llu  Ch: %u/%u  FS: %lluM  OD: %.1fx  BW: %.1fGB/s",
-                (unsigned long long)latestIaVerts_,
-                (unsigned long long)latestIaPrims_,
+                static_cast<unsigned long long>(latestIaVerts_),
+                static_cast<unsigned long long>(latestIaPrims_),
                 latestVisibleSubChunks_, latestVisibleChunks_,
-                (unsigned long long)fsMil,
+                static_cast<unsigned long long>(fsMil),
                 latestOverdraw_, latestMemBwGBs_);
             line2_.setText(std::string(buf2, n2));
 
@@ -116,15 +114,7 @@ namespace kc::engine {
                 latestCIdle_, latestOcclusionRemoved_, latestOcclusionTested_);
             line3_.setText(std::string(buf3, n3));
 
-            // Current biome under the player (published by the GameLogic thread).
-            uint64_t enc = Runtime::get().kingscraft->getCurrentBiome();
-            std::string biomeName;
-            if (enc) biomeName = Registry<Biome>::getRegistry().getIdentifier(enc);
-            auto sep = biomeName.find(':');
-            if (sep != std::string::npos) biomeName = biomeName.substr(sep + 1);
-            if (biomeName.empty()) biomeName = "--";
-            std::string line4 = StringUtils::build("Biome: {}{}", biomeName,
-                Runtime::get().kingscraft->isPlayerFlying() ? "  [FLY]" : "");
+            std::string line4 = StringUtils::build("Biome: {}", getBiomeName());
             line4_.setText(line4);
 
             elapsed_ = 0.0;

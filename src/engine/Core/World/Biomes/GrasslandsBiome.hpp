@@ -4,6 +4,6 @@
 namespace kc::engine {
     class GrasslandsBiome : public Biome {
     public:
-        GrasslandsBiome();
+        explicit GrasslandsBiome(const std::string& name);
     };
 }

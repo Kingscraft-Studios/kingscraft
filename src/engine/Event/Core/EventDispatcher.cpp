@@ -1,4 +1,4 @@
-#include "engine/Event/EventDispatcher.hpp"
+#include "engine/Event/Core/EventDispatcher.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -6,7 +6,7 @@
 #include <stdexcept>
 
 #include "engine/Bus/MessageBus.hpp"
-#include "engine/Event/detail/CurrentThread.hpp"
+#include "engine/Event/Meta/CurrentThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
 
@@ -118,7 +118,7 @@ namespace kc::engine {
         // the wait times out instead of deadlocking forever. No such handler
         // exists today, and a live target replies long before the timeout.
         for (const auto& group : groupByThread(snapshot)) {
-            if (group.thread == detail::currentThread()) {
+            if (group.thread == currentThread()) {
                 // Serialize handler bodies; recursive so a handler may fire
                 // (and immediately handle) nested events on its own thread.
                 std::lock_guard<std::recursive_mutex> lock(invokeMutex);
@@ -162,7 +162,7 @@ namespace kc::engine {
 
         auto groups = groupByThread(snapshot);
         const int remoteCount = static_cast<int>(std::count_if(groups.begin(), groups.end(),
-            [](const ThreadGroup& g) { return g.thread != detail::currentThread(); }));
+            [](const ThreadGroup& g) { return g.thread != currentThread(); }));
 
         // Shared completion state. The event is held here (and by every posted
         // group lambda) so it outlives the firing call; each remote group
@@ -176,8 +176,8 @@ namespace kc::engine {
         };
 
         for (const auto& group : groups) {
-            if (group.thread == detail::currentThread()) {
-                std::lock_guard<std::recursive_mutex> lock(invokeMutex);
+            if (group.thread == currentThread()) {
+                std::lock_guard lock(invokeMutex);
                 for (const auto& handler : group.handlers) invokeHandler(handler, *event);
                 continue;
             }

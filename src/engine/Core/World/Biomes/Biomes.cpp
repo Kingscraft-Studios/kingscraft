@@ -17,11 +17,11 @@ namespace kc::engine {
     void Biomes::registerBiomes() {
         auto& registry = Registry<Biome>::getRegistry();
 
-        registry.add(GRASSLANDS, std::make_unique<GrasslandsBiome>());
-        registry.add(FOREST, std::make_unique<ForestBiome>());
-        registry.add(DESERT, std::make_unique<DesertBiome>());
-        registry.add(MOUNTAINS, std::make_unique<MountainsBiome>());
-        registry.add(OCEAN, std::make_unique<OceanBiome>());
-        registry.add(RIVER, std::make_unique<RiverBiome>());
+        registry.add(GRASSLANDS, std::make_unique<GrasslandsBiome>("grasslands"));
+        registry.add(FOREST, std::make_unique<ForestBiome>("forest"));
+        registry.add(DESERT, std::make_unique<DesertBiome>("desert"));
+        registry.add(MOUNTAINS, std::make_unique<MountainsBiome>("mountains"));
+        registry.add(OCEAN, std::make_unique<OceanBiome>("ocean"));
+        registry.add(RIVER, std::make_unique<RiverBiome>("river"));
     }
 }

@@ -9,7 +9,7 @@
 #include "engine/Renderer/UI/Overlay/UiDeathScreenOverlay.hpp"
 #include "engine/Renderer/UI/Engine/UiStyleHandle.hpp"
 #include "engine/Renderer/UI/Elements/UiRect.hpp"
-#include "engine/Event/EventSubscription.hpp"
+#include "../../Event/Core/EventSubscription.hpp"
 #include <array>
 #include <memory>
 #include <glm/glm.hpp>

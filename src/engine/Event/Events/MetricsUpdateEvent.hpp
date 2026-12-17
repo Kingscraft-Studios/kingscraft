@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/Core/Observability/Metrics/MetricsTypes.hpp"
-#include "engine/Event/Events/Event.hpp"
+#include "../Event.hpp"
 
 namespace kc::engine {
 

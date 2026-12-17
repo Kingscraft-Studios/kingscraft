@@ -1,7 +1,7 @@
 #include "engine/Threads/Engine.hpp"
 #include "engine/Bus/MessageBus.hpp"
 #include "../Core/Bootstrapper.hpp"
-#include "engine/Event/detail/CurrentThread.hpp"
+#include "../Event/Meta/CurrentThread.hpp"
 
 #include <chrono>
 #include <exception>
@@ -49,7 +49,6 @@ namespace kc::engine {
         mailbox_ = std::make_shared<Mailbox>();
         MessageBus::Get().subscribe(ThreadName::Engine, mailbox_);
         mailboxThread = std::thread([this]() {
-            detail::setCurrentThread(ThreadName::Engine);
             while (runningMailbox) {
                 Message msg;
                 while (mailbox_->pop_for(msg, std::chrono::milliseconds(100))) {
@@ -81,7 +80,7 @@ namespace kc::engine {
     }
 
     void Engine::run() {
-        detail::setCurrentThread(ThreadName::Engine);
+        setCurrentThread(ThreadName::Engine);
 
         if (!running_.load()) return;
 

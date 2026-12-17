@@ -27,6 +27,8 @@ namespace kc::engine {
     // not layers.)
     class RiverBiome : public Biome {
     public:
+        explicit RiverBiome(const std::string& name);
+
         // How far above the waterline the sand shore still reaches. One block:
         // the column whose top sits at the water surface (sea - 1, the topmost
         // water block) is the waterline and the one above it (seaLevel) is the

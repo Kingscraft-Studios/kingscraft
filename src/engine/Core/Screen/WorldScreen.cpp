@@ -5,7 +5,7 @@
 
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/World/World.hpp"
-#include "engine/Event/EventManager.hpp"
+#include "../../Event/Core/EventManager.hpp"
 #include "engine/Event/Events/BlockBreakEvent.hpp"
 #include "engine/Event/Events/BlockPlaceEvent.hpp"
 #include "engine/Renderer/UI/Debug/ProfilingCapture.hpp"
@@ -59,7 +59,7 @@ namespace kc::engine {
         World& world = *worldPtr;
         auto& ui = Runtime::get().renderThread->getUI();
 
-        world.getPlayerController().setCaptured(true);
+        world.getPlayer().setCaptured(true);
         updateUiCapture();
 
         debugOverlay_ = std::make_shared<UiDebugOverlay>();
@@ -168,16 +168,16 @@ namespace kc::engine {
         World& world = *worldPtr;
         bool debug = Runtime::get().renderThread->getUI().isDebugModeOn();
 
-        if (debug != wasDebugOn_ && !world.getPlayerController().isDead()) {
+        if (debug != wasDebugOn_ && !world.getPlayer().isDead()) {
             wasDebugOn_ = debug;
             debugCapture_ = debug;
             updateUiCapture();
             if (debug) {
-                world.getPlayerController().setCaptured(false);
+                world.getPlayer().setCaptured(false);
             } else {
-                world.getPlayerController().setCaptured(true);
+                world.getPlayer().setCaptured(true);
             }
-            world.getPlayerController().resetMouse();
+            world.getPlayer().resetMouse();
         }
 
         world.tick(dt);
@@ -194,8 +194,8 @@ namespace kc::engine {
         World& world = *worldPtr;
         deathCapture_ = true;
         updateUiCapture();
-        world.getPlayerController().setCaptured(false);
-        world.getPlayerController().resetMouse();
+        world.getPlayer().setCaptured(false);
+        world.getPlayer().resetMouse();
         deathScreen_.show(Runtime::get().renderThread->getUI());
     }
 
@@ -207,15 +207,15 @@ namespace kc::engine {
         updateUiCapture();
         // Debug capture may still be active after respawn; keep the cursor
         // usable in that case instead of blindly re-capturing it.
-        world.getPlayerController().setCaptured(!(debugCapture_ || deathCapture_));
-        world.getPlayerController().resetMouse();
+        world.getPlayer().setCaptured(!(debugCapture_ || deathCapture_));
+        world.getPlayer().resetMouse();
         deathScreen_.hide(Runtime::get().renderThread->getUI());
     }
 
 void WorldScreen::render(FrameScene& scene) {
     // Publish whether a live stats overlay needs GPU/pipeline queries. Do this
     // before the early-out so even an empty world frame carries the flag.
-    scene.profilingQueriesEnabled = debugOverlayActive_;
+    scene.profilingQueriesEnabled = debugOverlayActive_ || Runtime::get().kingscraft->getProfilerCapture().isActive();
 
     World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
     if (!worldPtr) {
@@ -234,15 +234,15 @@ void WorldScreen::render(FrameScene& scene) {
     scene.background = WorldBackground::Sky;
     scene.ui.enabled = true;
 
-    world.getPlayerController().updateProjection(extent_, settings.fov,
+    world.getPlayer().updateProjection(extent_, settings.fov,
                                            settings.nearPlane, settings.farPlane);
 
-        glm::mat4 viewProj = world.getPlayerController().getViewProj();
+        glm::mat4 viewProj = world.getPlayer().getViewProj();
         scene.camera.viewProj = viewProj;
 
         scene.highlight.enabled = false;
-        if (world.getPlayerController().isCursorCaptured()) {
-            const Camera& cam = world.getPlayerController().getCamera();
+        if (world.getPlayer().isCursorCaptured()) {
+            const Camera& cam = world.getPlayer().getCamera();
             RaycastHit hit = raycastBlock(cam.getPosition(), cam.getForward(), 8.0f,
                                           world);
             if (hit.hit) {
@@ -257,7 +257,7 @@ void WorldScreen::render(FrameScene& scene) {
         uint32_t visibleChunks = 0, visibleSubChunks = 0;
         uint32_t occlusionTested = 0, occlusionRemoved = 0;
         terrainRenderer_.render(scene, world.getLoadedChunks(),
-                                viewProj, world.getPlayerController().getCamera().getPosition(),
+                                viewProj, world.getPlayer().getCamera().getPosition(),
                                 settings.enableFrustumCulling,
                                 worldChunkLookup, &world,
                                 &frustumMs, &drawMs, &visibleChunks,
@@ -333,9 +333,9 @@ void WorldScreen::render(FrameScene& scene) {
         if (!worldPtr) return;
         World& world = *worldPtr;
         if (action != GLFW_PRESS) return;
-        if (!world.getPlayerController().isCursorCaptured()) return;
+        if (!world.getPlayer().isCursorCaptured()) return;
 
-        const Camera& cam = world.getPlayerController().getCamera();
+        const Camera& cam = world.getPlayer().getCamera();
         glm::vec3 origin = cam.getPosition();
         glm::vec3 dir = cam.getForward();
 

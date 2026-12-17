@@ -3,7 +3,7 @@
 #include "engine/Core/Blocks/Blocks.hpp"
 
 namespace kc::engine {
-    ForestBiome::ForestBiome() {
+    ForestBiome::ForestBiome(const std::string& name) : Biome(name) {
         layers = {
             {Blocks::FOREST_GRASS, 1}, // surface
             {Blocks::DIRT,         3}, // below

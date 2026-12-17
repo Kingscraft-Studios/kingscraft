@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace kc::engine {
@@ -61,10 +62,13 @@ namespace kc::engine {
         // HomelandsNoise: shape is the noise graph's job, not the biome's. Only
         // the layer stack is still per-biome state.
         std::vector<TerrainGenSettings::Layer> layers;
+        std::string name;
 
     public:
-        Biome() = default;
+        explicit Biome(const std::string& name) : name(name) {}
         virtual ~Biome() = default;
+
+        const std::string& getName() const { return name; }
 
         // Bare-rock override hook. Default: no biome exposes rock by itself.
         //

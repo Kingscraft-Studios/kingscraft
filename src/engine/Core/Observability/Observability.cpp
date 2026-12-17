@@ -1,6 +1,6 @@
 #include "engine/Core/Observability/Observability.hpp"
 
-#include "engine/Event/EventManager.hpp"
+#include "../../Event/Core/EventManager.hpp"
 #include "engine/Event/Events/MetricsUpdateEvent.hpp"
 
 namespace kc::engine {

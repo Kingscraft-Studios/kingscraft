@@ -28,7 +28,6 @@ namespace kc::engine {
         void requestTeardown();
 
         UiWrapper& getUI() { return app->getUiSystem(); }
-        ProfilingCapture& getProfilerCapture() { return app->getProfileCapture(); }
         Renderer& getRenderer() { return *app; }
         TextureCacheManager& getTextureCacheManager() { return app->getTextureCacheManager();}
         Device& getDevice() { return app->getDevice(); }

@@ -1,11 +1,11 @@
 #pragma once
-#include "engine/Event/detail/TypeTag.hpp"
+#include "TypeTag.hpp"
 #include "engine/Bus/Message.hpp"
-#include "engine/Event/EventPriority.hpp"
-#include "engine/Event/Events/Event.hpp"
+#include "../Core/EventPriority.hpp"
+#include "../Event.hpp"
 #include "engine/Event/Listener.hpp"
 
-namespace kc::engine::detail {
+namespace kc::engine {
 
     struct EventRegistrar {
         template<typename L, typename E>

@@ -4,7 +4,7 @@
 namespace kc::engine {
     class MountainsBiome : public Biome {
     public:
-        MountainsBiome();
+        explicit MountainsBiome(const std::string& name);
         bool useBareRock(int worldTopY, float dither, const Climate& climate) const override;
     };
 }

@@ -1,4 +1,4 @@
-#include "engine/Event/EventRegistry.hpp"
+#include "engine/Event/Core/EventRegistry.hpp"
 
 namespace kc::engine {
     EventRegistry& EventRegistry::get() {

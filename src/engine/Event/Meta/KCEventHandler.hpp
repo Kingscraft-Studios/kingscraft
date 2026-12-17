@@ -1,10 +1,10 @@
 #pragma once
 
 #include "engine/Bus/Message.hpp"
-#include "engine/Event/EventPriority.hpp"
-#include "engine/Event/Events/Event.hpp"
+#include "../Core/EventPriority.hpp"
+#include "../Event.hpp"
 #include "engine/Event/Listener.hpp"
-#include "engine/Event/detail/TypeTag.hpp"
+#include "TypeTag.hpp"
 
 // --- preprocessor helpers --------------------------------------------------
 #define KC_DETAIL_CAT_(a, b) a##b
@@ -21,18 +21,18 @@
 //   KC_EVENT_HANDLER(EventType, method, priority, ThreadName)              -> custom priority
 //   KC_EVENT_HANDLER(EventType)                                            -> on<EventType>, Normal, GameLogic
 #define KC_DETAIL_EVENT_HANDLER(EventType, MethodName, Priority, Thread)    \
-    friend struct ::kc::engine::detail::EventRegistrar;                              \
+    friend struct ::kc::engine::EventRegistrar;                              \
     template<typename Self>                                                 \
     static void kcOnEvent(::kc::engine::Listener& self, ::kc::engine::Event& event,         \
-                          ::kc::engine::detail::TypeTag<EventType>* tag) {          \
+                          ::kc::engine::TypeTag<EventType>* tag) {          \
         static_cast<Self&>(self).MethodName(static_cast<EventType&>(event)); \
     }                                                                       \
     static constexpr ::kc::engine::EventPriority kcPriority(                        \
-        ::kc::engine::detail::TypeTag<EventType>* tag) {                            \
+        ::kc::engine::TypeTag<EventType>* tag) {                            \
         return Priority;                                                    \
     }                                                                       \
     static constexpr ::kc::engine::ThreadName kcThread(                             \
-        ::kc::engine::detail::TypeTag<EventType>* tag) {                            \
+        ::kc::engine::TypeTag<EventType>* tag) {                            \
         return Thread;                                                      \
     }
 

@@ -1,7 +1,7 @@
 #pragma once
 #include "engine/Bus/Message.hpp"
 
-namespace kc::engine::detail {
+namespace kc::engine {
 
     inline thread_local ThreadName t_currentThread = ThreadName::Unknown;
 

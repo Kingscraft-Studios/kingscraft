@@ -10,7 +10,7 @@
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Blocks/Block.hpp"
 #include "engine/Core/World/Physics/Gravity.hpp"
-#include "engine/Event/EventManager.hpp"
+#include "../../Event/Core/EventManager.hpp"
 #include "engine/Event/Events/BlockChangedEvent.hpp"
 #include "engine/Event/Events/ChunkLoadedEvent.hpp"
 #include "engine/Event/Events/ChunkUnloadedEvent.hpp"
@@ -131,21 +131,21 @@ namespace kc::engine {
     World::World(ITerrainGenerator& terrainGen, const WorldMetadata& metadata, WorldStartMode mode) :
     terrainGen_(terrainGen), chunkSize_(RendererSettings::get().chunkSize), height_(RendererSettings::get().worldHeight),
     minY_(RendererSettings::get().minY), metadata_(metadata),
-    playerController_(*this, Runtime::get().inputThread->getInputSystem(),
+    player_(*this, Runtime::get().inputThread->getInputSystem(),
                       Runtime::get().kingscraft->getActionRouter()) {
 
         // Start the generator before any worker can queue a chunk. This is the
         // only place the generator is seeded; its constructor is inert.
         terrainGen_.initialize(metadata_);
 
-        playerController_.begin();
+        player_.begin();
 
         if (mode == WorldStartMode::Loaded) {
-            playerController_.setSpawn(metadata_.spawnPos);
-            playerController_.restore(metadata_.playerPos, metadata_.yaw, metadata_.pitch, false);
+            player_.setSpawn(metadata_.spawnPos);
+            player_.restore(metadata_.playerPos, metadata_.yaw, metadata_.pitch, false);
         } else {
-            playerController_.beginNewWorld(terrainGen_, metadata_);
-            metadata_.spawnPos = playerController_.getSpawn();
+            player_.beginNewWorld(terrainGen_, metadata_);
+            metadata_.spawnPos = player_.getSpawn();
             metadata_.playerPos = metadata_.spawnPos;
         }
 
@@ -174,10 +174,11 @@ namespace kc::engine {
         if (prefetchDone_.valid()) prefetchDone_.wait();
         for (auto& done : noiseDones_) if (done.valid()) done.wait();
 
-        metadata_.spawnPos = playerController_.getSpawn();
-        metadata_.playerPos = playerController_.getBodyPosition();
-        metadata_.yaw = playerController_.getCamera().getYaw();
-        metadata_.pitch = playerController_.getCamera().getPitch();
+        const PlayerState& state = player_.getState();
+        metadata_.spawnPos = state.spawnPos;
+        metadata_.playerPos = state.bodyPos;
+        metadata_.yaw = state.yaw;
+        metadata_.pitch = state.pitch;
 
         // TODO: Using IO Sequentially isn't a great idea
         IO::Get().getBuiltinTemplates().getWorldMetadataTemplate().stageSave(metadata_);
@@ -1029,8 +1030,8 @@ namespace kc::engine {
     void World::tick(double dt) {
         remeshRequestsThisTick_ = 0;
 
-        float cameraX = playerController_.getCamera().getPosition().x;
-        float cameraZ = playerController_.getCamera().getPosition().z;
+        float cameraX = player_.getCamera().getPosition().x;
+        float cameraZ = player_.getCamera().getPosition().z;
         int renderDistance = RendererSettings::get().renderDistance;
 
         int centerX = worldToGrid(cameraX, chunkSize_);
@@ -1172,8 +1173,8 @@ namespace kc::engine {
         // Horizontal camera look direction. Unlike the movement EMA this is
         // meaningful while standing still and spinning, so generation follows
         // what's actually on screen.
-        float viewX = playerController_.getCamera().getForward().x;
-        float viewZ = playerController_.getCamera().getForward().z;
+        float viewX = player_.getCamera().getForward().x;
+        float viewZ = player_.getCamera().getForward().z;
         float viewLen = std::sqrt(viewX * viewX + viewZ * viewZ);
         if (viewLen > 1e-4f) {
             viewX /= viewLen;
@@ -1315,12 +1316,12 @@ namespace kc::engine {
         processGateRemeshResults();
         processEditResults();
 
-        if (playerController_.isCursorCaptured()) {
-            // Flying suppresses gravity: PlayerController pilots velocityY_.
-            if (!playerController_.isFlying()) {
-                playerController_.setVelocityY(Gravity::apply(playerController_.getVelocityY(), static_cast<float>(dt)));
+        if (player_.isCursorCaptured()) {
+            // Flying suppresses gravity: Player pilots the vertical velocity.
+            if (!player_.isFlying()) {
+                player_.setVelocityY(Gravity::apply(player_.getVelocityY(), static_cast<float>(dt)));
             }
-            playerController_.tick(dt);
+            player_.tick(dt);
         }
     }
 

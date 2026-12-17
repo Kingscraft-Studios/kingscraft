@@ -3,6 +3,8 @@
 #include "engine/Core/Blocks/Blocks.hpp"
 
 namespace kc::engine {
+    RiverBiome::RiverBiome(const std::string& name) : Biome(name) {}
+
     SurfaceLayers RiverBiome::resolveSurface(
         const BiomeChunkContext& chunk,
         int /*worldX*/, int /*worldZ*/, int worldTopY,

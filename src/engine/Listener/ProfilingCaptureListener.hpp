@@ -1,9 +1,9 @@
 #pragma once
 
 #include "engine/Event/Events/MetricsUpdateEvent.hpp"
-#include "engine/Event/KCEventHandler.hpp"
+#include "../Event/Meta/KCEventHandler.hpp"
 #include "engine/Event/Listener.hpp"
-#include "engine/Event/detail/EventRegistrar.hpp"
+#include "../Event/Meta/EventRegistrar.hpp"
 
 namespace kc::engine {
 

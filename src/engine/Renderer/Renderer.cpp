@@ -80,7 +80,6 @@ namespace kc::engine {
             // an F8 capture, or the UI element-inspector debug mode.
             renderEngine->setProfilingQueriesEnabled(
                 scene.profilingQueriesEnabled ||
-                profilingCapture_.isActive() ||
                 uiSystem->isDebugModeOn());
 
             // Everything between entering tick() and having a scene to record,

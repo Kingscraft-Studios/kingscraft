@@ -1,7 +1,7 @@
 #include "engine/Core/Threading/WorkerPool.hpp"
 
 #include "engine/Core/Threading/Runtime.hpp"
-#include "engine/Event/detail/CurrentThread.hpp"
+#include "../../Event/Meta/CurrentThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
 
@@ -15,7 +15,7 @@ namespace kc::engine {
     }
 
     void WorkerPool::run() {
-        detail::setCurrentThread(ThreadName::WorkerPool);
+        setCurrentThread(ThreadName::WorkerPool);
         Message msg;
         while (running) {
             if (mailbox->try_pop(msg)) {
@@ -87,7 +87,7 @@ namespace kc::engine {
 
         transientWorkers.emplace_back(TransientWorker{
             std::thread([task = std::move(task), p = std::move(p)]() mutable {
-                detail::setCurrentThread(ThreadName::Worker);
+                setCurrentThread(ThreadName::Worker);
                 try {
                     task();
                 } catch (const std::exception& e) {

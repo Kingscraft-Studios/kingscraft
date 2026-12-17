@@ -6,7 +6,6 @@
 #include "engine/Renderer/UI/UiWrapper.hpp"
 #include "engine/Renderer/Frame/RenderEngine.hpp"
 #include "engine/Renderer/PostProcessing/PostProcessing.hpp"
-#include "engine/Renderer/UI/Debug/ProfilingCapture.hpp"
 #include <memory>
 
 #include "engine/Core/Threading/Runtime.hpp"
@@ -51,7 +50,6 @@ namespace kc::engine {
         Device& getDevice() { return device; }
         RenderEngine& getRenderEngine() { return *renderEngine; }
         UiWrapper& getUiSystem() { return *uiSystem; }
-        ProfilingCapture& getProfileCapture() { return profilingCapture_; }
         PostProcessing& getPostProcessor() { return *postProcessor_; }
         TextureCacheManager& getTextureCacheManager() { return *textureCacheManager_; }
         VkExtent2D getExtent() { return uiSystem->getExtent(); }
@@ -69,7 +67,6 @@ namespace kc::engine {
         std::unique_ptr<TextureCacheManager> textureCacheManager_ = std::make_unique<TextureCacheManager>(device);
         std::unique_ptr<PostProcessing> postProcessor_;
         std::unique_ptr<UiWrapper> uiSystem = std::make_unique<UiWrapper>();
-        ProfilingCapture profilingCapture_;
         ChunkUploader chunkUploader;
         WorldRenderer worldRenderer;
 

@@ -1,7 +1,5 @@
 #include "engine/Listener/ChunkLifecycleListener.hpp"
 
-#include <cstdint>
-
 namespace kc::engine {
 
     void ChunkLifecycleListener::onChunkLoaded(ChunkLoadedEvent& event) {

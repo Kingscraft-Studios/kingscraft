@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/Event/Events/Event.hpp"
+#include "../Event.hpp"
 
 namespace kc::engine {
 

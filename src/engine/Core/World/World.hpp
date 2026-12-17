@@ -18,7 +18,7 @@
 #include <atomic>
 #include <limits>
 
-#include "engine/Core/World/Player/PlayerController.hpp"
+#include "engine/Core/World/Player/Player.hpp"
 
 namespace kc::engine {
 
@@ -72,7 +72,10 @@ namespace kc::engine {
 
         static int worldToGrid(float worldCoord, int chunkSize);
 
-        PlayerController& getPlayerController() { return playerController_; }
+        Player& getPlayer() { return player_; }
+        const Player& getPlayer() const { return player_; }
+
+        ITerrainGenerator& getTerrainGenerator() { return terrainGen_; }
 
         // Debug switch: when false only edited chunks are saved to regions;
         // when true every loaded chunk is recorded -- immediately on enable and
@@ -245,7 +248,7 @@ namespace kc::engine {
         // edits get an entry, so unedited chunks compare as generation 0.
         std::unordered_map<uint64_t, uint64_t> occlusionGen_;
 
-        PlayerController playerController_;
+        Player player_;
     };
 
 } // namespace kc::engine

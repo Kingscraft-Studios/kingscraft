@@ -2,6 +2,7 @@
 
 #include "engine/Core/Math/Camera.hpp"
 #include "engine/Core/World/Physics/AABB.hpp"
+#include "engine/Core/World/Player/PlayerState.hpp"
 #include "engine/Core/World/Player/SpawnFinder.hpp"
 #include "engine/Input/ActionRouter.hpp"
 #include <vulkan/vulkan.h>
@@ -18,13 +19,20 @@ namespace kc::engine {
     class ITerrainGenerator;
     struct WorldMetadata;
 
-    class PlayerController {
+    // The local player: owns its camera, logical state, player input bindings
+    // and the movement/interaction behaviour that goes with them.
+    //
+    // Deliberately not part of an Entity roster yet -- there is no Entity
+    // system in the engine. World owns exactly one Player as a direct member.
+    class Player {
     public:
 
         // World, input and action routing are lifetime-stable dependencies: a
-        // controller belongs to exactly one of each, so they are injected once
+        // player belongs to exactly one of each, so they are injected once
         // instead of being passed through tick() or a late init().
-        PlayerController(World& world, InputSystem& input, ActionRouter& actions);
+        // InputSystem and ActionRouter remain engine-owned; Player owns only
+        // the contexts/subscriptions it creates from them.
+        Player(World& world, InputSystem& input, ActionRouter& actions);
 
         // Runtime reset and event wiring. The dependencies above are already
         // stored; call after World's constructor body has finished its setup.
@@ -40,30 +48,39 @@ namespace kc::engine {
         Camera& getCamera() { return camera_; }
         const Camera& getCamera() const { return camera_; }
         glm::mat4 getViewProj() const;
-        bool isCursorCaptured() const { return cursorCaptured_; }
-        void setCaptured(bool captured) { cursorCaptured_ = captured; }
+
+        const PlayerState& getState() const { return state_; }
+        // Restores a snapshot (position + facing) and re-syncs the camera.
+        void applyState(const PlayerState& state);
+
+        bool isCursorCaptured() const { return state_.cursorCaptured; }
+        void setCaptured(bool captured) { state_.cursorCaptured = captured; }
         void resetMouse();
 
-        glm::vec3 getBodyPosition() const { return bodyPos_; }
-        float getVelocityY() const { return velocityY_; }
-        void setVelocityY(float v) { velocityY_ = v; }
+        glm::vec3 getBodyPosition() const { return state_.bodyPos; }
+        float getVelocityY() const { return state_.velocityY; }
+        void setVelocityY(float v) { state_.velocityY = v; }
         // Double-jump fly mode: gravity is suppressed (World.cpp) and vertical
         // movement is driven by SPACE (climb) / Shift (descend). PRESS while
         // flying toggles it back off. Runtime-only, reset on respawn/load.
-        bool isFlying() const { return flyMode_; }
-        glm::vec3 getSpawn() const { return spawnPos_; }
+        bool isFlying() const { return state_.flying; }
+        glm::vec3 getSpawn() const { return state_.spawnPos; }
         // Changes the respawn point without moving the player.
         void setSpawn(const glm::vec3& spawn);
         // Restores a saved player state (position + facing) on world load.
         void restore(const glm::vec3& position, float yaw, float pitch, bool snapToSurface = false);
-        bool isDead() const { return dead_; }
+        bool isDead() const { return state_.dead; }
         void respawn();
         AABB getBodyAABB() const {
-            return AABB::fromPosition(bodyPos_,
+            return AABB::fromPosition(state_.bodyPos,
                 glm::vec3(Attributes::PLAYER_WIDTH, Attributes::PLAYER_HEIGHT, Attributes::PLAYER_WIDTH));
         }
 
     private:
+        // Camera is a derived view of state_; every write goes through these.
+        void syncCameraFromState();
+        void syncStateFromCamera();
+
         void placeOnSurface(World& world, int x, int surface, int z);
 
         // True when every block under the player's footprint is loaded and solid.
@@ -75,6 +92,7 @@ namespace kc::engine {
         // position exists, which means the surrounding chunks are not in yet.
         bool recoverFromStuck(World& world);
 
+        PlayerState state_;
         Camera camera_;
         World& world_;
         InputSystem& input_;
@@ -83,17 +101,10 @@ namespace kc::engine {
         ActionRouter::Subscription jumpSub_;
         double lastMouseX_ = 0.0;
         double lastMouseY_ = 0.0;
-        bool cursorCaptured_ = false;
-        glm::vec3 bodyPos_{0.0f};
-        glm::vec3 spawnPos_{67.5f, 15.0f - Attributes::EYE_HEIGHT, 67.5f};
-        float velocityY_ = 0.0f;
-        float respawnGrace_ = 0.0f;
-        bool spawnPending_ = true;
         // Owns the resumable terrain sweep that decides where a pending spawn
         // lands. Reset whenever a new spawn request starts, so it never carries
         // a half-finished sweep from a previous position.
         SpawnFinder spawnFinder_;
-        bool dead_ = false;
 
         // Watchdog for the player being wedged with no way out. `stuckSeconds_`
         // counts consecutive stationary frames that also fail a "could I move?"
@@ -107,7 +118,6 @@ namespace kc::engine {
         static constexpr double FLY_TOGGLE_WINDOW = 0.35;   // seconds between taps
         std::vector<double> jumpPresses_;
         double lastFlyTap_ = -1.0e9;
-        bool flyMode_ = false;
         bool jumpedThisAirTime_ = false;
     };
 

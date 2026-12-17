@@ -1,6 +1,6 @@
 #include "engine/Core/Bootstrapper.hpp"
 
-#include "engine/Event/EventManager.hpp"
+#include "../Event/Core/EventManager.hpp"
 #include "engine/Listener/ChunkLifecycleListener.hpp"
 #include "engine/Listener/PlayerBlockInteractionListener.hpp"
 #include "engine/Listener/PlayerLifecycleListener.hpp"

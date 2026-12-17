@@ -27,6 +27,8 @@ namespace kc::engine {
     // corridor or not.
     class OceanBiome : public Biome {
     public:
+        explicit OceanBiome(const std::string& name);
+
         SurfaceLayers resolveSurface(
             const BiomeChunkContext& chunk,
             int worldX, int worldZ, int worldTopY,

@@ -4,9 +4,9 @@
 
 #include "engine/Event/Events/ChunkLoadedEvent.hpp"
 #include "engine/Event/Events/ChunkUnloadedEvent.hpp"
-#include "engine/Event/KCEventHandler.hpp"
+#include "../Event/Meta/KCEventHandler.hpp"
 #include "engine/Event/Listener.hpp"
-#include "engine/Event/detail/EventRegistrar.hpp"
+#include "../Event/Meta/EventRegistrar.hpp"
 
 namespace kc::engine {
 

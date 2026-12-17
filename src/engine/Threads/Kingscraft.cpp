@@ -95,20 +95,6 @@ namespace kc::engine {
         prevTime_ = currentTime;
         if (delta > 0.25) delta = 0.25;
 
-        if (World* world = worldManager.getWorld()) {
-            const glm::vec3 body = world->getPlayerController().getBodyPosition();
-
-            // The terrain generator is owned by WorldManager.
-            // We will expose a getter for it in the next step.
-            currentBiomeEncoded_.store(worldManager.getTerrainGenerator()->getBiomeAt(static_cast<int>(std::floor(body.x)),
-                static_cast<int>(std::floor(body.z))).getEncoded(), std::memory_order_relaxed);
-
-            playerFlying_.store(world->getPlayerController().isFlying(), std::memory_order_relaxed);
-        } else {
-            currentBiomeEncoded_.store(0, std::memory_order_relaxed);
-            playerFlying_.store(false, std::memory_order_relaxed);
-        }
-
         tickAccumulator_ += delta;
         double tickStart = TimeUtil::uptimeSeconds();
         while (tickAccumulator_ >= TICK_INTERVAL) {
@@ -121,10 +107,9 @@ namespace kc::engine {
 
         cpuTickMs_ = (TimeUtil::uptimeSeconds() - tickStart) * 1000.0;
 
-        // Tick the profiler on the same thread that starts and feeds it, so the
-        // capture's sample vectors are never read while feedFrame() appends.
-        if (auto* renderThread = Runtime::get().renderThread)
-            renderThread->getProfilerCapture().tick(delta);
+        // Tick the capture on the same thread that starts and feeds it, so the
+        // sample vectors are never read while feedFrame() appends.
+        profilerCapture_.tick(delta);
 
         // Publish diagnostics from the LAST tick's CPU metrics (cpu_ still holds
         // them) plus the renderer's latest GPU sample, before this tick mutates
@@ -211,18 +196,13 @@ namespace kc::engine {
             });
         });
 
-        profilerSub_ = actions_.subscribe(Action::StartProfiler, [](const ActionEvent& event) {
+        profilerSub_ = actions_.subscribe(Action::StartProfiler, [this](const ActionEvent& event) {
             if (event.phase != Phase::Pressed) return;
 
-            // ProfilingCapture is fed by ProfilingCaptureListener on GameLogic
-            // (MetricsUpdateEvent is synchronous), so start() must stay on this
-            // thread, or it would race feedFrame().
-            auto* renderer = Runtime::get().renderThread;
-            if (!renderer) return;
-
-            auto& capture = renderer->getProfilerCapture();
-            if (!capture.isActive())
-                capture.start();
+            // The capture is owned by Kingscraft and fed by
+            // ProfilingCaptureListener on this thread, so start() stays here too.
+            if (!profilerCapture_.isActive())
+                profilerCapture_.start();
         });
 
         dumpSub_ = actions_.subscribe(Action::DumpRegions, [](const ActionEvent& event) {
@@ -278,7 +258,7 @@ namespace kc::engine {
             auto* world = Runtime::get().kingscraft->getWorldManager().getWorld();
             if (!world) return;
 
-            world->getPlayerController().respawn();
+            world->getPlayer().respawn();
             });
         });
     }

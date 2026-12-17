@@ -8,14 +8,14 @@
 #include <utility>
 #include <vector>
 
-#include "engine/Event/EventDispatcher.hpp"
-#include "engine/Event/EventRegistry.hpp"
-#include "engine/Event/EventSubscription.hpp"
+#include "EventDispatcher.hpp"
+#include "EventRegistry.hpp"
+#include "EventSubscription.hpp"
 #include "engine/Event/Events/CancellableEvent.hpp"
-#include "engine/Event/Events/Event.hpp"
+#include "../Event.hpp"
 #include "engine/Event/Listener.hpp"
-#include "engine/Event/detail/EventRegistrar.hpp"
-#include "engine/Event/detail/TypeId.hpp"
+#include "../Meta/EventRegistrar.hpp"
+#include "../Meta/TypeId.hpp"
 
 namespace kc::engine {
     // Public coordinator: registerListener / unregisterListener / callEvent.
@@ -117,7 +117,7 @@ namespace kc::engine {
                       "registerListener<L>() requires L to inherit kc::engine::Listener");
 
         std::lock_guard<std::mutex> lock(mutex);
-        const uint64_t classId = detail::typeId<ListenerType>();
+        const uint64_t classId = typeId<ListenerType>();
         const uint64_t subscriptionId = nextSubscriptionId++;
         classes[classId].push_back(
             Registration{subscriptionId, classId, listener});
@@ -127,20 +127,20 @@ namespace kc::engine {
         std::shared_ptr<Listener> base = listener;
 
         // Fold over the known event types; hook up whatever this class handles.
-        detail::TypeListFor<EventRegistryTypes>::forEach([&](auto tag) {
+        TypeListFor<EventRegistryTypes>::forEach([&](auto tag) {
             using EventType = typename decltype(tag)::type;
-            if constexpr (detail::EventRegistrar::handles<ListenerType, EventType>()) {
+            if constexpr (EventRegistrar::handles<ListenerType, EventType>()) {
                 dispatcher.addHandler(EventHandler{
-                    detail::typeId<EventType>(),
-                    detail::EventRegistrar::priority<ListenerType, EventType>(),
+                    typeId<EventType>(),
+                    EventRegistrar::priority<ListenerType, EventType>(),
                     subscriptionId,
                     base,
                     [base](Event& event) {
                         ListenerType::template kcOnEvent<ListenerType>(
                             *static_cast<ListenerType*>(base.get()), event,
-                            (detail::TypeTag<EventType>*)nullptr);
+                            static_cast<TypeTag<EventType>*>(nullptr));
                     },
-                    detail::EventRegistrar::thread<ListenerType, EventType>()
+                    EventRegistrar::thread<ListenerType, EventType>()
                 });
             }
         });
@@ -173,8 +173,8 @@ namespace kc::engine {
         static_assert(std::is_base_of_v<Listener, ListenerType>,
                       "unregisterListener<L>() requires L to inherit kc::engine::Listener");
 
-        const uint64_t classId = detail::typeId<ListenerType>();
-        std::lock_guard<std::mutex> lock(mutex);
+        const uint64_t classId = typeId<ListenerType>();
+        std::lock_guard lock(mutex);
         auto it = classes.find(classId);
         if (it == classes.end()) return;
 
@@ -190,8 +190,8 @@ namespace kc::engine {
                       "callEvent<E>() requires E derived from kc::engine::Event");
 
         auto event = std::make_shared<CleanEvent>(std::forward<Args>(args)...);
-        EventRegistry::get().template ensure<CleanEvent>();
-        dispatcher.dispatch(event, detail::typeId<CleanEvent>());
+        EventRegistry::get().ensure<CleanEvent>();
+        dispatcher.dispatch(event, typeId<CleanEvent>());
     }
 
     template<typename EventType, typename... Args>
@@ -203,8 +203,8 @@ namespace kc::engine {
                       "callEventAsync cannot observe cancellation; use callEvent<E>() instead");
 
         auto event = std::make_shared<CleanEvent>(std::forward<Args>(args)...);
-        EventRegistry::get().template ensure<CleanEvent>();
-        dispatcher.dispatchAsync(event, detail::typeId<CleanEvent>());
+        EventRegistry::get().ensure<CleanEvent>();
+        dispatcher.dispatchAsync(event, typeId<CleanEvent>());
     }
 
     template<typename EventType, typename... Args>
@@ -216,11 +216,11 @@ namespace kc::engine {
                       "callEventFuture cannot be used with a CancellableEvent; use callEvent instead.");
 
         auto event = std::make_shared<CleanEvent>(std::forward<Args>(args)...);
-        EventRegistry::get().template ensure<CleanEvent>();
+        EventRegistry::get().ensure<CleanEvent>();
 
         auto done = std::make_shared<std::promise<void>>();
-        std::shared_future<void> future = done->get_future();
-        dispatcher.dispatchAsync(event, detail::typeId<CleanEvent>(), std::move(done));
+        std::shared_future future = done->get_future();
+        dispatcher.dispatchAsync(event, typeId<CleanEvent>(), std::move(done));
         return future;
     }
 }

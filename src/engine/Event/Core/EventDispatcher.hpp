@@ -5,7 +5,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "engine/Event/EventHandler.hpp"
+#include "EventHandler.hpp"
 
 namespace kc::engine {
     class Event;

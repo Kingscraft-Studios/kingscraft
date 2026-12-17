@@ -48,7 +48,7 @@ namespace kc::engine {
         if (!block) return;
         if (block == Blocks::AIR) return;
 
-        if (world->getPlayerController().getBodyAABB().overlaps(
+        if (world->getPlayer().getBodyAABB().overlaps(
                 CollisionSystem::blockAABBAt(*block, x, y, z))) {
             return;
         }
