@@ -8,6 +8,11 @@ namespace kc::engine {
     // lives in common::Versions.
     constexpr const char* ENGINE_NAME = "Kingscraft Engine";
 
+    // Wayland app_id. Must match the launcher's installed desktop-entry ID so the
+    // compositor applies that entry's Icon= to our window. GLFW cannot set a window
+    // icon directly on Wayland; on other platforms this hint is ignored.
+    constexpr const char* WAYLAND_APP_ID = "net.kingscraft.Launcher";
+
     // Some Misc Constants
     // Two CPU frame contexts with the swapchain's usual three images is the
     // sweet spot here. Three CPU frames in flight over-queues immediate present,

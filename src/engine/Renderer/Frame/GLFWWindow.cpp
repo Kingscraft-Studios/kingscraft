@@ -1,5 +1,6 @@
 #include "engine/Renderer/Frame/GLFWWindow.hpp"
 
+#include "engine/Core/Config/Constants.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
 
@@ -26,6 +27,7 @@ namespace kc::engine {
         glfwInit();
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
+        glfwWindowHintString(GLFW_WAYLAND_APP_ID, WAYLAND_APP_ID);
 
         window = glfwCreateWindow(width, height, windowName.c_str(), nullptr, nullptr);
 

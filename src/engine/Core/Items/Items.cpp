@@ -24,7 +24,16 @@ namespace kc::engine {
         registry.add(SAND, std::make_unique<BlockItem>("sand", Blocks::SAND));
         registry.add(SANDSTONE, std::make_unique<BlockItem>("sandstone", Blocks::SANDSTONE));
         registry.add(GRAVEL, std::make_unique<BlockItem>("gravel", Blocks::GRAVEL));
-        registry.add(WATER, std::make_unique<BlockItem>("water", Blocks::WATER));
+    }
+
+    const Item* Items::findForBlock(const Block& block) {
+        const Item* found = nullptr;
+        Registry<Item>::getRegistry().forEach([&](uint64_t, const Item& item) {
+            if (const auto* blockItem = dynamic_cast<const BlockItem*>(&item)) {
+                if (&blockItem->getBlock() == &block) found = &item;
+            }
+        });
+        return found;
     }
 
 } // namespace kc::engine

@@ -13,6 +13,10 @@ namespace kc::engine {
 
         virtual ~Item() = default;
 
+        // Shared property of the item type. Stacks read this, but do not
+        // enforce it yet; non-block items can override it later (e.g. 1).
+        virtual int getMaxStackSize() const { return 64; }
+
     protected:
         std::string name_;
     };

@@ -250,6 +250,10 @@ namespace kc::engine {
             .mode = RenderMode::Solid,
             .color1 = {1.0f, 1.0f, 1.0f, 0.8f},
         });
+        countStyle_ = ui.createStyle(UiStyle{
+            .mode = RenderMode::Font,
+            .color1 = {1.0f, 1.0f, 1.0f, 1.0f},
+        });
 
         // The default hotbar holds items. Block items resolve their icon from
         // the block's model/texture layer; empty slots stay solid.
@@ -278,33 +282,106 @@ namespace kc::engine {
             slotIcons_[i].setStyleIndex(iconStyles_[i].index());
             slotIcons_[i].setName(StringUtils::build("HotbarIcon_{}", i));
             group_.add(&slotIcons_[i]);
+
+            countTexts_[i].setStyleIndex(countStyle_.index());
+            countTexts_[i].setFont("default");
+            countTexts_[i].setFontSize(14.0f);
+            countTexts_[i].setTextCentered(true);
+            countTexts_[i].setName(StringUtils::build("HotbarCount_{}", i));
+            group_.add(&countTexts_[i]);
         }
 
+        refreshCountTexts(ui);
         layoutElements(screenW, screenH);
         group_.addToWrapper(ui);
     }
 
 
     void UiHotbarOverlay::assignDefaultItems() {
-        slotItems_[0] = Items::GRASS_BLOCK;
-        slotItems_[1] = Items::DIRT;
-        slotItems_[2] = Items::STONE;
-        slotItems_[3] = Items::SAND;
-        slotItems_[4] = Items::SANDSTONE;
-        slotItems_[5] = Items::GRAVEL;
-        slotItems_[6] = Items::WATER;
-        slotItems_[7] = nullptr;
-        slotItems_[8] = nullptr;
+        const auto fullStack = [](const Item& item) {
+            return ItemStack(item, item.getMaxStackSize());
+        };
+        slotStacks_[0] = fullStack(*Items::GRASS_BLOCK);
+        slotStacks_[1] = fullStack(*Items::DIRT);
+        slotStacks_[2] = fullStack(*Items::STONE);
+        slotStacks_[3] = fullStack(*Items::SAND);
+        slotStacks_[4] = fullStack(*Items::SANDSTONE);
+        slotStacks_[5] = fullStack(*Items::GRAVEL);
+        // Water has no item (unobtainable); slots 6-8 start empty.
+        slotStacks_[6].reset();
+        slotStacks_[7].reset();
+        slotStacks_[8].reset();
         iconsDirty_ = true;
     }
 
-    const Item* UiHotbarOverlay::getSlotItem(int slot) const {
+    const ItemStack* UiHotbarOverlay::getSlotStack(int slot) const {
         if (slot < 0 || slot >= SLOT_COUNT) return nullptr;
-        return slotItems_[slot];
+        return slotStacks_[slot] ? &*slotStacks_[slot] : nullptr;
+    }
+
+    bool UiHotbarOverlay::canAcceptItem(const Item& item) const {
+        const int max = item.getMaxStackSize();
+        for (const auto& stack : slotStacks_) {
+            if (!stack) return true;
+            if (&stack->getItem() == &item && stack->getCount() < max) return true;
+        }
+        return false;
+    }
+
+    void UiHotbarOverlay::addItem(UiWrapper& ui, const Item& item, int count) {
+        if (count <= 0) return;
+        UiGuard guard(ui);
+        const int max = item.getMaxStackSize();
+
+        for (auto& stack : slotStacks_) {
+            if (!stack || &stack->getItem() != &item || stack->getCount() >= max) continue;
+            const int added = std::min(max - stack->getCount(), count);
+            stack->setCount(stack->getCount() + added);
+            count -= added;
+            if (count == 0) break;
+        }
+        for (auto& stack : slotStacks_) {
+            // The first loop may have already placed everything. Never emplace
+            // with count 0: ItemStack normalizes that to 1, duplicating the item.
+            if (count <= 0) break;
+            if (stack) continue;
+            const int added = std::min(max, count);
+            stack.emplace(item, added);
+            count -= added;
+            if (count == 0) break;
+        }
+
+        refreshCountTexts(ui);
+        iconsDirty_ = true;
+        ensureIconsResolved(ui);
+    }
+
+    bool UiHotbarOverlay::consumeSelected(UiWrapper& ui, int count) {
+        if (count <= 0) return true;
+        const int index = selectedSlot_.load(std::memory_order_acquire);
+        if (index < 0 || index >= SLOT_COUNT) return false;
+
+        UiGuard guard(ui);
+        auto& stack = slotStacks_[index];
+        if (!stack || stack->getCount() < count) return false;
+
+        const int remaining = stack->getCount() - count;
+        if (remaining <= 0) stack.reset();
+        else stack->setCount(remaining);
+
+        refreshCountTexts(ui);
+        iconsDirty_ = true;
+        ensureIconsResolved(ui);
+        return true;
     }
 
     void UiHotbarOverlay::cleanup(UiWrapper& ui) {
         group_.removeFromWrapper(ui);
+        UiGuard guard(ui);
+        for (int i = 0; i < SLOT_COUNT; ++i) {
+            countTexts_[i].setText("");
+            countCache_[i] = 0;
+        }
         for (auto& c : iconCache_) {
             c.texture.reset();
             c.item = nullptr;
@@ -351,6 +428,10 @@ namespace kc::engine {
             slotIcons_[i].setAnchor(anchor({offsetX + inset, -slotSize - bottomMargin + inset}), {0.0f, 0.0f});
             slotIcons_[i].setNormalizedSize(size({slotSize - inset * 2.0f, slotSize - inset * 2.0f}));
             slotIcons_[i].updateLayout(screenW, screenH);
+
+            countTexts_[i].setAnchor(anchor({offsetX + slotSize - 18.0f, -bottomMargin - 18.0f}), {0.0f, 0.0f});
+            countTexts_[i].setNormalizedSize(size({16.0f, 14.0f}));
+            countTexts_[i].updateLayout(screenW, screenH);
         }
     }
 
@@ -372,37 +453,48 @@ namespace kc::engine {
         selection_.updateLayout(static_cast<float>(extent.width), static_cast<float>(extent.height));
     }
 
-    void UiHotbarOverlay::setSlot(UiWrapper& ui, int index, const Item* item) {
-        if (index < 0 || index >= SLOT_COUNT || slotItems_[index] == item) return;
+    void UiHotbarOverlay::setSlot(UiWrapper& ui, int index, const Item& item, int count) {
+        if (index < 0 || index >= SLOT_COUNT) return;
         UiGuard guard(ui);
-        slotItems_[index] = item;
+        slotStacks_[index].emplace(item, count);
         auto& cache = iconCache_[index];
         cache.texture.reset();
         cache.resolved = false;
         iconsDirty_ = true;
+        refreshCountTexts(ui);
         ensureIconsResolved(ui);
     }
 
+    void UiHotbarOverlay::refreshCountTexts(UiWrapper& ui) {
+        UiGuard guard(ui);
+        for (int i = 0; i < SLOT_COUNT; ++i) {
+            const ItemStack* stack = getSlotStack(i);
+            const int count = (stack && stack->getCount() > 1) ? stack->getCount() : 0;
+            if (countCache_[i] == count) continue;
+            countCache_[i] = count;
+            countTexts_[i].setText(count > 0 ? std::to_string(count) : "");
+        }
+    }
 
     void UiHotbarOverlay::ensureIconsResolved(UiWrapper& ui) {
         // Only do work when a slot changed or we were never resolved.
         bool any = iconsDirty_;
         for (int i = 0; i < SLOT_COUNT; ++i) {
-            const Item* item = getSlotItem(i);
-            if (!iconCache_[i].resolved || iconCache_[i].item != item) { any = true; break; }
-            if (item) {
-                if (const auto* bi = dynamic_cast<const BlockItem*>(item)) {
-                    if (iconCache_[i].blockId != bi->getBlock().getEncodedId()) { any = true; break; }
-                }
-            }
+            const ItemStack* stack = getSlotStack(i);
+            const Item* item = stack ? &stack->getItem() : nullptr;
+            const Block* block = stack ? stack->getBlock() : nullptr;
+            const uint64_t blockId = block ? block->getEncodedId() : 0;
+            if (!iconCache_[i].resolved || iconCache_[i].item != item ||
+                iconCache_[i].blockId != blockId) { any = true; break; }
         }
         if (!any) return;
 
         UiGuard guard(ui);
         for (int i = 0; i < SLOT_COUNT; ++i) {
-            const Item* item = getSlotItem(i);
-            const auto* bi = item ? dynamic_cast<const BlockItem*>(item) : nullptr;
-            const uint64_t blockId = bi ? bi->getBlock().getEncodedId() : 0;
+            const ItemStack* stack = getSlotStack(i);
+            const Item* item = stack ? &stack->getItem() : nullptr;
+            const Block* block = stack ? stack->getBlock() : nullptr;
+            const uint64_t blockId = block ? block->getEncodedId() : 0;
             if (iconCache_[i].resolved && iconCache_[i].item == item && iconCache_[i].blockId == blockId) {
                 continue;
             }

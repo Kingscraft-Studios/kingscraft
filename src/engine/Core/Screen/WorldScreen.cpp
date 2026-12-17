@@ -18,6 +18,7 @@
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Blocks/Blocks.hpp"
 #include "engine/Core/Items/BlockItem.hpp"
+#include "engine/Core/Items/ItemStack.hpp"
 #include "engine/Core/World/Physics/CollisionSystem.hpp"
 #include "engine/Core/Screen/MainMenuScreen.hpp"
 #include "engine/Threads/Kingscraft.hpp"
@@ -314,6 +315,18 @@ void WorldScreen::render(FrameScene& scene) {
         }
     }
 
+    bool WorldScreen::canAcceptItem(const Item& item) const {
+        return hotbar_.canAcceptItem(item);
+    }
+
+    void WorldScreen::addItemToHotbar(const Item& item, int count) {
+        hotbar_.addItem(Runtime::get().renderThread->getUI(), item, count);
+    }
+
+    bool WorldScreen::consumeSelectedItem(int count) {
+        return hotbar_.consumeSelected(Runtime::get().renderThread->getUI(), count);
+    }
+
     void WorldScreen::onMouseButton(int button, int action, int mods) {
         (void)mods;
         World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
@@ -346,17 +359,17 @@ void WorldScreen::render(FrameScene& scene) {
         int placeY = hit.y + faceNormals[hit.face][1];
         int placeZ = hit.z + faceNormals[hit.face][2];
 
-        // Slots hold any Item; only block-backed items can be placed.
-        const Item* item = hotbar_.getSlotItem(hotbar_.getSelectedSlot());
-        const auto* blockItem = dynamic_cast<const BlockItem*>(item);
-        if (!blockItem) return;
-        const Block& block = blockItem->getBlock();
+        // Slots hold stacks; only block-backed items can be placed.
+        const ItemStack* stack = hotbar_.getSlotStack(hotbar_.getSelectedSlot());
+        if (!stack) return;
+        const Block* block = stack->getBlock();
+        if (!block) return;
 
         const uint64_t replacedEnc = world.getBlock(placeX, placeY, placeZ);
         const Block* replaced = Registry<Block>::getRegistry().get(replacedEnc);
 
         EventManager::get().callEvent<BlockPlaceEvent>(
-            placeX, placeY, placeZ, &block, replaced, hit.face);
+            placeX, placeY, placeZ, block, replaced, hit.face);
     }
 
 } // namespace kc::engine
