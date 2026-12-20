@@ -5,8 +5,8 @@
 
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Bus/MessageBus.hpp"
-#include "../../Event/Meta/CurrentThread.hpp"
-#include "engine/Threads/BaseThread.hpp"
+#include "engine/Event/Meta/CurrentThread.hpp"
+#include "engine/Core/Threading/Threads/BaseThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 
 namespace kc::engine {

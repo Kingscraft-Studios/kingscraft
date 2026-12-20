@@ -3,7 +3,7 @@
 #include "engine/Core/Screen/Screen.hpp"
 #include "engine/Input/ActionRouter.hpp"
 #include "engine/Renderer/Frame/FrameScene.hpp"
-#include "engine/Threads/RenderThread.hpp"
+#include "engine/Core/Threading/Threads/RenderThread.hpp"
 #include "engine/Renderer/UI/UiWrapper.hpp"
 #include "engine/Renderer/UI/Elements/UiTextBlock.hpp"
 #include "engine/Renderer/UI/Elements/UiButton.hpp"

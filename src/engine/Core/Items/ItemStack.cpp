@@ -8,7 +8,7 @@
 namespace kc::engine {
 
     ItemStack::ItemStack(const Item& item, int count)
-        : item_(&item), count_(normalizeCount(count)) {
+        : item_(&item), count_(clampCount(count, item.getMaxStackSize())) {
         assert(item_ != nullptr);
     }
 
@@ -17,7 +17,7 @@ namespace kc::engine {
     }
 
     void ItemStack::setCount(int count) {
-        count_ = normalizeCount(count);
+        count_ = clampCount(count, getMaxStackSize());
     }
 
     const Block* ItemStack::getBlock() const {

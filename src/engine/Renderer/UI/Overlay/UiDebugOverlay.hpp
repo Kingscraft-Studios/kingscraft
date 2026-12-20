@@ -6,32 +6,24 @@
 #include "engine/Renderer/UI/Elements/UiGroup.hpp"
 #include "engine/Util/TimeUtil.hpp"
 #include "engine/Core/Observability/Metrics/MetricsTypes.hpp"
-#include "engine/Event/Events/MetricsUpdateEvent.hpp"
-#include "../../../Event/Meta/KCEventHandler.hpp"
-#include "engine/Event/Listener.hpp"
-#include "../../../Event/Meta/EventRegistrar.hpp"
 
-#include <atomic>
 #include <cmath>
-#include <memory>
 
 #include "engine/Core/Registry/RegistryKey.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/World/Biomes/Biome.hpp"
-#include "engine/Threads/Kingscraft.hpp"
+#include "engine/Core/Threading/Threads/Kingscraft.hpp"
 
 namespace kc::engine {
 
     class UiWrapper;
 
-    class UiDebugOverlay : public UiOverlay, public Listener {
+    class UiDebugOverlay : public UiOverlay {
     public:
         void init(UiWrapper& ui, float screenW, float screenH) override;
-        void update(UiWrapper& ui);
+        void tick(UiWrapper& ui, double dt) override;
         void setFrame(const FrameMetrics& frame);
         void cleanup(UiWrapper& ui) override;
-
-        KC_EVENT_HANDLER(MetricsUpdateEvent, onMetricsUpdate, ThreadName::GameLogic)
 
     private:
         std::string getBiomeName() {
@@ -57,21 +49,12 @@ namespace kc::engine {
             return "--";
         }
 
-        void onMetricsUpdate(MetricsUpdateEvent& event);
-
-        // Flipped false in cleanup() BEFORE the elements are detached, so an
-        // event already queued to the renderer thread becomes a no-op instead of
-        // touching a torn-down overlay.
-        std::atomic<bool> active_{false};
-        UiWrapper* ui_ = nullptr;
-
         UiGroup group_;
         UiTextBlock line1_;
         UiTextBlock line2_;
         UiTextBlock line3_;
         UiTextBlock line4_;
         UiStyleHandle style_;
-        double lastTime_ = 0.0;
         double elapsed_ = 0.0;
         int frameCount_ = 0;
         uint64_t latestFrames_ = 0;

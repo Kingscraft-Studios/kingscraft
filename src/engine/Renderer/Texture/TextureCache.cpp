@@ -88,7 +88,7 @@ namespace kc::engine {
     }
 
     void TextureCache::rebuild(std::vector<TextureLayer> source) {
-        // A VkImage has a single extent, so normalise every layer to the largest
+        // A VkImage has a single extent, so normalize every layer to the largest
         // declared texture (never to the first one: a 16x16 file must not shrink
         // a 32x32 pack). With nothing decodable, use the fallback tile size.
         int texW = 0, texH = 0;

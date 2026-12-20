@@ -4,8 +4,8 @@
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/Threading/WorkerPool.hpp"
 #include "common/IPC/Messages/LogMessage.hpp"
-#include "engine/Threads/Engine.hpp"
-#include "engine/Threads/IO.hpp"
+#include "engine/Core/Threading/Threads/Engine.hpp"
+#include "engine/Core/Threading/Threads/IO.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
 

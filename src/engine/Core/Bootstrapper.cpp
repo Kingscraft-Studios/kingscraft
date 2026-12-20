@@ -1,11 +1,9 @@
 #include "engine/Core/Bootstrapper.hpp"
 
-#include "../Event/Core/EventManager.hpp"
-#include "engine/Listener/ChunkLifecycleListener.hpp"
-#include "engine/Listener/PlayerBlockInteractionListener.hpp"
-#include "engine/Listener/PlayerLifecycleListener.hpp"
-#include "engine/Listener/ProfilingCaptureListener.hpp"
-#include "engine/Threads/Engine.hpp"
+#include "engine/Event/Core/EventManager.hpp"
+#include "engine/Event/Listeners/ChunkLifecycleListener.hpp"
+#include "engine/Event/Listeners/PlayerBlockInteractionListener.hpp"
+#include "engine/Core/Threading/Threads/Engine.hpp"
 
 namespace kc::engine {
 
@@ -33,8 +31,6 @@ namespace kc::engine {
 
         // Engine-wide event listeners ...
         EventManager::get().registerListener<PlayerBlockInteractionListener>();
-        EventManager::get().registerListener<PlayerLifecycleListener>();
         EventManager::get().registerListener<ChunkLifecycleListener>();
-        EventManager::get().registerListener<ProfilingCaptureListener>();
     }
 } // namespace kc::engine

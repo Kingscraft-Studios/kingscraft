@@ -12,7 +12,7 @@
 #include "engine/Core/Observability/Metrics/MetricsTypes.hpp"
 #include "engine/Renderer/World/ChunkUploader.hpp"
 #include "engine/Renderer/World/WorldRenderer.hpp"
-#include "engine/Threads/InputThread.hpp"
+#include "engine/Core/Threading/Threads/InputThread.hpp"
 #include "engine/Util/TimeUtil.hpp"
 #include <memory>
 

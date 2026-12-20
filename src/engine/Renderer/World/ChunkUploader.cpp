@@ -5,7 +5,7 @@
 
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Renderer/Vulkan/Memory/StagingUpload.hpp"
-#include "engine/Threads/RenderThread.hpp"
+#include "engine/Core/Threading/Threads/RenderThread.hpp"
 
 namespace kc::engine {
 

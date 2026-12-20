@@ -116,6 +116,8 @@ namespace kc::engine {
     }
 
     void GLFWWindow::setIcon(unsigned char* pixels, int width, int height) {
+        if (glfwGetPlatform() == GLFW_PLATFORM_WAYLAND) return; // Skip if Platform is Wayland
+
         GLFWimage icon[1];
         icon[0].width = width;
         icon[0].height = height;

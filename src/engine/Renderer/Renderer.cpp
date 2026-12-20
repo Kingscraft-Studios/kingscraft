@@ -9,8 +9,8 @@
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/Registry/Registries.hpp"
 #include "engine/Renderer/Frame/FrameScene.hpp"
-#include "engine/Threads/InputThread.hpp"
-#include "engine/Threads/Engine.hpp"
+#include "engine/Core/Threading/Threads/InputThread.hpp"
+#include "engine/Core/Threading/Threads/Engine.hpp"
 #include "engine/Util/ScopedTimer.hpp"
 
 namespace kc::engine {

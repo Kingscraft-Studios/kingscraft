@@ -1,10 +1,10 @@
-#include "engine/Threads/Kingscraft.hpp"
+#include "engine/Core/Threading/Threads/Kingscraft.hpp"
 
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/Input/Keys.hpp"
 #include "engine/Core/Screen/WorldScreen.hpp"
-#include "engine/Threads/Engine.hpp"
-#include "engine/Threads/IO.hpp"
+#include "engine/Core/Threading/Threads/Engine.hpp"
+#include "engine/Core/Threading/Threads/IO.hpp"
 #include "engine/Util/TimeUtil.hpp"
 #include "engine/Util/LogUtils.hpp"
 
@@ -248,7 +248,7 @@ namespace kc::engine {
                         LogUtils::error(ThreadName::GameLogic, "World", "Failed to create World Session");
                         return;
                     }
-                    kingscraft->setScreen<WorldScreen>();
+                    kingscraft->getScreenManager().setScreen<WorldScreen>();
                 });
             });
         });

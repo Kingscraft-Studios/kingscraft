@@ -1,9 +1,9 @@
 #pragma once
 
 #include "engine/Bus/Message.hpp"
-#include "../Core/EventPriority.hpp"
-#include "../Event.hpp"
 #include "engine/Event/Listener.hpp"
+#include "engine/Event/Event.hpp"
+#include "engine/Event/Meta/EventRegistrar.hpp"
 #include "TypeTag.hpp"
 
 // --- preprocessor helpers --------------------------------------------------

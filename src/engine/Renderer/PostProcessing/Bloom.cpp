@@ -1,7 +1,7 @@
 #include "engine/Renderer/PostProcessing/Bloom.hpp"
 #include <array>
 
-#include "engine/Threads/Engine.hpp"
+#include "engine/Core/Threading/Threads/Engine.hpp"
 
 namespace kc::engine {
 

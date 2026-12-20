@@ -2,9 +2,9 @@
 
 #include "engine/Event/Events/BlockBreakEvent.hpp"
 #include "engine/Event/Events/BlockPlaceEvent.hpp"
-#include "../Event/Meta/KCEventHandler.hpp"
+#include "engine/Event/Meta/KCEventHandler.hpp"
 #include "engine/Event/Listener.hpp"
-#include "../Event/Meta/EventRegistrar.hpp"
+#include "engine/Event/Meta/EventRegistrar.hpp"
 
 namespace kc::engine {
 

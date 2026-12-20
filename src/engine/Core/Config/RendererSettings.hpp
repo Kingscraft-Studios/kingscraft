@@ -54,7 +54,11 @@ namespace kc::engine {
         int occlusionGridH = 36;
 
         // Vulkan Settings
+#ifdef NDEBUG
         bool enableVkDebugValidation = false;
+#else
+        bool enableVkDebugValidation = true;
+#endif
 
     private:
         RendererSettings() = default;

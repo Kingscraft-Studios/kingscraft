@@ -9,16 +9,21 @@
 #include "engine/Renderer/UI/Overlay/UiDeathScreenOverlay.hpp"
 #include "engine/Renderer/UI/Engine/UiStyleHandle.hpp"
 #include "engine/Renderer/UI/Elements/UiRect.hpp"
-#include "../../Event/Core/EventSubscription.hpp"
+#include "engine/Event/Core/EventSubscription.hpp"
 #include <array>
 #include <memory>
-#include <glm/glm.hpp>
+
+#include "engine/Event/Listener.hpp"
+#include "engine/Event/Events/PlayerDeathEvent.hpp"
+#include "engine/Event/Events/PlayerRespawnEvent.hpp"
+#include "engine/Event/Events/MetricsUpdateEvent.hpp"
+#include "engine/Event/Meta/KCEventHandler.hpp"
 
 namespace kc::engine {
 
     class Item;
 
-    class WorldScreen : public Screen {
+    class WorldScreen : public Screen, public Listener {
     public:
         explicit WorldScreen();
         ~WorldScreen() override;
@@ -35,11 +40,14 @@ namespace kc::engine {
         void addItemToHotbar(const Item& item, int count = 1);
         bool consumeSelectedItem(int count = 1);
 
-        // Driven by PlayerLifecycleListener when the player dies/respawns;
-        // owns the cursor + UI-layer + death-overlay transition (GameLogic thread).
-        void onPlayerDeath();
-        void onPlayerRespawn();
+        KC_EVENT_HANDLER(PlayerDeathEvent, onPlayerDeath, ThreadName::GameLogic)
+        KC_EVENT_HANDLER(PlayerRespawnEvent, onPlayerRespawn, ThreadName::GameLogic)
+        KC_EVENT_HANDLER(MetricsUpdateEvent, onMetricsUpdate, ThreadName::GameLogic)
     private:
+        void onPlayerDeath(PlayerDeathEvent& event);
+        void onPlayerRespawn(PlayerRespawnEvent& event);
+        void onMetricsUpdate(MetricsUpdateEvent& event);
+
         // Creates/removes the raw-text UI capture context. Capture is active
         // while either reason is set (debug UI or death screen); the cursor is
         // normal while UI text is captured and disabled otherwise. The reasons
@@ -61,11 +69,9 @@ namespace kc::engine {
         std::array<ActionRouter::Subscription, HOTBAR_SLOT_COUNT> hotbarSubs_;
 
         TerrainRenderer terrainRenderer_;
-        // Shared: the MetricsUpdateEvent listener keeps it alive while an event
-        // is in flight to the renderer thread, even after this screen is torn
-        // down (cleanup() flips it inactive so late events are no-ops).
         std::shared_ptr<UiDebugOverlay> debugOverlay_;
-        EventSubscription debugOverlaySub_;
+        // Registers this screen instance as the listener; auto-unregisters on destroy.
+        EventSubscription worldEventsSub_;
         // Mirrored into FrameScene::profilingQueriesEnabled each render pass so
         // the renderer knows the GPU/pipeline stats have a live consumer.
         bool debugOverlayActive_ = false;

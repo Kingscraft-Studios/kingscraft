@@ -5,8 +5,8 @@
 
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
-#include "engine/Threads/Kingscraft.hpp"
-#include "engine/Threads/RenderThread.hpp"
+#include "engine/Core/Threading/Threads/Kingscraft.hpp"
+#include "engine/Core/Threading/Threads/RenderThread.hpp"
 #include "engine/Util/TimeUtil.hpp"
 
 namespace kc::engine {

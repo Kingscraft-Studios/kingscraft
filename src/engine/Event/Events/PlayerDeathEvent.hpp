@@ -1,5 +1,5 @@
 #pragma once
-#include "../Event.hpp"
+#include "engine/Event/Event.hpp"
 
 namespace kc::engine {
 

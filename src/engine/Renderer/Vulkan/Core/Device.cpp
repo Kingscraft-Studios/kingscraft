@@ -12,8 +12,8 @@
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
 #include "GLFW/glfw3.h"
-#include "engine/Threads/Engine.hpp"
-#include "engine/Threads/InputThread.hpp"
+#include "engine/Core/Threading/Threads/Engine.hpp"
+#include "engine/Core/Threading/Threads/InputThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
 

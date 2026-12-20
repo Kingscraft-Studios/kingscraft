@@ -6,7 +6,7 @@
 #include "engine/Event/Events/PlayerDeathEvent.hpp"
 #include "engine/Event/Events/PlayerRespawnEvent.hpp"
 #include "engine/Input/InputSystem.hpp"
-#include "engine/Threads/InputThread.hpp"
+#include "engine/Core/Threading/Threads/InputThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
 #include "engine/Renderer/Frame/GLFWWindow.hpp"
@@ -19,7 +19,7 @@
 namespace kc::engine {
 
     namespace {
-        constexpr float VOID_KILL_Y = -32.0f;
+        constexpr float VOID_KILL_Y = -128.0f;
 
         // How long the player must be unable to make any progress before the
         // watchdog tries to lift them out. Long enough that a normal pause never
@@ -29,7 +29,7 @@ namespace kc::engine {
         // Converts a block coordinate into the MIN corner of a body of the given
         // width centred on that block.
         //
-        // state_.bodyPos is an AABB min corner, not a centre: tick() rebuilds the
+        // state_.bodyPos is an AABB min corner, not a center: tick() rebuilds the
         // box with AABB::fromPosition(state_.bodyPos, size) and reads it back out as
         // box.min. Putting it at block + 0.5 therefore straddles the block
         // boundary instead of sitting on it -- a 0.6-wide player spans

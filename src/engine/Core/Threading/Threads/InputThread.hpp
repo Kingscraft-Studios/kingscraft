@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-#include "engine/Threads/BaseThread.hpp"
+#include "engine/Core/Threading/Threads/BaseThread.hpp"
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Core/Config/Constants.hpp"
 #include "engine/Util/WindowUtil.hpp"

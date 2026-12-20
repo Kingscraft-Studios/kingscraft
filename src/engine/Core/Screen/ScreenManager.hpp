@@ -11,7 +11,7 @@ namespace kc::engine {
     class ScreenManager {
     public:
         ScreenManager() = default;
-        // Screens own raw pointers registered in UiWrapper::elements_; destroying
+        // Screens own raw pointers registered in UiWrapper::elements; destroying
         // a screen without cleanup() leaves dangling pointers that the render
         // thread's final tick happily dereferences (startup/shutdown race). Always
         // tear the active screen down before it is freed.
@@ -19,9 +19,9 @@ namespace kc::engine {
 
         template<typename T, typename... Args>
         void setScreen(Args&&... args) {
-            if (currentScreen_) currentScreen_->cleanup();
-            currentScreen_ = std::make_unique<T>(std::forward<Args>(args)...);
-            currentScreen_->init();
+            if (currentScreen) currentScreen->cleanup();
+            currentScreen = std::make_shared<T>(std::forward<Args>(args)...);
+            currentScreen->init();
         }
 
         // Defers a screen transition until the current tick() has returned.
@@ -33,39 +33,44 @@ namespace kc::engine {
             // tuple<Args...> preserves lvalue references (e.g. ActionRouter&)
             // and stores by value otherwise.
             auto stored = std::tuple<Args...>(std::forward<Args>(args)...);
-            pending_ = [stored = std::move(stored)]() mutable -> std::unique_ptr<Screen> {
-                return std::apply([](auto&&... unpacked) -> std::unique_ptr<Screen> {
-                    return std::make_unique<T>(
+            pending = [stored = std::move(stored)]() mutable -> std::shared_ptr<Screen> {
+                return std::apply([](auto&&... unpacked) -> std::shared_ptr<Screen> {
+                    return std::make_shared<T>(
                         std::forward<decltype(unpacked)>(unpacked)...);
                 }, std::move(stored));
             };
         }
 
-        Screen* getCurrent() { return currentScreen_.get(); }
+        Screen* getCurrent() { return currentScreen.get(); }
+
+        template<typename T>
+        std::shared_ptr<T> getCurrentShared() const {
+            return std::dynamic_pointer_cast<T>(currentScreen);
+        }
 
         void tick(double dt) {
-            if (currentScreen_) currentScreen_->tick(dt);
+            if (currentScreen) currentScreen->tick(dt);
             applyPending();
         }
-        void render(FrameScene& scene) { if (currentScreen_) currentScreen_->render(scene); }
-        void cleanup() { if (currentScreen_) { currentScreen_->cleanup(); currentScreen_.reset(); } }
-        bool hasScreen() const { return currentScreen_ != nullptr; }
+        void render(FrameScene& scene) { if (currentScreen) currentScreen->render(scene); }
+        void cleanup() { if (currentScreen) { currentScreen->cleanup(); currentScreen.reset(); } }
+        bool hasScreen() const { return currentScreen != nullptr; }
 
     private:
         void applyPending() {
-            if (!pending_) return;
-            auto factory = std::move(pending_);
-            pending_ = nullptr;
-            if (currentScreen_) {
-                currentScreen_->cleanup();
-                currentScreen_.reset();
+            if (!pending) return;
+            auto factory = std::move(pending);
+            pending = nullptr;
+            if (currentScreen) {
+                currentScreen->cleanup();
+                currentScreen.reset();
             }
-            currentScreen_ = factory();
-            if (currentScreen_) currentScreen_->init();
+            currentScreen = factory();
+            if (currentScreen) currentScreen->init();
         }
 
-        std::unique_ptr<Screen> currentScreen_;
-        std::function<std::unique_ptr<Screen>()> pending_;
+        std::shared_ptr<Screen> currentScreen;
+        std::function<std::shared_ptr<Screen>()> pending;
     };
 
 } // namespace kc::engine

@@ -9,7 +9,7 @@
 #include "engine/Core/World/Chunk/BlockGrid.hpp"
 #include "engine/Core/World/Chunk/Location.hpp"
 #include "engine/Core/Config/RendererSettings.hpp"
-#include "engine/Threads/RenderThread.hpp"
+#include "engine/Core/Threading/Threads/RenderThread.hpp"
 #include "engine/Util/Hash.hpp"
 #include <algorithm>
 

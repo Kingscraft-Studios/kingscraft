@@ -5,9 +5,9 @@
 #include "engine/Renderer/World/GpuChunkData.hpp"
 #include "engine/Renderer/Frame/FrameScene.hpp"
 #include "engine/Core/Config/RendererSettings.hpp"
-#include "engine/Threads/RenderThread.hpp"
+#include "engine/Core/Threading/Threads/RenderThread.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
-#include "engine/Threads/Engine.hpp"
+#include "engine/Core/Threading/Threads/Engine.hpp"
 
 namespace kc::engine {
     struct TerrainPushConstants {

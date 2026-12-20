@@ -17,8 +17,8 @@
 #include "engine/Core/Observability/Observability.hpp"
 #include "engine/Core/Observability/MetricsExchange.hpp"
 #include "engine/Renderer/Frame/FrameExchange.hpp"
-#include "engine/Threads/RenderThread.hpp"
-#include "engine/Threads/Kingscraft.hpp"
+#include "engine/Core/Threading/Threads/RenderThread.hpp"
+#include "engine/Core/Threading/Threads/Kingscraft.hpp"
 
 namespace kc::engine {
 

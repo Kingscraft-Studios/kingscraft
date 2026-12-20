@@ -11,6 +11,7 @@ layout(location = 1) in vec2 inUv;
 
 layout(location = 0) out vec2 fragUv;
 layout(location = 1) flat out uint fragTexLayer;
+layout(location = 2) flat out uint fragFace;
 
 void main() {
     // chunkOrigin.y carries the world's minY, so local Y 0 maps to world minY.
@@ -18,6 +19,7 @@ void main() {
     vec3 worldPos = localPos + pc.chunkOrigin.xyz;
     gl_Position = pc.viewProj * vec4(worldPos, 1.0);
     fragUv = inUv;
-    // Texture layer is constant across a primitive; don't pay for interpolation.
+    // Texture layer and face are constant across a primitive; don't interpolate.
     fragTexLayer = inPacked.w & 0x1FFFu;
+    fragFace = (inPacked.w >> 13u) & 0x7u;
 }

@@ -3,7 +3,7 @@
 #include "engine/Core/Screen/WorldScreen.hpp"
 #include "engine/Core/Config/Constants.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
-#include "engine/Threads/Kingscraft.hpp"
+#include "engine/Core/Threading/Threads/Kingscraft.hpp"
 
 namespace kc::engine {
 

@@ -1,7 +1,7 @@
-#include "engine/Threads/Engine.hpp"
+#include "engine/Core/Threading/Threads/Engine.hpp"
 #include "engine/Bus/MessageBus.hpp"
-#include "../Core/Bootstrapper.hpp"
-#include "../Event/Meta/CurrentThread.hpp"
+#include "engine/Core/Bootstrapper.hpp"
+#include "engine/Event/Meta/CurrentThread.hpp"
 
 #include <chrono>
 #include <exception>
@@ -13,7 +13,7 @@
 #include "engine/Core/Threading/WorkerPool.hpp"
 #include "common/IPC/KCLinkMessage.hpp"
 #include "common/IPC/Messages/ControlMessages.hpp"
-#include "engine/Threads/InputThread.hpp"
+#include "engine/Core/Threading/Threads/InputThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
 

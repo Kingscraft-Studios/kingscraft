@@ -51,7 +51,7 @@ namespace {
         };
 
         int baseVertex = static_cast<int>(vertices.size());
-        for (int i = 0; i < 4; ++i) pushVertex(vertices, corners[i], uvs[i], cellTex, static_cast<uint32_t>(dir));
+        for (int i = 0; i < 4; ++i) pushVertex(vertices, corners[i], uvs[i], cellTex, static_cast<uint32_t>(kFaceDirs[dir]));
         pushIndices(indices, baseVertex, kReverseWinding[dir]);
     }
 
@@ -83,7 +83,7 @@ namespace {
         glm::vec3 corners[4] = { base, base + du, base + du + dv, base + dv };
         glm::vec2 uvs[4] = { uv0, uv1, uv2, uv3 };
         int baseVertex = static_cast<int>(vertices.size());
-        for (int i = 0; i < 4; ++i) pushVertex(vertices, corners[i], uvs[i], cellTex, static_cast<uint32_t>(dir));
+        for (int i = 0; i < 4; ++i) pushVertex(vertices, corners[i], uvs[i], cellTex, static_cast<uint32_t>(kFaceDirs[dir]));
         pushIndices(indices, baseVertex, kReverseWinding[dir]);
     }
 

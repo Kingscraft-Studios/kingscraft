@@ -10,15 +10,15 @@
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Blocks/Block.hpp"
 #include "engine/Core/World/Physics/Gravity.hpp"
-#include "../../Event/Core/EventManager.hpp"
+#include "engine/Event/Core/EventManager.hpp"
 #include "engine/Event/Events/BlockChangedEvent.hpp"
 #include "engine/Event/Events/ChunkLoadedEvent.hpp"
 #include "engine/Event/Events/ChunkUnloadedEvent.hpp"
 #include "engine/Core/Config/RendererSettings.hpp"
-#include "engine/Threads/InputThread.hpp"
-#include "engine/Threads/IO.hpp"
-#include "engine/Threads/Kingscraft.hpp"
-#include "engine/Threads/RenderThread.hpp"
+#include "engine/Core/Threading/Threads/InputThread.hpp"
+#include "engine/Core/Threading/Threads/IO.hpp"
+#include "engine/Core/Threading/Threads/Kingscraft.hpp"
+#include "engine/Core/Threading/Threads/RenderThread.hpp"
 #include "engine/Core/Threading/WorkerPool.hpp"
 
 namespace {
@@ -49,12 +49,24 @@ namespace {
 
         auto isGateFace = [mask, edgeUnits](const kc::engine::ChunkVertex& v) -> bool {
             const uint32_t face = v.face();
-            if (!(mask & (static_cast<uint8_t>(1) << face))) return false;
+            // Gate masks use the mesher direction order (2=+Z, 3=-Z,
+            // 4=+X, 5=-X), while ChunkVertex stores the FaceDir enum
+            // (0=+X, 1=-X, 4=+Z, 5=-Z).
+            uint32_t gate = 0;
             switch (face) {
-                case 4: return v.x == static_cast<uint16_t>(edgeUnits); // PosX
-                case 5: return v.x == 0;                                 // NegX
-                case 2: return v.z == static_cast<uint16_t>(edgeUnits); // PosZ
-                default: return v.z == 0;                                // NegZ
+                case 0: gate = 4; break; // PosX
+                case 1: gate = 5; break; // NegX
+                case 4: gate = 2; break; // PosZ
+                case 5: gate = 3; break; // NegZ
+                default: return false;
+            }
+            if (!(mask & (static_cast<uint8_t>(1) << gate))) return false;
+            switch (face) {
+                case 0: return v.x == static_cast<uint16_t>(edgeUnits); // PosX
+                case 1: return v.x == 0;                               // NegX
+                case 4: return v.z == static_cast<uint16_t>(edgeUnits); // PosZ
+                case 5: return v.z == 0;                               // NegZ
+                default: return false;
             }
         };
 
@@ -420,6 +432,11 @@ namespace kc::engine {
         mutationGen_.fetch_add(1, std::memory_order_relaxed);
 
         EventManager::get().callEvent<ChunkLoadedEvent>(gridX, gridZ);
+        // Synchronous spawn chunks are loaded one at a time. Re-cull already
+        // loaded neighbors just as the async completion path does, or their
+        // transparent boundary faces remain in the mesh from before this
+        // chunk existed.
+        markNeighborsForBorder(gridX, gridZ);
     }
 
     void World::unloadChunk(int gridX, int gridZ) {
@@ -593,6 +610,7 @@ namespace kc::engine {
     void World::meshThreadFunc() {
         int N = chunkSize_;
         int h = height_;
+        int gateRemeshBurst = 0;
 
         while (meshRunning_) {
             bool isGate = false;
@@ -609,13 +627,18 @@ namespace kc::engine {
                     key = editQueue_.front();
                     editQueue_.pop_front();
                     isEdit = true;
-                } else if (!toMesh_.empty()) {       // then fresh streaming meshes
-                    key = toMesh_.front();
-                    toMesh_.pop_front();
-                } else if (!remeshQueue_.empty()) {  // gate re-culls when idle
+                } else if (!remeshQueue_.empty() &&
+                           (toMesh_.empty() || gateRemeshBurst < 3)) {
+                    // Clear newly exposed chunk seams promptly, but let one
+                    // fresh chunk mesh through after each short remesh burst.
                     key = remeshQueue_.front();
                     remeshQueue_.pop_front();
                     isGate = true;
+                    ++gateRemeshBurst;
+                } else if (!toMesh_.empty()) {
+                    key = toMesh_.front();
+                    toMesh_.pop_front();
+                    gateRemeshBurst = 0;
                 } else {
                     continue;                        // spurious wake
                 }
@@ -981,7 +1004,15 @@ namespace kc::engine {
         std::deque<GateRemeshResult> results;
         {
             std::lock_guard<std::mutex> lock(queueMutex_);
-            results.swap(completedGateRemesh_);
+            // Applying a gate result rebuilds and hashes the chunk's combined
+            // CPU mesh. Bound that work per tick so a burst of border fixes
+            // cannot turn into a game-thread hitch.
+            constexpr size_t MAX_GATE_RESULTS_PER_TICK = 4;
+            const size_t count = std::min(MAX_GATE_RESULTS_PER_TICK, completedGateRemesh_.size());
+            for (size_t i = 0; i < count; ++i) {
+                results.push_back(std::move(completedGateRemesh_.front()));
+                completedGateRemesh_.pop_front();
+            }
         }
 
         for (auto& r : results) {

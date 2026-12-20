@@ -9,8 +9,8 @@
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Config/RendererSettings.hpp"
-#include "engine/Threads/IO.hpp"
-#include "engine/Threads/InputThread.hpp"
+#include "engine/Core/Threading/Threads/IO.hpp"
+#include "engine/Core/Threading/Threads/InputThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
 

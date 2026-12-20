@@ -5,7 +5,7 @@
 #include <memory>
 #include <mutex>
 
-#include "engine/Threads/BaseThread.hpp"
+#include "engine/Core/Threading/Threads/BaseThread.hpp"
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Renderer/Renderer.hpp"
 

@@ -3,7 +3,7 @@
 #include <atomic>
 #include <memory>
 
-#include "engine/Threads/BaseThread.hpp"
+#include "engine/Core/Threading/Threads/BaseThread.hpp"
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Bus/RequestHandle.hpp"
 #include "engine/Core/Observability/Metrics/MetricsTypes.hpp"
@@ -30,11 +30,6 @@ public:
     // GameLogic-only action dispatcher. Input actions arrive here as POD
     // events; handlers always run on this thread.
     ActionRouter& getActionRouter() { return actions_; }
-
-    template<typename T, typename... Args>
-    void setScreen(Args&&... args) {
-        screenManager->setScreen<T>(std::forward<Args>(args)...);
-    }
 
     // Game-logic metrics for the current tick. Written by tick()/WorldScreen and
     // handed to Observability at the end of the tick; kept here so the render

@@ -5,7 +5,7 @@
 
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/World/World.hpp"
-#include "../../Event/Core/EventManager.hpp"
+#include "engine/Event/Core/EventManager.hpp"
 #include "engine/Event/Events/BlockBreakEvent.hpp"
 #include "engine/Event/Events/BlockPlaceEvent.hpp"
 #include "engine/Renderer/UI/Debug/ProfilingCapture.hpp"
@@ -19,12 +19,11 @@
 #include "engine/Core/Blocks/Blocks.hpp"
 #include "engine/Core/Items/BlockItem.hpp"
 #include "engine/Core/Items/ItemStack.hpp"
-#include "engine/Core/World/Physics/CollisionSystem.hpp"
 #include "engine/Core/Screen/MainMenuScreen.hpp"
-#include "engine/Threads/Kingscraft.hpp"
-#include "engine/Threads/InputThread.hpp"
-#include "engine/Threads/RenderThread.hpp"
-#include "engine/Threads/Engine.hpp"
+#include "engine/Core/Threading/Threads/Kingscraft.hpp"
+#include "engine/Core/Threading/Threads/InputThread.hpp"
+#include "engine/Core/Threading/Threads/RenderThread.hpp"
+#include "engine/Core/Threading/Threads/Engine.hpp"
 #include "engine/Util/LogUtils.hpp"
 
 namespace kc::engine {
@@ -51,7 +50,7 @@ namespace kc::engine {
         World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
         if (!worldPtr) {
             // Should be unreachable: WorldManager::createWorld's callback only
-            // runs after the world is published. Fail safe rather than deref.
+            // runs after the world is published. Fail-safe rather than deref.
             LogUtils::error(ThreadName::GameLogic,
                 "World", "WorldScreen::init: no active world; aborting screen setup");
             return;
@@ -64,8 +63,10 @@ namespace kc::engine {
 
         debugOverlay_ = std::make_shared<UiDebugOverlay>();
         debugOverlay_->init(ui, static_cast<float>(extent_.width), static_cast<float>(extent_.height));
-        debugOverlaySub_ = EventManager::get().registerScopedListener(debugOverlay_);
         debugOverlayActive_ = true;
+
+        // Register this existing WorldScreen instance (no new object).
+        worldEventsSub_ = EventManager::get().registerScopedListener(Runtime::get().kingscraft->getScreenManager().getCurrentShared<WorldScreen>());
         hotbar_.init(ui, static_cast<float>(extent_.width), static_cast<float>(extent_.height));
         deathScreen_.init(ui, static_cast<float>(extent_.width), static_cast<float>(extent_.height));
 
@@ -166,6 +167,11 @@ namespace kc::engine {
         World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
         if (!worldPtr) return;
         World& world = *worldPtr;
+
+        if (debugOverlayActive_ && debugOverlay_) {
+            debugOverlay_->tick(Runtime::get().renderThread->getUI(), dt);
+        }
+
         bool debug = Runtime::get().renderThread->getUI().isDebugModeOn();
 
         if (debug != wasDebugOn_ && !world.getPlayer().isDead()) {
@@ -188,7 +194,7 @@ namespace kc::engine {
         }
     }
 
-    void WorldScreen::onPlayerDeath() {
+    void WorldScreen::onPlayerDeath(PlayerDeathEvent& event) {
         World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
         if (!worldPtr) return;
         World& world = *worldPtr;
@@ -199,7 +205,7 @@ namespace kc::engine {
         deathScreen_.show(Runtime::get().renderThread->getUI());
     }
 
-    void WorldScreen::onPlayerRespawn() {
+    void WorldScreen::onPlayerRespawn(PlayerRespawnEvent& event) {
         World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
         if (!worldPtr) return;
         World& world = *worldPtr;
@@ -212,7 +218,18 @@ namespace kc::engine {
         deathScreen_.hide(Runtime::get().renderThread->getUI());
     }
 
-void WorldScreen::render(FrameScene& scene) {
+    void WorldScreen::onMetricsUpdate(MetricsUpdateEvent& event) {
+        // Replaces ProfilingCaptureListener.
+        ProfilingCapture& capture = Runtime::get().kingscraft->getProfilerCapture();
+        if (capture.isActive()) {
+            capture.feedFrame(event.getMetrics());
+        }
+
+        if (!debugOverlayActive_ || !debugOverlay_) return;
+        debugOverlay_->setFrame(event.getMetrics());
+    }
+
+    void WorldScreen::render(FrameScene& scene) {
     // Publish whether a live stats overlay needs GPU/pipeline queries. Do this
     // before the early-out so even an empty world frame carries the flag.
     scene.profilingQueriesEnabled = debugOverlayActive_ || Runtime::get().kingscraft->getProfilerCapture().isActive();
@@ -278,6 +295,9 @@ void WorldScreen::render(FrameScene& scene) {
         if (cleanedUp_) return;
         cleanedUp_ = true;
 
+        // Stop receiving events before tearing down UI/state they touch.
+        worldEventsSub_.unsubscribe();
+
         // Remove every input registration before the UI elements go away.
         pauseSub_.reset();
         for (auto& sub : hotbarSubs_) sub.reset();
@@ -289,7 +309,7 @@ void WorldScreen::render(FrameScene& scene) {
         if (debugOverlay_) {
             debugOverlayActive_ = false;
             debugOverlay_->cleanup(ui);
-            debugOverlaySub_.unsubscribe();
+            debugOverlay_.reset();
         }
         deathScreen_.cleanup(ui);
         ui.removeElement(&crosshairH_);

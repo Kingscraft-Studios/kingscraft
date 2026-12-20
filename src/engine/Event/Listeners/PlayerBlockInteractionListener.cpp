@@ -1,4 +1,4 @@
-#include "engine/Listener/PlayerBlockInteractionListener.hpp"
+#include "engine/Event/Listeners/PlayerBlockInteractionListener.hpp"
 
 #include "engine/Core/Blocks/Blocks.hpp"
 #include "engine/Core/Items/Items.hpp"
@@ -6,7 +6,7 @@
 #include "engine/Core/Screen/WorldScreen.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/World/Physics/CollisionSystem.hpp"
-#include "engine/Threads/Kingscraft.hpp"
+#include "engine/Core/Threading/Threads/Kingscraft.hpp"
 
 namespace kc::engine {
 

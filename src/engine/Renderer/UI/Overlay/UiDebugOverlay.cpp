@@ -2,8 +2,8 @@
 #include "engine/Util/StringUtils.hpp"
 #include "engine/Renderer/UI/UiWrapper.hpp"
 #include "engine/Renderer/UI/Engine/UiStyle.hpp"
-#include "engine/Threads/Engine.hpp"
-#include "engine/Threads/Kingscraft.hpp"
+#include "engine/Core/Threading/Threads/Engine.hpp"
+#include "engine/Core/Threading/Threads/Kingscraft.hpp"
 
 namespace kc::engine {
 
@@ -58,27 +58,11 @@ namespace kc::engine {
 
         group_.addToWrapper(ui);
 
-        lastTime_ = TimeUtil::uptimeSeconds();
-
-        // Metrics arrive via MetricsUpdateEvent (posted to the renderer thread
-        // by Observability). The listener is registered by the owning screen with
-        // a scoped subscription, so it detaches on teardown.
-        ui_ = &ui;
-        active_.store(true, std::memory_order_release);
+        // Metrics are forwarded by the owning WorldScreen (MetricsUpdateEvent handler).
     }
 
-    void UiDebugOverlay::onMetricsUpdate(MetricsUpdateEvent& event) {
-        if (!active_.load(std::memory_order_acquire)) return;
-        setFrame(event.getMetrics());
-        if (ui_) update(*ui_);
-    }
-
-    void UiDebugOverlay::update(UiWrapper& ui) {
+    void UiDebugOverlay::tick(UiWrapper& ui, double dt) {
         UiGuard guard(ui);
-        double now = TimeUtil::uptimeSeconds();
-        double dt = now - lastTime_;
-        lastTime_ = now;
-
         elapsed_ += dt;
         frameCount_ += (latestFrames_ > prevFrames_) ? static_cast<int>(latestFrames_ - prevFrames_) : 0;
         prevFrames_ = latestFrames_;
@@ -148,9 +132,6 @@ namespace kc::engine {
     }
 
     void UiDebugOverlay::cleanup(UiWrapper& ui) {
-        // Flip inactive BEFORE detaching the group, so an event already queued
-        // to the renderer thread no-ops instead of touching detached elements.
-        active_.store(false, std::memory_order_release);
         group_.removeFromWrapper(ui);
     }
 

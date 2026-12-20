@@ -16,7 +16,7 @@ namespace kc::engine {
         const Item& getItem() const { return *item_; }
         int getCount() const { return count_; }
 
-        // Shared property of the Item, not of this pile. Not enforced here yet.
+        // Shared property of the Item, not of this pile.
         int getMaxStackSize() const;
 
         void setCount(int count);
@@ -32,7 +32,12 @@ namespace kc::engine {
         int count_;
 
         // A zero-sized stack must not exist, so invalid counts collapse to 1.
-        static int normalizeCount(int count) { return count > 0 ? count : 1; }
+        // Counts above the item's max stack size are clamped to it.
+        static int clampCount(int count, int max) {
+            const int limit = max > 0 ? max : 1;
+            if (count <= 0) return 1;
+            return count > limit ? limit : count;
+        }
     };
 
 } // namespace kc::engine
