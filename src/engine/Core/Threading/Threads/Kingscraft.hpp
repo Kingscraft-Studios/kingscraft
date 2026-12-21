@@ -1,9 +1,8 @@
 #pragma once
 
-#include <atomic>
 #include <memory>
 
-#include "engine/Core/Threading/Threads/BaseThread.hpp"
+#include "engine/Core/Threading/Threads/GenericThread.hpp"
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Bus/RequestHandle.hpp"
 #include "engine/Core/Observability/Metrics/MetricsTypes.hpp"
@@ -15,7 +14,7 @@
 
 namespace kc::engine {
 
-class Kingscraft : public BaseThread{
+class Kingscraft : public GenericThread{
 public:
 
     void start() override;

@@ -5,13 +5,13 @@
 #include <memory>
 #include <mutex>
 
-#include "engine/Core/Threading/Threads/BaseThread.hpp"
+#include "engine/Core/Threading/Threads/GenericThread.hpp"
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Renderer/Renderer.hpp"
 
 namespace kc::engine {
 
-    class RenderThread : public BaseThread{
+    class RenderThread : public GenericThread{
     public:
         void start() override;
         void run() override;

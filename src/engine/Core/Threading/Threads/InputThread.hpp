@@ -1,13 +1,11 @@
 #pragma once
 #include <atomic>
-#include <cstdint>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 
-#include "engine/Core/Threading/Threads/BaseThread.hpp"
+#include "engine/Core/Threading/Threads/GenericThread.hpp"
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Core/Config/Constants.hpp"
 #include "engine/Util/WindowUtil.hpp"
@@ -16,7 +14,7 @@
 #include "engine/Renderer/Frame/GLFWWindow.hpp"
 
 namespace kc::engine {
-    class InputThread : public BaseThread{
+    class InputThread : public GenericThread{
     public:
 
         void start() override;

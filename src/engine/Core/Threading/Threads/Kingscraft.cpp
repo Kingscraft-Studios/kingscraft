@@ -1,7 +1,7 @@
 #include "engine/Core/Threading/Threads/Kingscraft.hpp"
 
 #include "engine/Bus/MessageBus.hpp"
-#include "engine/Core/Input/Keys.hpp"
+#include "engine/Input/Keys.hpp"
 #include "engine/Core/Screen/WorldScreen.hpp"
 #include "engine/Core/Threading/Threads/Engine.hpp"
 #include "engine/Core/Threading/Threads/IO.hpp"
@@ -9,7 +9,6 @@
 #include "engine/Util/LogUtils.hpp"
 
 #include <chrono>
-#include <cmath>
 #include <thread>
 
 #include "engine/Core/Screen/MainMenuScreen.hpp"

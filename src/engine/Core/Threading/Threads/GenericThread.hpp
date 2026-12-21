@@ -1,10 +1,10 @@
 #pragma once
 
 namespace kc::engine {
-    class BaseThread {
+    class GenericThread {
     public:
-        BaseThread() = default;
-        virtual ~BaseThread() = default;
+        GenericThread() = default;
+        virtual ~GenericThread() = default;
 
         /* Use method to Initialize Thread Specific Resources Before the run() */
         virtual void start() = 0;

@@ -5,8 +5,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include "engine/Cache/Constants/ShaderCacheConstants.hpp"
-#include "engine/Cache/Validators/ShaderCacheValidator.hpp"
+#include "engine/IO/Cache/Constants/ShaderCacheConstants.hpp"
+#include "engine/IO/Cache/Validators/ShaderCacheValidator.hpp"
 #include "engine/Renderer/Vulkan/Pipeline/ShaderCompiler.hpp"
 
 namespace kc::engine {

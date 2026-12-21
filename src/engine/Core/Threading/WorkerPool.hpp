@@ -6,7 +6,7 @@
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Event/Meta/CurrentThread.hpp"
-#include "engine/Core/Threading/Threads/BaseThread.hpp"
+#include "engine/Core/Threading/Threads/GenericThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 
 namespace kc::engine {
@@ -30,22 +30,22 @@ namespace kc::engine {
         // Persistent Thread API
         template <typename T, typename... Args>
         T* startPersistentWorker(Workers worker, Args&&... args) {
-            static_assert(std::is_base_of_v<BaseThread, T>, "T must derive from BaseThread");
+            static_assert(std::is_base_of_v<GenericThread, T>, "T must derive from BaseThread");
 
             if (findWorker(worker) != nullptr) {
                 LogUtils::error(ThreadName::WorkerPool, "Worker Pool", "Thread already exists");
                 return nullptr;
             }
 
-            std::promise<std::unique_ptr<BaseThread>> promise;
-            std::future<std::unique_ptr<BaseThread>> future = promise.get_future();
+            std::promise<std::unique_ptr<GenericThread>> promise;
+            std::future<std::unique_ptr<GenericThread>> future = promise.get_future();
 
             ThreadName threadName = workerToThreadName(worker);
 
             std::thread t([p = std::move(promise), threadName, ...capturedArgs = std::forward<Args>(args)]() mutable {
                 setCurrentThread(threadName);
                 auto instance = std::make_unique<T>(std::forward<decltype(capturedArgs)>(capturedArgs)...);
-                BaseThread* rawPtr = instance.get();
+                GenericThread* rawPtr = instance.get();
                 p.set_value(std::move(instance));
 
                 rawPtr->start();
@@ -67,7 +67,7 @@ namespace kc::engine {
 
     private:
         struct PersistentWorkerEntry {
-            std::unique_ptr<BaseThread> instance;
+            std::unique_ptr<GenericThread> instance;
             std::thread nativeThread;
         };
 

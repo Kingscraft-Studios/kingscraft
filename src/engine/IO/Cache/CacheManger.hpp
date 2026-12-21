@@ -1,6 +1,6 @@
 #pragma once
-#include "engine/Cache/Storage/PipelineCacheStorage.hpp"
-#include "engine/Cache/Storage/ShaderCacheStorage.hpp"
+#include "engine/IO/Cache/Storage/PipelineCacheStorage.hpp"
+#include "engine/IO/Cache/Storage/ShaderCacheStorage.hpp"
 
 namespace kc::engine {
     class CacheManager {

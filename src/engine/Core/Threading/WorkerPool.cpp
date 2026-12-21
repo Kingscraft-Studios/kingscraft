@@ -58,7 +58,7 @@ namespace kc::engine {
             return;
         }
 
-        BaseThread* instance = it->second.instance.get();
+        GenericThread* instance = it->second.instance.get();
         MessageBus::Get().send(workerToThreadName(worker), [instance]() {
             // Call interface stop method
             instance->signalQuit();

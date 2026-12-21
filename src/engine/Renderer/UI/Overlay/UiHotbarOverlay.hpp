@@ -9,6 +9,7 @@
 #include "engine/Renderer/UI/Elements/UiTextBlock.hpp"
 #include "engine/Core/World/Player/InventorySnapshot.hpp"
 #include <cstdint>
+#include <unordered_map>
 
 namespace kc::engine { class Block; class BlockItem; }
 
@@ -37,15 +38,14 @@ namespace kc::engine {
             const Item* item = nullptr;
             const Block* block = nullptr; // valid for BlockItem icons
             bool resolved = false;
-            UiTextureHandle texture;
         };
 
         void layoutElements(float screenW, float screenH);
         void updateSelection(UiWrapper& ui);
         void refreshCountTexts(UiWrapper& ui);
         void ensureIconsResolved(UiWrapper& ui);
-        UiStyle resolveItemIconStyle(UiWrapper& ui, int slot, const Item* item);
-        UiStyle resolveBlockItemIcon(UiWrapper& ui, int slot, const BlockItem& item);
+        UiStyle resolveItemIconStyle(UiWrapper& ui, const Item* item);
+        UiStyle resolveBlockItemIcon(UiWrapper& ui, const BlockItem& item);
         UiStyle resolveGenericItemIcon(const Item& item); // stub for non-block items
 
         UiGroup group_;
@@ -59,6 +59,7 @@ namespace kc::engine {
         // Hotbar section and uses the rest only for change detection.
         InventorySnapshot view_;
         SlotIconCache iconCache_[SLOT_COUNT];
+        std::unordered_map<const Block*, UiTextureHandle> blockIconTextures_;
         int countCache_[SLOT_COUNT] = {};
 
         UiStyleHandle bgStyle_;
