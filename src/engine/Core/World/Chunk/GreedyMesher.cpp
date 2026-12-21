@@ -80,13 +80,16 @@ namespace {
                         if (ua == 1) coords[1] += ctx.yBase;
                         if (va == 1) coords[1] += ctx.yBase;
 
-                        uint64_t blockId = ctx.getBlock(coords[0], coords[1], coords[2]);
-                        if (blockId == 0 || !ctx.info.isFullCube(blockId)) continue;
+                        const uint64_t blockId = ctx.getEncodedId(coords[0], coords[1], coords[2]);
+                        const Block* block = ctx.getBlockByEncodedId(blockId);
+                        if (!block || !ctx.info.isFullCube(block)) continue;
 
-                        bool selfTrans = ctx.info.isTransparent(blockId);
-                        uint64_t neighbor = ctx.getBlock(coords[0] + kNx[dir], coords[1] + kNy[dir], coords[2] + kNz[dir]);
+                        bool selfTrans = ctx.info.isTransparent(block);
+                        const uint64_t neighborId = ctx.getEncodedId(
+                            coords[0] + kNx[dir], coords[1] + kNy[dir], coords[2] + kNz[dir]);
+                        const Block* neighbor = ctx.getBlockByEncodedId(neighborId);
 
-                        if (neighbor == 0) {
+                        if (!neighbor) {
                             // air: visible
                         } else if (ctx.info.isFullCube(neighbor)) {
                             // Phase 1 handles full/full only.
@@ -97,8 +100,6 @@ namespace {
                             continue;
                         }
 
-                        auto block = ctx.registry.getShared(blockId);
-                        if (!block) continue;
                         const Quad* quad = block->getModel().findQuad(kFaceDirs[dir]);
                         if (!quad) continue;
 
@@ -163,11 +164,8 @@ namespace {
         Domain domain = makeDomain(dirFilter);
 
         auto emitForCoords = [&](int x, int y, int z) {
-            uint64_t blockId = ctx.getBlock(x, y, z);
-            if (blockId == 0 || ctx.info.isFullCube(blockId)) return;
-
-            auto block = ctx.registry.getShared(blockId);
-            if (!block) return;
+            const Block* block = ctx.getBlock(x, y, z);
+            if (!block || ctx.info.isFullCube(block)) return;
 
             const auto& model = block->getModel();
             const glm::vec3 blockLocal(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
@@ -180,15 +178,15 @@ namespace {
 
                     bool onBoundary = onBoundaryForFace(el, q.face);
                     glm::ivec3 noff = neighborOffset(q.face);
-                    uint64_t neighbor = onBoundary ? ctx.getBlock(x + noff.x, y + noff.y, z + noff.z) : 0;
+                    const Block* neighbor = onBoundary ? ctx.getBlock(x + noff.x, y + noff.y, z + noff.z) : nullptr;
 
                     // Full/non-full boundary is deferred to Phase 3.
-                    if (onBoundary && neighbor != 0 && ctx.info.isFullCube(neighbor)) continue;
+                    if (onBoundary && neighbor && ctx.info.isFullCube(neighbor)) continue;
 
                     std::vector<FaceRect> occluders;
                     if (!transparent) {
                         // Phase 2: cull only fully-covered areas by non-full neighbors.
-                        if (onBoundary && neighbor != 0 && !ctx.info.isFullCube(neighbor)) {
+                        if (onBoundary && neighbor && !ctx.info.isFullCube(neighbor)) {
                             occluders = collectNeighborOccluders(ctx, neighbor, q.face);
                         }
                         auto same = collectSameBlockOccluders(el, q, model);
@@ -264,19 +262,17 @@ namespace {
                         if (va == 1) coords[1] += ctx.yBase;
 
                         int x = coords[0], y = coords[1], z = coords[2];
-                        uint64_t blockId = ctx.getBlock(x, y, z);
-                        if (blockId == 0) continue;
-                        uint64_t neighbor = ctx.getBlock(x + kNx[dir], y + kNy[dir], z + kNz[dir]);
-                        if (neighbor == 0) continue;
+                        const Block* block = ctx.getBlock(x, y, z);
+                        if (!block) continue;
+                        const Block* neighbor = ctx.getBlock(x + kNx[dir], y + kNy[dir], z + kNz[dir]);
+                        if (!neighbor) continue;
 
-                        bool selfFull = ctx.info.isFullCube(blockId);
+                        bool selfFull = ctx.info.isFullCube(block);
                         bool neighFull = ctx.info.isFullCube(neighbor);
                         if (selfFull == neighFull) continue;
 
                         // Case A: full cube face against non-full neighbor.
                         if (selfFull && !neighFull) {
-                            auto block = ctx.registry.getShared(blockId);
-                            if (!block) continue;
                             const Quad* quad = block->getModel().findQuad(kFaceDirs[dir]);
                             if (!quad) continue;
 
@@ -292,14 +288,13 @@ namespace {
                             glm::vec3 blockLocal((float)x, (float)y, (float)z);
                             for (const auto& r : visible) {
                                 ChunkMeshEmitter::fullCubeFaceRect(
-                                    subChunk, ctx.info.isTransparent(blockId), dir, blockLocal, r, tex);
+                                    subChunk, ctx.info.isTransparent(block), dir, blockLocal, r, tex);
                             }
                         }
 
                         // Case B: non-full face against full cube neighbor.
                         if (!selfFull && neighFull) {
-                            auto block = ctx.registry.getShared(blockId);
-                            if (!block || block->isTransparent()) continue;
+                            if (block->isTransparent()) continue;
 
                             const auto& model = block->getModel();
                             glm::vec3 blockLocal((float)x, (float)y, (float)z);

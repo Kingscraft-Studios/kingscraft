@@ -21,8 +21,6 @@
 
 namespace kc::engine {
 
-    class Item;
-
     class WorldScreen : public Screen, public Listener {
     public:
         explicit WorldScreen();
@@ -34,11 +32,6 @@ namespace kc::engine {
         void cleanup() override;
         void onMouseButton(int button, int action, int mods) override;
         void onScroll(double dx, double dy) override;
-
-        // GameLogic-facing stack operations; forwarded to the hotbar under UiGuard.
-        bool canAcceptItem(const Item& item) const;
-        void addItemToHotbar(const Item& item, int count = 1);
-        bool consumeSelectedItem(int count = 1);
 
         KC_EVENT_HANDLER(PlayerDeathEvent, onPlayerDeath, ThreadName::GameLogic)
         KC_EVENT_HANDLER(PlayerRespawnEvent, onPlayerRespawn, ThreadName::GameLogic)

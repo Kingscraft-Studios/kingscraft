@@ -2,42 +2,35 @@
 
 #include "engine/Core/Blocks/Blocks.hpp"
 #include "engine/Core/Items/Items.hpp"
-#include "engine/Core/Registry/Registry.hpp"
-#include "engine/Core/Screen/WorldScreen.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/World/Physics/CollisionSystem.hpp"
+#include "engine/Core/World/World.hpp"
 #include "engine/Core/Threading/Threads/Kingscraft.hpp"
 
 namespace kc::engine {
-
-    namespace {
-        WorldScreen* currentWorldScreen() {
-            return dynamic_cast<WorldScreen*>(
-                Runtime::get().kingscraft->getScreenManager().getCurrent());
-        }
-    }
 
     void PlayerBlockInteractionListener::onBlockBreak(BlockBreakEvent& event) {
         World* world = Runtime::get().kingscraft->getWorldManager().getWorld();
         if (!world) return;
 
-        const uint64_t encoded = world->getBlock(event.getX(), event.getY(), event.getZ());
-        const Block* broken = Registry<Block>::getRegistry().get(encoded);
-        const Item* dropped = broken ? Items::findForBlock(*broken) : nullptr;
-        WorldScreen* screen = currentWorldScreen();
+        Inventory& inventory = world->getPlayer().getInventory();
 
-        // Refuse the break rather than destroy an item we cannot store.
-        if (dropped && screen && !screen->canAcceptItem(*dropped)) return;
+        const Block* broken = world->getBlock(event.getX(), event.getY(), event.getZ());
+        const Item* item = broken ? Items::findFromBlock(*broken) : nullptr;
 
+        // No item entities exist yet: a collected block item goes straight
+        // into Inventory. A full inventory does not prevent the break.
         world->setBlock(event.getX(), event.getY(), event.getZ(), Blocks::AIR);
         world->remeshDirtyChunks();
 
-        if (dropped && screen) screen->addItemToHotbar(*dropped, 1);
+        if (item) inventory.add(*item, 1);
     }
 
     void PlayerBlockInteractionListener::onBlockPlace(BlockPlaceEvent& event) {
         World* world = Runtime::get().kingscraft->getWorldManager().getWorld();
         if (!world) return;
+
+        Inventory& inventory = world->getPlayer().getInventory();
 
         const int x = event.getX();
         const int y = event.getY();
@@ -53,13 +46,11 @@ namespace kc::engine {
             return;
         }
 
-        world->setBlock(x, y, z, *block);
+        if (!world->setBlock(x, y, z, *block)) return;
         world->remeshDirtyChunks();
 
         // Consume only after the placement was accepted and applied.
-        if (WorldScreen* screen = currentWorldScreen()) {
-            screen->consumeSelectedItem(1);
-        }
+        inventory.consumeSelected(1);
     }
 
 } // namespace kc::engine

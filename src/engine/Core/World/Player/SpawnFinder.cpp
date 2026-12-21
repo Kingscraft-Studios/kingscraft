@@ -1,6 +1,6 @@
 #include "engine/Core/World/Player/SpawnFinder.hpp"
 
-#include "engine/Core/Blocks/Blocks.hpp"
+#include "engine/Core/Blocks/Block.hpp"
 #include "engine/Core/World/Chunk/Chunk.hpp"
 #include "engine/Core/World/Generation/ITerrainGenerator.hpp"
 #include "engine/Core/World/Chunk/Location.hpp"
@@ -146,13 +146,6 @@ namespace kc::engine {
     // needs a block lookup to confirm it is dry. Rings come in nearest-first, so
     // the first chunk that yields dry ground wins, and the sweep stops there.
     SpawnFinder::Result SpawnFinder::poll(const World& world, int originX, int originZ) {
-        // The cell encoding of water, read straight off the block object. The
-        // registry identity pass stamps this field, so there is no per-tick
-        // getShared()/reverse-scan round trip and no "registry not up yet"
-        // failure before block registration finishes.
-        const Block* waterBlock = Blocks::WATER;
-        const uint64_t waterId = waterBlock ? waterBlock->getEncodedId() : 0;
-
         const int cs = world.getChunkSize();
         if (cs <= 0) return {};
 
@@ -220,9 +213,9 @@ namespace kc::engine {
             // block so this stays correct if water placement changes.
             const int feetLocal = chunk->worldToLocalY(surfaceY + 1);
             const int headLocal = chunk->worldToLocalY(surfaceY + 2);
-            const bool submerged =
-                chunk->getBlock(Location(bestLocalX, feetLocal, bestLocalZ)) == waterId ||
-                chunk->getBlock(Location(bestLocalX, headLocal, bestLocalZ)) == waterId;
+            const Block* feet = chunk->getBlock(Location(bestLocalX, feetLocal, bestLocalZ));
+            const Block* head = chunk->getBlock(Location(bestLocalX, headLocal, bestLocalZ));
+            const bool submerged = (feet && feet->isLiquid()) || (head && head->isLiquid());
             if (submerged) continue;
 
             // Nearest dry ground wins, so the player lands as close to the

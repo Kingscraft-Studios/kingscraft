@@ -27,10 +27,10 @@ namespace {
         const BlockGrid& blockGrid,
         int N, int height,
         int yBase,
-        const std::vector<uint64_t>* edgePosX,
-        const std::vector<uint64_t>* edgeNegX,
-        const std::vector<uint64_t>* edgePosZ,
-        const std::vector<uint64_t>* edgeNegZ)
+        const std::vector<const Block*>* edgePosX,
+        const std::vector<const Block*>* edgeNegX,
+        const std::vector<const Block*>* edgePosZ,
+        const std::vector<const Block*>* edgeNegZ)
     {
         clearSubChunk(subChunk);
 
@@ -53,10 +53,10 @@ namespace {
         int N, int height,
         int yBase,
         int gate,
-        const std::vector<uint64_t>* edgePosX,
-        const std::vector<uint64_t>* edgeNegX,
-        const std::vector<uint64_t>* edgePosZ,
-        const std::vector<uint64_t>* edgeNegZ)
+        const std::vector<const Block*>* edgePosX,
+        const std::vector<const Block*>* edgeNegX,
+        const std::vector<const Block*>* edgePosZ,
+        const std::vector<const Block*>* edgeNegZ)
     {
         if (gate < 2 || gate > 5) return;
 
@@ -68,45 +68,6 @@ namespace {
         GreedyMesher::meshFullNonFullBoundaries(ctx, subChunk, gate);
 
         finalizeSubChunk(subChunk);
-    }
-
-    void ChunkMesher::generateSubChunk(
-        SubChunk& subChunk,
-        const std::vector<uint64_t>& blockIds,
-        int N, int height,
-        int yBase,
-        const std::vector<uint64_t>* edgePosX,
-        const std::vector<uint64_t>* edgeNegX,
-        const std::vector<uint64_t>* edgePosZ,
-        const std::vector<uint64_t>* edgeNegZ)
-    {
-        BlockGrid tmp(N, height);
-        if (!blockIds.empty()) {
-            const size_t expected = static_cast<size_t>(N) * static_cast<size_t>(height) * static_cast<size_t>(N);
-            tmp.getDenseData() = blockIds;
-            if (tmp.getDenseData().size() > expected) tmp.getDenseData().resize(expected);
-        }
-        generateSubChunk(subChunk, tmp, N, height, yBase, edgePosX, edgeNegX, edgePosZ, edgeNegZ);
-    }
-
-    void ChunkMesher::emitGateFaces(
-        SubChunk& subChunk,
-        const std::vector<uint64_t>& blockIds,
-        int N, int height,
-        int yBase,
-        int gate,
-        const std::vector<uint64_t>* edgePosX,
-        const std::vector<uint64_t>* edgeNegX,
-        const std::vector<uint64_t>* edgePosZ,
-        const std::vector<uint64_t>* edgeNegZ)
-    {
-        BlockGrid tmp(N, height);
-        if (!blockIds.empty()) {
-            const size_t expected = static_cast<size_t>(N) * static_cast<size_t>(height) * static_cast<size_t>(N);
-            tmp.getDenseData() = blockIds;
-            if (tmp.getDenseData().size() > expected) tmp.getDenseData().resize(expected);
-        }
-        emitGateFaces(subChunk, tmp, N, height, yBase, gate, edgePosX, edgeNegX, edgePosZ, edgeNegZ);
     }
 
 } // namespace kc::engine

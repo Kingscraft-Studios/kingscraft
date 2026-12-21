@@ -1,12 +1,12 @@
 #include "engine/Core/World/World.hpp"
 #include "engine/Core/World/Chunk/ChunkKey.hpp"
 #include "engine/Core/World/Chunk/BlockGrid.hpp"
+#include "engine/Core/World/Chunk/Location.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 
 #include "engine/Bus/MessageBus.hpp"
-#include "engine/Core/Registry/Registry.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Blocks/Block.hpp"
 #include "engine/Core/World/Physics/Gravity.hpp"
@@ -23,18 +23,21 @@
 
 namespace {
 
-    std::vector<uint64_t> extractEdgeStrip(const std::vector<uint64_t>& src, int N, int h, int edgeDir) {
-        std::vector<uint64_t> strip(static_cast<size_t>(h) * N, 0);
+    std::vector<const kc::engine::Block*> extractEdgeStrip(
+        const kc::engine::BlockGrid& grid, int N, int h, int edgeDir)
+    {
+        using kc::engine::Location;
+        std::vector<const kc::engine::Block*> strip(static_cast<size_t>(h) * N, nullptr);
         if (edgeDir < 2) {
             int x = (edgeDir == 0) ? 0 : (N - 1);
             for (int y = 0; y < h; ++y)
                 for (int z = 0; z < N; ++z)
-                    strip[static_cast<size_t>(y) * N + z] = src[static_cast<size_t>(y) * N * N + z * N + x];
+                    strip[static_cast<size_t>(y) * N + z] = grid.get(Location(x, y, z));
         } else {
             int z = (edgeDir == 2) ? 0 : (N - 1);
             for (int y = 0; y < h; ++y)
                 for (int xc = 0; xc < N; ++xc)
-                    strip[static_cast<size_t>(y) * N + xc] = src[static_cast<size_t>(y) * N * N + z * N + xc];
+                    strip[static_cast<size_t>(y) * N + xc] = grid.get(Location(xc, y, z));
         }
         return strip;
     }
@@ -275,15 +278,14 @@ namespace kc::engine {
         int lx = worldX - gx * chunkSize_;
         int lz = worldZ - gz * chunkSize_;
 
-        const uint64_t previousEncoded = getBlock(worldX, worldY, worldZ);
-        const uint64_t currentEncoded = block.getEncodedId();
+        const Block* previous = getBlock(worldX, worldY, worldZ);
         // OCEAN_FLOOR is the only heightmap value the occlusion pass samples.
         // Snapshot it before the edit so a change below the floor top (or a
         // liquid-only edit) does not invalidate the whole occlusion cache.
         const int previousFloorTop = chunk->getOceanFloorTopY(lx, lz);
 
         // Local Y, same as the read above -- see the note in getBlock().
-        chunk->setBlock(Location(lx, worldY - minY_, lz), currentEncoded);
+        chunk->setBlock(Location(lx, worldY - minY_, lz), block);
         const int currentFloorTop = chunk->getOceanFloorTopY(lx, lz);
 
         // chunk->setBlock copy-on-writes to a fresh buffer; point the cache at
@@ -301,10 +303,8 @@ namespace kc::engine {
         if (lz == 0) queueGateRemesh(gx, gz - 1, 2);                // -Z neighbor: re-cut its +Z face
         else if (lz == chunkSize_ - 1) queueGateRemesh(gx, gz + 1, 3); // +Z neighbor: re-cut its -Z face
 
-        auto& blockRegistry = Registry<Block>::getRegistry();
         EventManager::get().callEvent<BlockChangedEvent>(worldX, worldY, worldZ,
-            blockRegistry.get(previousEncoded),
-            blockRegistry.get(currentEncoded));
+            previous, &block);
 
         mutationGen_.fetch_add(1, std::memory_order_relaxed);
         return true;
@@ -316,12 +316,12 @@ namespace kc::engine {
         return (it != occlusionGen_.end()) ? it->second : 0;
     }
 
-    uint64_t World::getBlock(int worldX, int worldY, int worldZ) const {
-        if (worldY < minY_ || worldY >= minY_ + height_) return 0;
+    const Block* World::getBlock(int worldX, int worldY, int worldZ) const {
+        if (worldY < minY_ || worldY >= minY_ + height_) return nullptr;
         int gx = worldToGrid(static_cast<float>(worldX), chunkSize_);
         int gz = worldToGrid(static_cast<float>(worldZ), chunkSize_);
         auto it = chunks_.find(makeChunkKey(gx, gz));
-        if (it == chunks_.end()) return 0;
+        if (it == chunks_.end()) return nullptr;
         int lx = worldX - gx * chunkSize_;
         int lz = worldZ - gz * chunkSize_;
         return it->second->getBlock(Location(lx, worldY - minY_, lz));
@@ -395,21 +395,21 @@ namespace kc::engine {
             blockCache_[makeChunkKey(gridX, gridZ)] = handle;
         }
 
-        std::vector<uint64_t> edgePosX, edgeNegX, edgePosZ, edgeNegZ;
-        const std::vector<uint64_t>* pEdgePosX = nullptr;
-        const std::vector<uint64_t>* pEdgeNegX = nullptr;
-        const std::vector<uint64_t>* pEdgePosZ = nullptr;
-        const std::vector<uint64_t>* pEdgeNegZ = nullptr;
+        std::vector<const Block*> edgePosX, edgeNegX, edgePosZ, edgeNegZ;
+        const std::vector<const Block*>* pEdgePosX = nullptr;
+        const std::vector<const Block*>* pEdgeNegX = nullptr;
+        const std::vector<const Block*>* pEdgePosZ = nullptr;
+        const std::vector<const Block*>* pEdgeNegZ = nullptr;
         {
             std::lock_guard<std::mutex> lock(cacheMutex_);
             auto it = blockCache_.find(makeChunkKey(gridX + 1, gridZ));
-            if (it != blockCache_.end() && it->second) { edgePosX = extractEdgeStrip(it->second->getDenseData(), N, h, 0); pEdgePosX = &edgePosX; }
+            if (it != blockCache_.end() && it->second) { edgePosX = extractEdgeStrip(*it->second, N, h, 0); pEdgePosX = &edgePosX; }
             it = blockCache_.find(makeChunkKey(gridX - 1, gridZ));
-            if (it != blockCache_.end() && it->second) { edgeNegX = extractEdgeStrip(it->second->getDenseData(), N, h, 1); pEdgeNegX = &edgeNegX; }
+            if (it != blockCache_.end() && it->second) { edgeNegX = extractEdgeStrip(*it->second, N, h, 1); pEdgeNegX = &edgeNegX; }
             it = blockCache_.find(makeChunkKey(gridX, gridZ + 1));
-            if (it != blockCache_.end() && it->second) { edgePosZ = extractEdgeStrip(it->second->getDenseData(), N, h, 2); pEdgePosZ = &edgePosZ; }
+            if (it != blockCache_.end() && it->second) { edgePosZ = extractEdgeStrip(*it->second, N, h, 2); pEdgePosZ = &edgePosZ; }
             it = blockCache_.find(makeChunkKey(gridX, gridZ - 1));
-            if (it != blockCache_.end() && it->second) { edgeNegZ = extractEdgeStrip(it->second->getDenseData(), N, h, 3); pEdgeNegZ = &edgeNegZ; }
+            if (it != blockCache_.end() && it->second) { edgeNegZ = extractEdgeStrip(*it->second, N, h, 3); pEdgeNegZ = &edgeNegZ; }
         }
 
         auto chunk = std::make_unique<Chunk>(glm::ivec2(gridX, gridZ), N, 1.0f, h);
@@ -419,9 +419,6 @@ namespace kc::engine {
             auto& sub = chunk->getSubChunks()[i];
             if (chunk->getBlockGrid()) {
                 ChunkMesher::generateSubChunk(sub, *chunk->getBlockGrid(), N, h, sub.yBase,
-                                               pEdgePosX, pEdgeNegX, pEdgePosZ, pEdgeNegZ);
-            } else {
-                ChunkMesher::generateSubChunk(sub, chunk->getBlockData(), N, h, sub.yBase,
                                                pEdgePosX, pEdgeNegX, pEdgePosZ, pEdgeNegZ);
             }
         }
@@ -665,8 +662,8 @@ namespace kc::engine {
                     blockData = it->second;
                 }
 
-                std::vector<uint64_t> strip[4];
-                const std::vector<uint64_t>* edges[4] = {};
+                std::vector<const Block*> strip[4];
+                const std::vector<const Block*>* edges[4] = {};
                 {
                     // Grab the four neighbour pointers under the lock, then do the
                     // copying outside it. extractEdgeStrip pulls a 16x384 strip
@@ -685,7 +682,7 @@ namespace kc::engine {
                     }
                     for (int e = 0; e < 4; ++e) {
                         if (neighbour[e]) {
-                            strip[e] = extractEdgeStrip(neighbour[e]->getDenseData(), N, h, e);
+                            strip[e] = extractEdgeStrip(*neighbour[e], N, h, e);
                             edges[e] = &strip[e];
                         }
                     }
@@ -703,9 +700,6 @@ namespace kc::engine {
                     sub.yBase = i * static_cast<int>(SUBCHUNK_H);
                     if (blockData) {
                         ChunkMesher::generateSubChunk(sub, *blockData, N, h, sub.yBase,
-                                                      edges[0], edges[1], edges[2], edges[3]);
-                    } else {
-                        ChunkMesher::generateSubChunk(sub, blockData->getDenseData(), N, h, sub.yBase,
                                                       edges[0], edges[1], edges[2], edges[3]);
                     }
                     sub.indexCount = static_cast<uint32_t>(sub.indices.size());
@@ -766,24 +760,21 @@ namespace kc::engine {
                         else if (sdir == 2) nbz += 1;
                         else nbz -= 1;
 
-                        std::vector<uint64_t> strip;
-                        const std::vector<uint64_t>* pStrip = nullptr;
+                        std::vector<const Block*> strip;
+                        const std::vector<const Block*>* pStrip = nullptr;
                         {
                             std::lock_guard<std::mutex> lock(cacheMutex_);
                             auto it = blockCache_.find(makeChunkKey(nbx, nbz));
                             if (it != blockCache_.end() && it->second) {
-                                strip = extractEdgeStrip(it->second->getDenseData(), N, h, sdir);
+                                strip = extractEdgeStrip(*it->second, N, h, sdir);
                                 pStrip = &strip;
                             }
                         }
 
-                        const std::vector<uint64_t>* edges[4] = {};
+                        const std::vector<const Block*>* edges[4] = {};
                         edges[sdir] = pStrip;
                         if (blockData) {
                             ChunkMesher::emitGateFaces(slab, *blockData, N, h, slab.yBase, gate,
-                                                       edges[0], edges[1], edges[2], edges[3]);
-                        } else {
-                            ChunkMesher::emitGateFaces(slab, blockData->getDenseData(), N, h, slab.yBase, gate,
                                                        edges[0], edges[1], edges[2], edges[3]);
                         }
                     }
@@ -807,8 +798,8 @@ namespace kc::engine {
                 blockData = it->second;
             }
 
-            std::vector<uint64_t> strip[4];
-            const std::vector<uint64_t>* edges[4] = {};
+            std::vector<const Block*> strip[4];
+            const std::vector<const Block*>* edges[4] = {};
             {
                 std::lock_guard<std::mutex> lock(cacheMutex_);
                 constexpr int edx[4] = {1, -1, 0, 0};
@@ -816,7 +807,7 @@ namespace kc::engine {
                 for (int e = 0; e < 4; ++e) {
                     auto it = blockCache_.find(makeChunkKey(gx + edx[e], gz + edz[e]));
                     if (it != blockCache_.end() && it->second) {
-                        strip[e] = extractEdgeStrip(it->second->getDenseData(), N, h, e);
+                        strip[e] = extractEdgeStrip(*it->second, N, h, e);
                         edges[e] = &strip[e];
                     }
                 }
@@ -829,14 +820,6 @@ namespace kc::engine {
                     if (!tempChunk->isSubChunkOccupied(i)) continue;
                     auto& sub = tempChunk->getSubChunks()[i];
                     ChunkMesher::generateSubChunk(sub, *tempChunk->getBlockGrid(), N, h, sub.yBase,
-                                                  edges[0], edges[1], edges[2], edges[3]);
-                }
-            } else {
-                const std::vector<uint64_t>& chunkData = tempChunk->getBlockData();
-                for (size_t i = 0; i < tempChunk->getSubChunks().size(); ++i) {
-                    if (!tempChunk->isSubChunkOccupied(i)) continue;
-                    auto& sub = tempChunk->getSubChunks()[i];
-                    ChunkMesher::generateSubChunk(sub, chunkData, N, h, sub.yBase,
                                                   edges[0], edges[1], edges[2], edges[3]);
                 }
             }

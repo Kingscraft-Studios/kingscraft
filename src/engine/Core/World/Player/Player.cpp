@@ -143,6 +143,8 @@ namespace kc::engine {
         : world_(world), input_(input), actions_(actions) {}
 
     void Player::begin() {
+        inventory_.resetDefaults();
+
         lastMouseX_ = Runtime::get().inputThread->getLastX();
         lastMouseY_ = Runtime::get().inputThread->getLastY();
         state_.bodyPos = state_.spawnPos;

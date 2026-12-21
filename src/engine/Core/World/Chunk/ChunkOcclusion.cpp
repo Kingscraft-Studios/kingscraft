@@ -54,15 +54,14 @@ namespace kc::engine {
         return false;
     }
 
-    std::vector<FaceRect> collectNeighborOccluders(const MeshContext& ctx, uint64_t neighborId, FaceDir incomingDir) {
+    std::vector<FaceRect> collectNeighborOccluders(const MeshContext& ctx, const Block* neighbor, FaceDir incomingDir) {
         std::vector<FaceRect> out;
-        if (neighborId == 0) return out;
-        if (ctx.info.isFullCube(neighborId)) {
-            if (!ctx.info.isTransparent(neighborId)) out.push_back({0, 0, 16, 16});
+        if (!neighbor) return out;
+        if (ctx.info.isFullCube(neighbor)) {
+            if (!ctx.info.isTransparent(neighbor)) out.push_back({0, 0, 16, 16});
             return out;
         }
-        auto neighbor = ctx.registry.getShared(neighborId);
-        if (!neighbor || neighbor->isTransparent()) return out;
+        if (neighbor->isTransparent()) return out;
 
         // Opposite face on the neighbor that touches us.
         FaceDir opp = incomingDir;

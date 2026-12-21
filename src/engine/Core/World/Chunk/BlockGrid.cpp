@@ -1,5 +1,8 @@
 #include "engine/Core/World/Chunk/BlockGrid.hpp"
 
+#include "engine/Core/Blocks/Block.hpp"
+#include "engine/Core/Registry/Registry.hpp"
+
 #include <algorithm>
 
 namespace kc::engine {
@@ -18,22 +21,28 @@ namespace kc::engine {
         return loc.x >= 0 && loc.x < chunkSize && loc.y >= 0 && loc.y < height && loc.z >= 0 && loc.z < chunkSize;
     }
 
-    uint64_t BlockGrid::get(const Location& loc) const {
-        if (!inBounds(loc)) return 0ULL;
+    const Block* BlockGrid::get(const Location& loc) const {
+        const uint64_t encoded = getEncodedId(loc);
+        if (encoded == 0) return nullptr;
+        return Registry<Block>::getRegistry().get(encoded);
+    }
+
+    uint64_t BlockGrid::getEncodedId(const Location& loc) const {
+        if (!inBounds(loc)) return 0;
         const size_t idx = static_cast<size_t>(loc.y) * static_cast<size_t>(chunkSize) * static_cast<size_t>(chunkSize) +
                            static_cast<size_t>(loc.z) * static_cast<size_t>(chunkSize) +
                            static_cast<size_t>(loc.x);
-        if (idx >= dense_.size()) return 0ULL;
+        if (idx >= dense_.size()) return 0;
         return dense_[idx];
     }
 
-    void BlockGrid::set(const Location& loc, uint64_t id) {
+    void BlockGrid::set(const Location& loc, const Block& block) {
         if (!inBounds(loc)) return;
         const size_t idx = static_cast<size_t>(loc.y) * static_cast<size_t>(chunkSize) * static_cast<size_t>(chunkSize) +
                            static_cast<size_t>(loc.z) * static_cast<size_t>(chunkSize) +
                            static_cast<size_t>(loc.x);
         if (idx >= dense_.size()) return;
-        dense_[idx] = id;
+        dense_[idx] = block.getEncodedId();
     }
 
     size_t BlockGrid::getVolume() const {

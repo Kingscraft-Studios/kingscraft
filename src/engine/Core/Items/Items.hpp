@@ -22,7 +22,7 @@ namespace kc::engine {
         static void registerItems();
 
         // Block-backed item for a world block, or nullptr when none is registered.
-        static const Item* findForBlock(const Block& block);
+        static const Item* findFromBlock(const Block& block);
     };
 
 } // namespace kc::engine

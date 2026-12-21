@@ -1,6 +1,5 @@
 #include "engine/Core/World/Physics/Raycast.hpp"
 #include "engine/Core/Blocks/Block.hpp"
-#include "engine/Core/Registry/Registry.hpp"
 #include "engine/Core/World/World.hpp"
 #include <cmath>
 #include <cstdint>
@@ -44,13 +43,12 @@ namespace kc::engine {
         const int maxSteps = static_cast<int>(maxDist * 2.0f) + 16;
 
         for (int i = 0; i < maxSteps; ++i) {
-            uint64_t block = world.getBlock(curX, curY, curZ);
-            if (block != 0) {
+            const Block* block = world.getBlock(curX, curY, curZ);
+            if (block) {
                 // Liquid cells (static water) are non-targetable: keep marching
                 // so the highlight/break can never select water, letting it act
                 // as pure see-through scenery until physics arrives.
-                auto blk = Registry<Block>::getRegistry().getShared(block);
-                if (!blk || !blk->isLiquid()) {
+                if (!block->isLiquid()) {
                     result.x = curX;
                     result.y = curY;
                     result.z = curZ;

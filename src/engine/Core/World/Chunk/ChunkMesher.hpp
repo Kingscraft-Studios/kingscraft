@@ -14,19 +14,10 @@ namespace kc::engine {
             const BlockGrid& blockGrid,
             int N, int height,
             int yBase,
-            const std::vector<uint64_t>* edgePosX = nullptr,
-            const std::vector<uint64_t>* edgeNegX = nullptr,
-            const std::vector<uint64_t>* edgePosZ = nullptr,
-            const std::vector<uint64_t>* edgeNegZ = nullptr);
-        static void generateSubChunk(
-            SubChunk& subChunk,
-            const std::vector<uint64_t>& blockIds,
-            int N, int height,
-            int yBase,
-            const std::vector<uint64_t>* edgePosX = nullptr,
-            const std::vector<uint64_t>* edgeNegX = nullptr,
-            const std::vector<uint64_t>* edgePosZ = nullptr,
-            const std::vector<uint64_t>* edgeNegZ = nullptr);
+            const std::vector<const Block*>* edgePosX = nullptr,
+            const std::vector<const Block*>* edgeNegX = nullptr,
+            const std::vector<const Block*>* edgePosZ = nullptr,
+            const std::vector<const Block*>* edgeNegZ = nullptr);
 
         // Emits ONLY the faces of subChunk pointing in the given gate direction
         // (2=PosZ, 3=NegZ, 4=PosX, 5=NegX). Used for border re-culling: when a
@@ -39,20 +30,10 @@ namespace kc::engine {
             int N, int height,
             int yBase,
             int gate,
-            const std::vector<uint64_t>* edgePosX = nullptr,
-            const std::vector<uint64_t>* edgeNegX = nullptr,
-            const std::vector<uint64_t>* edgePosZ = nullptr,
-            const std::vector<uint64_t>* edgeNegZ = nullptr);
-        static void emitGateFaces(
-            SubChunk& subChunk,
-            const std::vector<uint64_t>& blockIds,
-            int N, int height,
-            int yBase,
-            int gate,
-            const std::vector<uint64_t>* edgePosX = nullptr,
-            const std::vector<uint64_t>* edgeNegX = nullptr,
-            const std::vector<uint64_t>* edgePosZ = nullptr,
-            const std::vector<uint64_t>* edgeNegZ = nullptr);
+            const std::vector<const Block*>* edgePosX = nullptr,
+            const std::vector<const Block*>* edgeNegX = nullptr,
+            const std::vector<const Block*>* edgePosZ = nullptr,
+            const std::vector<const Block*>* edgeNegZ = nullptr);
     };
 
 } // namespace kc::engine

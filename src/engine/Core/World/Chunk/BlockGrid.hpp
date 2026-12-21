@@ -6,6 +6,8 @@
 
 namespace kc::engine {
 
+    class Block;
+
     // Hybrid BlockGrid: dense array in memory for O(1) access + cache locality.
     // Air (0) is the default and should NEVER be treated as a "special sparse entry".
     // Serialization format remains unchanged in Phase 1.
@@ -20,19 +22,18 @@ namespace kc::engine {
         BlockGrid& operator=(const BlockGrid&) = default;
         BlockGrid& operator=(BlockGrid&&) = default;
 
-        // Map Like API
-        uint64_t get(const Location& loc) const;
-        void set(const Location& loc, uint64_t id);
+        // Map Like API. Encoded ids are an internal storage detail: reads
+        // return the registered Block, and writes accept a Block directly.
+        const Block* get(const Location& loc) const;
+        // Fast raw-cell access for meshing and other ID-oriented paths.
+        uint64_t getEncodedId(const Location& loc) const;
+        void set(const Location& loc, const Block& block);
         bool inBounds(const Location& loc) const;
 
         // Dimensions
         int getChunkSize() const { return chunkSize; }
         int getHeight() const { return height; }
         size_t getVolume() const;
-
-        // Hot-path access (meshing, heightmaps, occupancy). Keep using this where tight loops exist.
-        const std::vector<uint64_t>& getDenseData() const { return dense_; }
-        std::vector<uint64_t>& getDenseData() { return dense_; }
 
         // COW
         std::shared_ptr<BlockGrid> clone() const;

@@ -18,7 +18,6 @@
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Blocks/Blocks.hpp"
 #include "engine/Core/Items/BlockItem.hpp"
-#include "engine/Core/Items/ItemStack.hpp"
 #include "engine/Core/Screen/MainMenuScreen.hpp"
 #include "engine/Core/Threading/Threads/Kingscraft.hpp"
 #include "engine/Core/Threading/Threads/InputThread.hpp"
@@ -117,11 +116,13 @@ namespace kc::engine {
         });
 
         for (int i = 0; i < HOTBAR_SLOT_COUNT; ++i) {
-            hotbarSubs_[i] = actions.subscribe(hotbarAction(i), [this, i](const ActionEvent& event) {
+            hotbarSubs_[i] = actions.subscribe(hotbarAction(i), [i](const ActionEvent& event) {
                 if (event.phase != Phase::Pressed) return;
-                // GameLogic updates the UI data here; the Renderer only reads
-                // it. UiGuard makes the mutation safe.
-                hotbar_.selectSlot(Runtime::get().renderThread->getUI(), i);
+                // Selection is Player state: Inventory owns the Hotbar, and
+                // the UI only observes the snapshot published in tick().
+                if (World* world = Runtime::get().kingscraft->getWorldManager().getWorld()) {
+                    world->getPlayer().getInventory().selectSlot(i);
+                }
             });
         }
     }
@@ -187,6 +188,10 @@ namespace kc::engine {
         }
 
         world.tick(dt);
+
+        // The overlay is a view: publish the latest Inventory-owned Hotbar
+        // snapshot on the same GameLogic thread that mutates player state.
+        hotbar_.tick(Runtime::get().renderThread->getUI(), dt);
 
         VkExtent2D currentExtent = Runtime::get().renderThread->getRenderer().getExtent();
         if (currentExtent.width != extent_.width || currentExtent.height != extent_.height) {
@@ -324,27 +329,17 @@ namespace kc::engine {
 
     void WorldScreen::onScroll(double dx, double dy) {
         (void)dx;
-        // Runs on GameLogic (InputThread routes scroll here). selectSlot only
-        // changes UI data under UiGuard; the Renderer reads it.
+        // Runs on GameLogic (InputThread routes scroll here). Selection lives
+        // in Inventory-owned Hotbar; the overlay picks it up next tick.
+        World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
+        if (!worldPtr) return;
+
+        Inventory& inventory = worldPtr->getPlayer().getInventory();
         if (dy > 0) {
-            hotbar_.selectSlot(Runtime::get().renderThread->getUI(),
-                               hotbar_.getSelectedSlot() - 1);
+            inventory.selectSlot(inventory.getSelectedSlot() - 1);
         } else if (dy < 0) {
-            hotbar_.selectSlot(Runtime::get().renderThread->getUI(),
-                               hotbar_.getSelectedSlot() + 1);
+            inventory.selectSlot(inventory.getSelectedSlot() + 1);
         }
-    }
-
-    bool WorldScreen::canAcceptItem(const Item& item) const {
-        return hotbar_.canAcceptItem(item);
-    }
-
-    void WorldScreen::addItemToHotbar(const Item& item, int count) {
-        hotbar_.addItem(Runtime::get().renderThread->getUI(), item, count);
-    }
-
-    bool WorldScreen::consumeSelectedItem(int count) {
-        return hotbar_.consumeSelected(Runtime::get().renderThread->getUI(), count);
     }
 
     void WorldScreen::onMouseButton(int button, int action, int mods) {
@@ -379,14 +374,14 @@ namespace kc::engine {
         int placeY = hit.y + faceNormals[hit.face][1];
         int placeZ = hit.z + faceNormals[hit.face][2];
 
-        // Slots hold stacks; only block-backed items can be placed.
-        const ItemStack* stack = hotbar_.getSlotStack(hotbar_.getSelectedSlot());
-        if (!stack) return;
-        const Block* block = stack->getBlock();
-        if (!block) return;
+        // Public inventory reads expose Item, not ItemStack.
+        const Item* item = world.getPlayer().getInventory().getSelectedItem();
+        if (!item) return;
+        const auto* blockItem = dynamic_cast<const BlockItem*>(item);
+        if (!blockItem) return;
+        const Block* block = &blockItem->getBlock();
 
-        const uint64_t replacedEnc = world.getBlock(placeX, placeY, placeZ);
-        const Block* replaced = Registry<Block>::getRegistry().get(replacedEnc);
+        const Block* replaced = world.getBlock(placeX, placeY, placeZ);
 
         EventManager::get().callEvent<BlockPlaceEvent>(
             placeX, placeY, placeZ, block, replaced, hit.face);

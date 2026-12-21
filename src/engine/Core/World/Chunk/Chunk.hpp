@@ -13,6 +13,8 @@
 
 namespace kc::engine {
 
+    class Block;
+
     static constexpr uint32_t SUBCHUNK_H = 4;
     static constexpr int MAX_SUBCHUNKS = 128;
 
@@ -165,16 +167,11 @@ namespace kc::engine {
         std::vector<SubChunk>& getSubChunks() { return subChunks_; }
         const std::vector<SubChunk>& getSubChunks() const { return subChunks_; }
 
-        const std::vector<uint64_t>& getBlockData() const {
-            static const std::vector<uint64_t> empty;
-            if (blockGrid_) return blockGrid_->getDenseData();
-            return empty;
-        }
         BlockGridPtr getBlockDataPtr() const { return blockGrid_; }
         BlockGridPtr getBlockGrid() const { return blockGrid_; }
         void setBlockData(BlockGridPtr grid, int chunkSize, int height);
-        uint64_t getBlock(const Location& loc) const;
-        void setBlock(const Location& loc, uint64_t blockId);
+        const Block* getBlock(const Location& loc) const;
+        void setBlock(const Location& loc, const Block& block);
 
         int getBlockDataSize() const { return chunkSize_; }
         int getHeight() const { return height_; }

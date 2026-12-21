@@ -10,7 +10,7 @@ namespace kc::engine {
     FaceRect elementFaceRect(const Element& el, FaceDir dir);
     bool elementHasFace(const Element& el, FaceDir dir);
 
-    std::vector<FaceRect> collectNeighborOccluders(const MeshContext& ctx, uint64_t neighborId, FaceDir incomingDir);
+    std::vector<FaceRect> collectNeighborOccluders(const MeshContext& ctx, const Block* neighbor, FaceDir incomingDir);
     std::vector<FaceRect> collectSameBlockOccluders(const Element& el, const Quad& q, const BlockModel& model);
 
     void getFaceAxes(FaceDir dir, glm::ivec3& base, glm::ivec3& duAxis, glm::ivec3& dvAxis,

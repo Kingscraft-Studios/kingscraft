@@ -17,23 +17,23 @@ namespace kc::engine {
 
     namespace {
 
-        // Dense id -> flag table rebuilt per heightmap pass. The registry holds
-        // a handful of blocks, so a linear probe over contiguous arrays beats a
-        // hash lookup, and air (the overwhelming majority of the 384-deep
-        // column) short-circuits on the encoded id alone.
+        // Block pointer -> flag table rebuilt per heightmap pass. The registry
+        // holds a handful of blocks, so a linear probe over contiguous arrays
+        // beats a hash lookup, and air (the overwhelming majority of the
+        // 384-deep column) short-circuits on a null block pointer alone.
         class BlockFlagTable {
         public:
             void build() {
-                ids_.clear();
+                blocks_.clear();
                 flags_.clear();
-                Registry<Block>::getRegistry().forEach([this](uint64_t encoded, const Block& block) {
+                Registry<Block>::getRegistry().forEach([this](uint64_t, const Block& block) {
                     BlockFlags f;
                     f.nonAir = true;
                     f.motionBlocks = block.isSolid();
                     f.liquid = block.isLiquid();
                     f.oceanFloor = block.isSolid();
                     f.transparent = block.isTransparent();
-                    ids_.push_back(encoded);
+                    blocks_.push_back(&block);
                     flags_.push_back(f);
                 });
                 // Vanilla MOTION_BLOCKING accepts motion blockers *or* anything
@@ -42,16 +42,16 @@ namespace kc::engine {
                     f.motionBlocks = f.motionBlocks || f.liquid;
             }
 
-            const BlockFlags& lookup(uint64_t id) const {
+            const BlockFlags& lookup(const Block* block) const {
                 static const BlockFlags air{};
-                if (id == 0) return air;
-                for (size_t i = 0; i < ids_.size(); ++i)
-                    if (ids_[i] == id) return flags_[i];
+                if (!block) return air;
+                for (size_t i = 0; i < blocks_.size(); ++i)
+                    if (blocks_[i] == block) return flags_[i];
                 return air;
             }
 
         private:
-            std::vector<uint64_t> ids_;
+            std::vector<const Block*> blocks_;
             std::vector<BlockFlags> flags_;
         };
 
@@ -64,17 +64,16 @@ namespace kc::engine {
             uint16_t oceanFloor = 0;
         };
 
-        ColumnHeights scanColumn(int x, int z, int chunkSize, int height,
-                                 const std::vector<uint64_t>& data,
+        ColumnHeights scanColumn(int x, int z, int height,
+                                 const BlockGrid& grid,
                                  const BlockFlagTable& table)
         {
             ColumnHeights out;
             bool gotSurface = false, gotMotion = false, gotFloor = false;
             for (int y = height - 1; y >= 0; --y) {
-                uint64_t id = data[static_cast<size_t>(y) * chunkSize * chunkSize
-                                   + static_cast<size_t>(z) * chunkSize + x];
-                if (id == 0) continue;
-                const BlockFlags& f = table.lookup(id);
+                const Block* block = grid.get(Location(x, y, z));
+                if (!block) continue;
+                const BlockFlags& f = table.lookup(block);
                 const uint16_t stored = static_cast<uint16_t>(y + 1);
                 if (!gotSurface && f.nonAir)       { out.worldSurface = stored; gotSurface = true; }
                 if (!gotMotion && f.motionBlocks)  { out.motionBlocking = stored; gotMotion = true; }
@@ -123,20 +122,20 @@ namespace kc::engine {
         updateOccupancy(*blockGrid_);
     }
 
-    uint64_t Chunk::getBlock(const Location& loc) const {
-        if (!blockGrid_) return 0;
+    const Block* Chunk::getBlock(const Location& loc) const {
+        if (!blockGrid_) return nullptr;
         if (loc.x < 0 || loc.x >= chunkSize_ || loc.y < 0 || loc.y >= height_ || loc.z < 0 || loc.z >= chunkSize_)
-            return 0;
+            return nullptr;
         return blockGrid_->get(loc);
     }
 
-    void Chunk::setBlock(const Location& loc, uint64_t blockId) {
+    void Chunk::setBlock(const Location& loc, const Block& block) {
         if (!blockGrid_) return;
         if (loc.x < 0 || loc.x >= chunkSize_ || loc.y < 0 || loc.y >= height_ || loc.z < 0 || loc.z >= chunkSize_)
             return;
 
         BlockGridPtr cloned = blockGrid_->clone();
-        cloned->set(loc, blockId);
+        cloned->set(loc, block);
 
         refreshColumn(loc.x, loc.z, *cloned);
 
@@ -174,11 +173,10 @@ namespace kc::engine {
 
         BlockFlagTable table;
         table.build();
-        const auto& data = blockGrid_->getDenseData();
 
         for (int z = 0; z < chunkSize_; ++z) {
             for (int x = 0; x < chunkSize_; ++x) {
-                ColumnHeights h = scanColumn(x, z, chunkSize_, height_, data, table);
+                ColumnHeights h = scanColumn(x, z, height_, *blockGrid_, table);
                 const size_t idx = static_cast<size_t>(z) * chunkSize_ + x;
                 worldSurfaceHeightMap_[idx] = h.worldSurface;
                 motionBlockingHeightMap_[idx] = h.motionBlocking;
@@ -220,7 +218,7 @@ namespace kc::engine {
 
         BlockFlagTable table;
         table.build();
-        ColumnHeights h = scanColumn(localX, localZ, chunkSize_, height_, grid.getDenseData(), table);
+        ColumnHeights h = scanColumn(localX, localZ, height_, grid, table);
         const size_t idx = static_cast<size_t>(localZ) * chunkSize_ + localX;
         worldSurfaceHeightMap_[idx] = h.worldSurface;
         motionBlockingHeightMap_[idx] = h.motionBlocking;
@@ -253,20 +251,17 @@ namespace kc::engine {
 
         const int heightCount = static_cast<int>(subOccupancy_.size()) * static_cast<int>(SUBCHUNK_H);
         std::fill(subOccupancy_.begin(), subOccupancy_.end(), 0);
-        const auto& data = grid.getDenseData();
         for (int sub = 0; sub < static_cast<int>(subOccupancy_.size()); ++sub) {
             const int yStart = sub * static_cast<int>(SUBCHUNK_H);
             const int yEnd = std::min(yStart + static_cast<int>(SUBCHUNK_H), heightCount);
             uint8_t bits = 0;
             for (int y = yStart; y < yEnd; ++y) {
                 for (int z = 0; z < chunkSize_; ++z) {
-                    const size_t rowBase = static_cast<size_t>(y) * chunkSize_ * chunkSize_
-                                         + static_cast<size_t>(z) * chunkSize_;
                     for (int x = 0; x < chunkSize_; ++x) {
-                        uint64_t id = data[rowBase + x];
-                        if (id == 0) continue;
+                        const Block* block = grid.get(Location(x, y, z));
+                        if (!block) continue;
                         bits |= 1u;
-                        if (table.lookup(id).transparent) bits |= 2u;
+                        if (table.lookup(block).transparent) bits |= 2u;
                     }
                 }
             }

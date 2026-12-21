@@ -2,6 +2,7 @@
 
 #include "engine/Core/Math/Camera.hpp"
 #include "engine/Core/World/Physics/AABB.hpp"
+#include "engine/Core/World/Player/Inventory.hpp"
 #include "engine/Core/World/Player/PlayerState.hpp"
 #include "engine/Core/World/Player/SpawnFinder.hpp"
 #include "engine/Input/ActionRouter.hpp"
@@ -21,6 +22,9 @@ namespace kc::engine {
 
     // The local player: owns its camera, logical state, player input bindings
     // and the movement/interaction behaviour that goes with them.
+    //
+    // Item ownership is one step deeper: Player owns one Inventory, and that
+    // Inventory owns the Hotbar. Player never owns a Hotbar directly.
     //
     // Deliberately not part of an Entity roster yet -- there is no Entity
     // system in the engine. World owns exactly one Player as a direct member.
@@ -52,6 +56,11 @@ namespace kc::engine {
         const PlayerState& getState() const { return state_; }
         // Restores a snapshot (position + facing) and re-syncs the camera.
         void applyState(const PlayerState& state);
+
+        // Player owns Inventory; Inventory owns Hotbar. Callers reach the
+        // hotbar through Inventory rather than through a Player member.
+        Inventory& getInventory() { return inventory_; }
+        const Inventory& getInventory() const { return inventory_; }
 
         bool isCursorCaptured() const { return state_.cursorCaptured; }
         void setCaptured(bool captured) { state_.cursorCaptured = captured; }
@@ -94,6 +103,7 @@ namespace kc::engine {
 
         PlayerState state_;
         Camera camera_;
+        Inventory inventory_;
         World& world_;
         InputSystem& input_;
         ActionRouter& actions_;

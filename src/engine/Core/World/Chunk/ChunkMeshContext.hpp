@@ -6,6 +6,7 @@
 #include "engine/Core/World/Chunk/BlockGrid.hpp"
 #include "engine/Core/World/Chunk/Chunk.hpp"
 #include <glm/glm.hpp>
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <unordered_map>
@@ -52,46 +53,53 @@ namespace kc::engine {
         void build() {
             transparent_.clear();
             fullCube_.clear();
-            Registry<Block>::getRegistry().forEach([this](uint64_t encoded, const Block& block) {
-                transparent_.emplace(encoded, block.isTransparent());
-                fullCube_.emplace(encoded, block.getModel().isFullCube());
+            blocksById_.clear();
+            Registry<Block>::getRegistry().forEach([this](uint64_t encodedId, const Block& block) {
+                blocksById_.emplace(encodedId, &block);
+                transparent_.emplace(&block, block.isTransparent());
+                fullCube_.emplace(&block, block.getModel().isFullCube());
             });
         }
-        bool isTransparent(uint64_t encoded) const {
-            auto it = transparent_.find(encoded);
+        const Block* getBlock(uint64_t encodedId) const {
+            if (encodedId == 0) return nullptr;
+            auto it = blocksById_.find(encodedId);
+            return it != blocksById_.end() ? it->second : nullptr;
+        }
+        bool isTransparent(const Block* block) const {
+            if (!block) return false;
+            auto it = transparent_.find(block);
             return it != transparent_.end() && it->second;
         }
-        bool isFullCube(uint64_t encoded) const {
-            auto it = fullCube_.find(encoded);
+        bool isFullCube(const Block* block) const {
+            if (!block) return false;
+            auto it = fullCube_.find(block);
             return it != fullCube_.end() && it->second;
         }
     private:
-        std::unordered_map<uint64_t, bool> transparent_;
-        std::unordered_map<uint64_t, bool> fullCube_;
+        std::unordered_map<uint64_t, const Block*> blocksById_;
+        std::unordered_map<const Block*, bool> transparent_;
+        std::unordered_map<const Block*, bool> fullCube_;
     };
 
     struct MeshContext {
         const BlockGrid& blockGrid;
-        const std::vector<uint64_t>& dense;
         int N = 0;
         int height = 0;
         int yBase = 0;
         int yEnd = 0;
-        const std::vector<uint64_t>* edgePosX = nullptr;
-        const std::vector<uint64_t>* edgeNegX = nullptr;
-        const std::vector<uint64_t>* edgePosZ = nullptr;
-        const std::vector<uint64_t>* edgeNegZ = nullptr;
-        Registry<Block>& registry;
+        const std::vector<const Block*>* edgePosX = nullptr;
+        const std::vector<const Block*>* edgeNegX = nullptr;
+        const std::vector<const Block*>* edgePosZ = nullptr;
+        const std::vector<const Block*>* edgeNegZ = nullptr;
         BlockInfoTable info;
 
         MeshContext(const BlockGrid& grid, int n, int h, int yBase_,
-                    const std::vector<uint64_t>* ePosX,
-                    const std::vector<uint64_t>* eNegX,
-                    const std::vector<uint64_t>* ePosZ,
-                    const std::vector<uint64_t>* eNegZ)
-            : blockGrid(grid), dense(grid.getDenseData()), N(n), height(h), yBase(yBase_),
-              edgePosX(ePosX), edgeNegX(eNegX), edgePosZ(ePosZ), edgeNegZ(eNegZ),
-              registry(Registry<Block>::getRegistry())
+                    const std::vector<const Block*>* ePosX,
+                    const std::vector<const Block*>* eNegX,
+                    const std::vector<const Block*>* ePosZ,
+                    const std::vector<const Block*>* eNegZ)
+            : blockGrid(grid), N(n), height(h), yBase(yBase_),
+              edgePosX(ePosX), edgeNegX(eNegX), edgePosZ(ePosZ), edgeNegZ(eNegZ)
         {
             yEnd = std::min(yBase + static_cast<int>(SUBCHUNK_H), height);
             info.build();
@@ -99,28 +107,37 @@ namespace kc::engine {
 
         bool valid() const { return yBase < height; }
 
-        uint64_t getBlock(int x, int y, int z) const {
+        uint64_t getEncodedId(int x, int y, int z) const {
             if (y < 0 || y >= height) return 0;
             if (x < 0) {
-                if (edgeNegX) return (*edgeNegX)[static_cast<size_t>(y) * N + z];
-                return 0;
+                if (!edgeNegX || z < 0 || z >= N) return 0;
+                const Block* block = (*edgeNegX)[static_cast<size_t>(y) * N + z];
+                return block ? block->getEncodedId() : 0;
             }
             if (x >= N) {
-                if (edgePosX) return (*edgePosX)[static_cast<size_t>(y) * N + z];
-                return 0;
+                if (!edgePosX || z < 0 || z >= N) return 0;
+                const Block* block = (*edgePosX)[static_cast<size_t>(y) * N + z];
+                return block ? block->getEncodedId() : 0;
             }
             if (z < 0) {
-                if (edgeNegZ) return (*edgeNegZ)[static_cast<size_t>(y) * N + x];
-                return 0;
+                if (!edgeNegZ) return 0;
+                const Block* block = (*edgeNegZ)[static_cast<size_t>(y) * N + x];
+                return block ? block->getEncodedId() : 0;
             }
             if (z >= N) {
-                if (edgePosZ) return (*edgePosZ)[static_cast<size_t>(y) * N + x];
-                return 0;
+                if (!edgePosZ) return 0;
+                const Block* block = (*edgePosZ)[static_cast<size_t>(y) * N + x];
+                return block ? block->getEncodedId() : 0;
             }
-            if (!dense.empty()) {
-                return dense[static_cast<size_t>(y) * N * N + z * N + x];
-            }
-            return blockGrid.get(Location(x, y, z));
+            return blockGrid.getEncodedId(Location(x, y, z));
+        }
+
+        const Block* getBlockByEncodedId(uint64_t encodedId) const {
+            return info.getBlock(encodedId);
+        }
+
+        const Block* getBlock(int x, int y, int z) const {
+            return getBlockByEncodedId(getEncodedId(x, y, z));
         }
     };
 

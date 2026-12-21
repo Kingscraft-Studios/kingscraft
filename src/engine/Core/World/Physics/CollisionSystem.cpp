@@ -1,7 +1,6 @@
 #include "engine/Core/World/Physics/CollisionSystem.hpp"
 
 #include "engine/Core/Blocks/Block.hpp"
-#include "engine/Core/Registry/Registry.hpp"
 #include "engine/Core/World/World.hpp"
 #include <algorithm>
 #include <cmath>
@@ -14,33 +13,8 @@ namespace kc::engine {
         return getWorldBlockAABB(world, x, y, z).has_value();
     }
 
-    const AABB& CollisionSystem::getBlockCollisionBox(uint64_t blockId) {
-        static const AABB empty(glm::vec3(0.0f), glm::vec3(0.0f));
-        if (blockId == 0) return empty;
-
-        // Hold a strong ref so a concurrent registry reload can't free the block
-        // while its collision box is being read.
-        auto block = Registry<Block>::getRegistry().getShared(blockId);
-        if (!block) return empty;
-
-        const AABB& box = block->getCollisionBox();
-        return box.isEmpty() ? empty : box;
-    }
-
-    AABB CollisionSystem::blockAABBAt(uint64_t blockId, int x, int y, int z) {
-        const AABB& box = getBlockCollisionBox(blockId);
-        if (box.isEmpty()) return box;
-
-        const glm::vec3 base(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
-        return AABB(base + box.min, base + box.max);
-    }
-
     AABB CollisionSystem::blockAABBAt(const Block& block, int x, int y, int z) {
-        // Asked for a block we are already holding, so read its box straight off.
-        // Going via block.getEncodedId() first meant an O(n) reverse scan of the
-        // registry under a lock, and then getBlockCollisionBox() looked the very
-        // same block up again by that id -- two registry round trips to reach a
-        // field the caller already had.
+        // The caller already has the Block, so read its box straight off.
         const AABB& box = block.getCollisionBox();
         if (box.isEmpty()) return AABB{};
 
@@ -51,15 +25,14 @@ namespace kc::engine {
     std::optional<AABB> CollisionSystem::getWorldBlockAABB(const World& world, int x, int y, int z) {
         if (y < world.getMinY() || y >= world.getMaxY() + 1) return std::nullopt;
 
-        const uint64_t blockId = world.getBlock(x, y, z);
-        if (blockId == 0) return std::nullopt;
+        const Block* block = world.getBlock(x, y, z);
+        if (!block) return std::nullopt;
 
         // Never collide with non-solid blocks (liquids, air, etc.). This ensures
         // water does not participate in collision testing at all.
-        auto block = Registry<Block>::getRegistry().getShared(blockId);
-        if (!block || !block->isSolid()) return std::nullopt;
+        if (!block->isSolid()) return std::nullopt;
 
-        const AABB& box = getBlockCollisionBox(blockId);
+        const AABB& box = block->getCollisionBox();
         if (box.isEmpty()) return std::nullopt;
 
         const glm::vec3 base(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));

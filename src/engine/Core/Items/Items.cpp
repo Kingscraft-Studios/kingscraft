@@ -26,7 +26,7 @@ namespace kc::engine {
         registry.add(GRAVEL, std::make_unique<BlockItem>("gravel", Blocks::GRAVEL));
     }
 
-    const Item* Items::findForBlock(const Block& block) {
+    const Item* Items::findFromBlock(const Block& block) {
         const Item* found = nullptr;
         Registry<Item>::getRegistry().forEach([&](uint64_t, const Item& item) {
             if (const auto* blockItem = dynamic_cast<const BlockItem*>(&item)) {
