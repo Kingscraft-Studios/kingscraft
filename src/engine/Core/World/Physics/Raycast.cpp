@@ -7,10 +7,10 @@
 
 namespace kc::engine {
 
-    RaycastHit raycastBlock(const glm::vec3& origin, const glm::vec3& dir,
+    RaycastResult raycast(const glm::vec3& origin, const glm::vec3& dir,
                             float maxDist, const World& world)
     {
-        RaycastHit result;
+        RaycastResult result;
 
         float dx = dir.x;
         float dy = dir.y;

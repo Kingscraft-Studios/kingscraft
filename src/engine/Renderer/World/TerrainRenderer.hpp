@@ -21,12 +21,6 @@ namespace kc::engine {
                     bool enableFrustumCulling,
                     ChunkLookupFn lookupFn = nullptr,
                     void* lookupContext = nullptr,
-                    double* outFrustumMs = nullptr,
-                    double* outDrawMs = nullptr,
-                    uint32_t* outVisibleChunks = nullptr,
-                    uint32_t* outVisibleSubChunks = nullptr,
-                    uint32_t* outOcclusionTested = nullptr,
-                    uint32_t* outOcclusionRemoved = nullptr,
                      ChunkOcclusionGenFn occlusionGenFn = nullptr,
                      void* occlusionContext = nullptr);
 

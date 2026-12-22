@@ -51,8 +51,9 @@ namespace kc::engine {
             window->setWindowClose();
             closeRequested_.store(true, std::memory_order_release);
         }
-        void setCursorType(int mode, int value) {
-            window->setCursorType(mode, value);
+        void setCursorType(CursorType type, CursorSpec spec) {
+            window->setCursorType(type, spec);
+            inputSystem_->setCursorType(type);
         }
         void setIcon(unsigned char* pixels, int width, int height) {
             window->setIcon(pixels, width, height);

@@ -3,7 +3,6 @@
 #include <utility>
 #include <vector>
 
-#include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/World/World.hpp"
 #include "engine/Event/Core/EventManager.hpp"
 #include "engine/Event/Events/BlockBreakEvent.hpp"
@@ -41,28 +40,12 @@ namespace kc::engine {
         extent_ = Runtime::get().renderThread->getRenderer().getExtent();
     }
 
-    WorldScreen::~WorldScreen() {
-        cleanup();
-    }
-
     void WorldScreen::init() {
-        World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
-        if (!worldPtr) {
-            // Should be unreachable: WorldManager::createWorld's callback only
-            // runs after the world is published. Fail-safe rather than deref.
-            LogUtils::error(ThreadName::GameLogic,
-                "World", "WorldScreen::init: no active world; aborting screen setup");
-            return;
-        }
-        World& world = *worldPtr;
         auto& ui = Runtime::get().renderThread->getUI();
 
-        world.getPlayer().setCaptured(true);
-        updateUiCapture();
+        refreshCursor();
 
-        debugOverlay_ = std::make_shared<UiDebugOverlay>();
-        debugOverlay_->init(ui, static_cast<float>(extent_.width), static_cast<float>(extent_.height));
-        debugOverlayActive_ = true;
+        debugOverlay_.init(ui, static_cast<float>(extent_.width), static_cast<float>(extent_.height));
 
         // Register this existing WorldScreen instance (no new object).
         worldEventsSub_ = EventManager::get().registerScopedListener(Runtime::get().kingscraft->getScreenManager().getCurrentShared<WorldScreen>());
@@ -104,7 +87,6 @@ namespace kc::engine {
         worldContext_ = actions.addContext(ContextSpec{
             .name = "world",
             .priority = 10,
-            .captureText = false,
             .bindings = std::move(worldBindings),
         });
 
@@ -127,27 +109,20 @@ namespace kc::engine {
         }
     }
 
-    void WorldScreen::updateUiCapture() {
-        const bool enabled = debugCapture_ || deathCapture_;
-        if (enabled) {
-            if (!uiContext_) {
-                uiContext_ = Runtime::get().kingscraft->getActionRouter().addContext(ContextSpec{
-                    .name = "world-ui",
-                    .priority = 100,
-                    .captureText = true,
-                    .bindings = {},
-                });
-            }
-            MessageBus::Get().send(ThreadName::Input, []() {
-                if (auto* input = Runtime::get().inputThread)
-                    input->setCursorType(GLFW_CURSOR, GLFW_CURSOR_NORMAL);
-            });
-        } else {
-            uiContext_.reset();
-            MessageBus::Get().send(ThreadName::Input, []() {
-                if (auto* input = Runtime::get().inputThread)
-                    input->setCursorType(GLFW_CURSOR, GLFW_CURSOR_DISABLED);
-            });
+    void WorldScreen::refreshCursor() {
+        auto* kingscraft = Runtime::get().kingscraft;
+        if (!kingscraft) return;
+        const World* world = kingscraft->getWorldManager().getWorld();
+        const bool debug = Runtime::get().renderThread->getUI().isDebugModeOn();
+        const bool death = world && world->getPlayer().isDead();
+        kingscraft->setCursorType((debug || death) ? CursorType::Arrow : CursorType::Disabled);
+    }
+
+    void WorldScreen::onCursorTypeChange(CursorTypeChangeEvent& event) {
+        // Sync Player/Camera on GameLogic whenever the authoritative cursor
+        // type changes (regardless of which screen or system requested it).
+        if (World* world = Runtime::get().kingscraft->getWorldManager().getWorld()) {
+            world->getPlayer().onCursorTypeChanged(event.getType());
         }
     }
 
@@ -158,34 +133,18 @@ namespace kc::engine {
         if (pauseRequested_) {
             pauseRequested_ = false;
             auto* kingscraft = Runtime::get().kingscraft;
-            kingscraft->getWorldManager().destroyWorld();
             // Deferred: never destroy this screen while its tick() is on the
             // stack. ScreenManager swaps it in after we return.
-            kingscraft->getScreenManager().queueScreen<MainMenuScreen>(kingscraft->getActionRouter());
+            kingscraft->getScreenManager().queueScreen<MainMenuScreen>();
+            kingscraft->getWorldManager().destroyWorld();
             return;
         }
 
-        World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
-        if (!worldPtr) return;
-        World& world = *worldPtr;
+        World& world = *Runtime::get().kingscraft->getWorldManager().getWorld();
 
-        if (debugOverlayActive_ && debugOverlay_) {
-            debugOverlay_->tick(Runtime::get().renderThread->getUI(), dt);
-        }
+        debugOverlay_.tick(Runtime::get().renderThread->getUI(), dt);
 
-        bool debug = Runtime::get().renderThread->getUI().isDebugModeOn();
-
-        if (debug != wasDebugOn_ && !world.getPlayer().isDead()) {
-            wasDebugOn_ = debug;
-            debugCapture_ = debug;
-            updateUiCapture();
-            if (debug) {
-                world.getPlayer().setCaptured(false);
-            } else {
-                world.getPlayer().setCaptured(true);
-            }
-            world.getPlayer().resetMouse();
-        }
+        refreshCursor();
 
         world.tick(dt);
 
@@ -200,26 +159,13 @@ namespace kc::engine {
     }
 
     void WorldScreen::onPlayerDeath(PlayerDeathEvent& event) {
-        World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
-        if (!worldPtr) return;
-        World& world = *worldPtr;
-        deathCapture_ = true;
-        updateUiCapture();
-        world.getPlayer().setCaptured(false);
-        world.getPlayer().resetMouse();
+        refreshCursor();
         deathScreen_.show(Runtime::get().renderThread->getUI());
     }
 
     void WorldScreen::onPlayerRespawn(PlayerRespawnEvent& event) {
-        World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
-        if (!worldPtr) return;
-        World& world = *worldPtr;
-        deathCapture_ = false;
-        updateUiCapture();
-        // Debug capture may still be active after respawn; keep the cursor
-        // usable in that case instead of blindly re-capturing it.
-        world.getPlayer().setCaptured(!(debugCapture_ || deathCapture_));
-        world.getPlayer().resetMouse();
+        // refreshCursor() also accounts for debug mode still being on.
+        refreshCursor();
         deathScreen_.hide(Runtime::get().renderThread->getUI());
     }
 
@@ -230,23 +176,15 @@ namespace kc::engine {
             capture.feedFrame(event.getMetrics());
         }
 
-        if (!debugOverlayActive_ || !debugOverlay_) return;
-        debugOverlay_->setFrame(event.getMetrics());
+        debugOverlay_.setFrame(event.getMetrics());
     }
 
     void WorldScreen::render(FrameScene& scene) {
-    // Publish whether a live stats overlay needs GPU/pipeline queries. Do this
-    // before the early-out so even an empty world frame carries the flag.
-    scene.profilingQueriesEnabled = debugOverlayActive_ || Runtime::get().kingscraft->getProfilerCapture().isActive();
+    // The debug overlay is always live while this screen is active, so GPU and
+    // pipeline queries are always enabled for it.
+    scene.profilingQueriesEnabled = true;
+    World& world = *Runtime::get().kingscraft->getWorldManager().getWorld();
 
-    World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
-    if (!worldPtr) {
-        // World destroyed between ticks (or screen outliving its session):
-        // FrameExchange already reset this buffer to the empty-sky defaults,
-        // so just skip filling it instead of dereferencing a null world.
-        return;
-    }
-    World& world = *worldPtr;
     auto& settings = RendererSettings::get();
 
     // Explicit, and independent of how many chunks survived culling. The world
@@ -265,7 +203,7 @@ namespace kc::engine {
         scene.highlight.enabled = false;
         if (world.getPlayer().isCursorCaptured()) {
             const Camera& cam = world.getPlayer().getCamera();
-            RaycastHit hit = raycastBlock(cam.getPosition(), cam.getForward(), 8.0f,
+            RaycastResult hit = raycast(cam.getPosition(), cam.getForward(), 8.0f,
                                           world);
             if (hit.hit) {
                 scene.highlight.enabled = true;
@@ -275,66 +213,39 @@ namespace kc::engine {
             }
         }
 
-        double frustumMs = 0.0, drawMs = 0.0;
-        uint32_t visibleChunks = 0, visibleSubChunks = 0;
-        uint32_t occlusionTested = 0, occlusionRemoved = 0;
         terrainRenderer_.render(scene, world.getLoadedChunks(),
                                 viewProj, world.getPlayer().getCamera().getPosition(),
                                 settings.enableFrustumCulling,
                                 worldChunkLookup, &world,
-                                &frustumMs, &drawMs, &visibleChunks,
-                                &visibleSubChunks, &occlusionTested,
-                                &occlusionRemoved,
                                  worldChunkOcclusionGen, &world);
-
-        auto& cpuMetrics = Runtime::get().kingscraft->getCPUMetrics();
-        cpuMetrics.frustumMs = frustumMs;
-        cpuMetrics.drawMs = drawMs;
-        cpuMetrics.visibleChunks = visibleChunks;
-        cpuMetrics.visibleSubChunks = visibleSubChunks;
-        cpuMetrics.occlusionTested = occlusionTested;
-        cpuMetrics.occlusionRemoved = occlusionRemoved;
     }
 
     void WorldScreen::cleanup() {
-        if (cleanedUp_) return;
-        cleanedUp_ = true;
-
         // Stop receiving events before tearing down UI/state they touch.
         worldEventsSub_.unsubscribe();
 
         // Remove every input registration before the UI elements go away.
         pauseSub_.reset();
         for (auto& sub : hotbarSubs_) sub.reset();
-        uiContext_.reset();
         worldContext_.reset();
 
         auto& ui = Runtime::get().renderThread->getUI();
         hotbar_.cleanup(ui);
-        if (debugOverlay_) {
-            debugOverlayActive_ = false;
-            debugOverlay_->cleanup(ui);
-            debugOverlay_.reset();
-        }
+        debugOverlay_.cleanup(ui);
         deathScreen_.cleanup(ui);
         ui.removeElement(&crosshairH_);
         ui.removeElement(&crosshairV_);
-        if (Runtime::get().inputThread && Runtime::get().inputThread->isInitialized()) {
-            MessageBus::Get().send(ThreadName::Input, []() {
-                if (auto* input = Runtime::get().inputThread)
-                    input->setCursorType(GLFW_CURSOR, GLFW_CURSOR_NORMAL);
-            });
-        }
+        if (auto* kingscraft = Runtime::get().kingscraft)
+            kingscraft->setCursorType(CursorType::Arrow);
     }
 
     void WorldScreen::onScroll(double dx, double dy) {
         (void)dx;
         // Runs on GameLogic (InputThread routes scroll here). Selection lives
         // in Inventory-owned Hotbar; the overlay picks it up next tick.
-        World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
-        if (!worldPtr) return;
+        World& world = *Runtime::get().kingscraft->getWorldManager().getWorld();
 
-        Inventory& inventory = worldPtr->getPlayer().getInventory();
+        Inventory& inventory = world.getPlayer().getInventory();
         if (dy > 0) {
             inventory.selectSlot(inventory.getSelectedSlot() - 1);
         } else if (dy < 0) {
@@ -344,9 +255,7 @@ namespace kc::engine {
 
     void WorldScreen::onMouseButton(int button, int action, int mods) {
         (void)mods;
-        World* worldPtr = Runtime::get().kingscraft->getWorldManager().getWorld();
-        if (!worldPtr) return;
-        World& world = *worldPtr;
+        World& world = *Runtime::get().kingscraft->getWorldManager().getWorld();
         if (action != GLFW_PRESS) return;
         if (!world.getPlayer().isCursorCaptured()) return;
 
@@ -354,7 +263,7 @@ namespace kc::engine {
         glm::vec3 origin = cam.getPosition();
         glm::vec3 dir = cam.getForward();
 
-        auto hit = raycastBlock(origin, dir, 8.0f, world);
+        auto hit = raycast(origin, dir, 8.0f, world);
         if (!hit.hit) return;
 
         if (button == GLFW_MOUSE_BUTTON_LEFT) {
@@ -383,8 +292,7 @@ namespace kc::engine {
 
         const Block* replaced = world.getBlock(placeX, placeY, placeZ);
 
-        EventManager::get().callEvent<BlockPlaceEvent>(
-            placeX, placeY, placeZ, block, replaced, hit.face);
+        EventManager::get().callEvent<BlockPlaceEvent>(placeX, placeY, placeZ, block, replaced, hit.face);
     }
 
 } // namespace kc::engine

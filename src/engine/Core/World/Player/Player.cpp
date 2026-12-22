@@ -142,11 +142,11 @@ namespace kc::engine {
     Player::Player(World& world, InputSystem& input, ActionRouter& actions)
         : world_(world), input_(input), actions_(actions) {}
 
-    void Player::begin() {
+    void Player::init() {
         inventory_.resetDefaults();
 
-        lastMouseX_ = Runtime::get().inputThread->getLastX();
-        lastMouseY_ = Runtime::get().inputThread->getLastY();
+        resetMouse();
+        lastCursorGeneration_ = input_.getCursorState().generation;
         state_.bodyPos = state_.spawnPos;
         state_.velocityY = 0.0f;
         spawnFinder_.reset();
@@ -160,7 +160,6 @@ namespace kc::engine {
         moveContext_ = actions_.addContext(ContextSpec{
             .name = "player-movement",
             .priority = 20,
-            .captureText = false,
             .bindings = {
                 {{Keys::W}, Action::MoveForward},
                 {{Keys::S}, Action::MoveBackward},
@@ -174,7 +173,7 @@ namespace kc::engine {
 
         jumpSub_ = actions_.subscribe(Action::Jump, [this](const ActionEvent& event) {
             if (event.phase != Phase::Pressed) return;
-            if (!state_.cursorCaptured) return;
+            if (!isCursorCaptured()) return;
             jumpPresses_.push_back(event.time);
         });
     }
@@ -213,7 +212,15 @@ namespace kc::engine {
     void Player::tick(double dt) {
         if (!Runtime::get().inputThread->isInitialized()) return;
         if (state_.dead) return;
-        if (!state_.cursorCaptured) return;
+
+        const CursorState cursor = input_.getCursorState();
+        if (!isGameplayCursor(cursor.type)) return;
+        // GLFW applies the cursor mode asynchronously on InputThread; resync
+        // the mouse baseline on each new generation so the camera never jumps.
+        if (cursor.generation != lastCursorGeneration_) {
+            lastCursorGeneration_ = cursor.generation;
+            resetMouse();
+        }
 
         if (state_.spawnPending) {
             // Deliberately does nothing until it can place the player on dry
@@ -270,12 +277,11 @@ namespace kc::engine {
             // Consume the press log: a double-tap mid-air restores gravity.
             for (double ts : jumpPresses_) {
                 if (ts - lastFlyTap_ < FLY_TOGGLE_WINDOW) {
-                    state_.flying = false;
-                    jumpedThisAirTime_ = false;
-                    lastFlyTap_ = -1.0e9;
-                } else {
-                    lastFlyTap_ = ts;
+                    // setFlying() clears jumpPresses_ — stop iterating right away.
+                    setFlying(false);
+                    break;
                 }
+                lastFlyTap_ = ts;
             }
             jumpPresses_.clear();
 
@@ -306,10 +312,8 @@ namespace kc::engine {
                     jumpedThisAirTime_ = true;
                 }
             } else if (!jumpPresses_.empty() && jumpedThisAirTime_) {
-                // DOUBLE JUMP: in the air after a real jump -> gravity OFF.
-                state_.flying = true;
-                jumpedThisAirTime_ = false;
-                state_.velocityY = Attributes::FLY_CLIMB_SPEED;
+                // DOUBLE JUMP: in the air after a real jump -> fly mode ON.
+                setFlying(true);
             }
             jumpPresses_.clear();
         }
@@ -366,10 +370,7 @@ namespace kc::engine {
 
         if (state_.bodyPos.y < VOID_KILL_Y) {
             state_.dead = true;
-            state_.velocityY = 0.0f;
-            state_.flying = false;
-            jumpedThisAirTime_ = false;
-            jumpPresses_.clear();
+            setFlying(false);
             EventManager::get().callEvent<PlayerDeathEvent>(DeathCause::Void);
             return;
         }
@@ -404,10 +405,7 @@ namespace kc::engine {
         // position keeps its exact Y (e.g. inside a dug-out room / box).
         state_.spawnPending = snapToSurface;
         if (snapToSurface) spawnFinder_.reset();
-        state_.flying = false;
-        jumpedThisAirTime_ = false;
-        jumpPresses_.clear();
-        lastFlyTap_ = -1.0e9;
+        setFlying(false);
     }
 
     void Player::applyState(const PlayerState& state) {
@@ -423,10 +421,7 @@ namespace kc::engine {
         // A respawn is a fresh spawn request: never resume a half-finished sweep.
         spawnFinder_.reset();
         state_.dead = false;
-        state_.flying = false;
-        jumpedThisAirTime_ = false;
-        jumpPresses_.clear();
-        lastFlyTap_ = -1.0e9;
+        setFlying(false);
         EventManager::get().callEvent<PlayerRespawnEvent>();
     }
 
@@ -438,10 +433,35 @@ namespace kc::engine {
         camera_.setFarPlane(farPlane);
     }
 
+    void Player::setFlying(bool flying) {
+        state_.flying = flying;
+        jumpedThisAirTime_ = false;
+        jumpPresses_.clear();
+        lastFlyTap_ = -1.0e9;
+        state_.velocityY = flying ? Attributes::FLY_CLIMB_SPEED : 0.0f;
+    }
+
+    bool Player::isCursorCaptured() const {
+        return isGameplayCursor(input_.getCursorState().type);
+    }
+
+    void Player::onCursorTypeChanged(CursorType type) {
+        // Resync on both edges of the transition: GLFW may report a new cursor
+        // position between this event and InputThread applying the new mode.
+        resetMouse();
+        lastCursorGeneration_ = input_.getCursorState().generation;
+        if (isGameplayCursor(type)) {
+            syncCameraFromState();
+        } else {
+            jumpPresses_.clear();
+        }
+    }
+
     void Player::resetMouse() {
-        if (Runtime::get().inputThread->isInitialized()) {
-            lastMouseX_ = Runtime::get().inputThread->getLastX();
-            lastMouseY_ = Runtime::get().inputThread->getLastY();
+        if (auto* inputThread = Runtime::get().inputThread;
+            inputThread && inputThread->isInitialized()) {
+            lastMouseX_ = inputThread->getLastX();
+            lastMouseY_ = inputThread->getLastY();
         }
     }
 

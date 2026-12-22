@@ -47,7 +47,11 @@ namespace kc::engine {
         styleRegistry_.reset();
         textureRegistry_.reset();
         if (!initialized_) return;
+        for (auto* element : elements_) {
+            element->ui_ = nullptr;
+        }
         elements_.clear();
+        rawInputTarget_ = nullptr;
         engine_->shutdown();
         engine_.reset();
         initialized_ = false;
@@ -97,7 +101,6 @@ namespace kc::engine {
 
     void UiWrapper::onMouseButton(int button, int action, int mods, double x, double y) {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
-        (void)mods;
         if (!engine_) return;
 
         if (engine_->isDebugModeOn()) {
@@ -108,10 +111,20 @@ namespace kc::engine {
             return;
         }
 
+        glm::vec2 point(static_cast<float>(x), static_cast<float>(y));
+
+        // Normal mode: mouse hooks go to the topmost element under the cursor,
+        // so an element can acquire raw key/char focus on click.
+        for (auto it = elements_.rbegin(); it != elements_.rend(); ++it) {
+            UiElement* element = *it;
+            if (element->containsPoint(point)) {
+                element->onMouseButton(button, action, mods, point);
+                break;
+            }
+        }
+
         // Normal mode: button click handling
         if (button != 0 || action != 1) return;
-
-        glm::vec2 point(static_cast<float>(x), static_cast<float>(y));
 
         for (auto it = elements_.rbegin(); it != elements_.rend(); ++it) {
             auto* btn = dynamic_cast<UiButton*>(*it);
@@ -136,12 +149,51 @@ namespace kc::engine {
 
     void UiWrapper::onKey(int key, int action) {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
-        (void)key; (void)action;
+        if (!engine_ || !engine_->isRawKeyCharEnabled() || !rawInputTarget_) return;
+        rawInputTarget_->onKey(key, action);
     }
 
     void UiWrapper::onChar(unsigned int codepoint) {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
-        (void)codepoint;
+        if (!engine_ || !engine_->isRawKeyCharEnabled() || !rawInputTarget_) return;
+        rawInputTarget_->onChar(codepoint);
+    }
+
+    void UiWrapper::setRawKeyCharEnabled(bool enabled) {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        if (!enabled && rawInputTarget_) {
+            rawInputTarget_->onRawKeyCharLost();
+            rawInputTarget_ = nullptr;
+        }
+        if (engine_) engine_->setRawKeyCharEnabled(enabled);
+    }
+
+    bool UiWrapper::isRawKeyCharEnabled() const {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        return engine_ && engine_->isRawKeyCharEnabled();
+    }
+
+    void UiWrapper::setRawKeyCharEnabledFor(UiElement* element, bool enabled) {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        if (!element || !engine_) return;
+        if (enabled) {
+            if (rawInputTarget_ && rawInputTarget_ != element) {
+                rawInputTarget_->onRawKeyCharLost();
+            }
+            rawInputTarget_ = element;
+            engine_->setRawKeyCharEnabled(true);
+        } else {
+            if (rawInputTarget_ != element) return;
+            rawInputTarget_ = nullptr;
+            element->onRawKeyCharLost();
+            engine_->setRawKeyCharEnabled(false);
+        }
+    }
+
+    bool UiWrapper::isRawKeyCharEnabledFor(const UiElement* element) const {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        return element && engine_ && engine_->isRawKeyCharEnabled() &&
+               rawInputTarget_ == element;
     }
 
     void UiWrapper::build() {
@@ -190,6 +242,7 @@ namespace kc::engine {
 
     void UiWrapper::addElement(UiElement* element) {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        element->ui_ = this;
         // New screen and overlay elements join the current layout immediately;
         // future resize events will update them through resize() as usual.
         element->updateLayout(static_cast<float>(width_), static_cast<float>(height_));
@@ -203,9 +256,14 @@ namespace kc::engine {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
         auto it = std::find(elements_.begin(), elements_.end(), element);
         if (it != elements_.end()) {
+            if (rawInputTarget_ == element) {
+                rawInputTarget_ = nullptr;
+                if (engine_) engine_->setRawKeyCharEnabled(false);
+            }
+            element->ui_ = nullptr;
             elements_.erase(it);
         }
-        engine_->onElementRemoved(element);
+        if (engine_) engine_->onElementRemoved(element);
     }
 
     void UiWrapper::markDirty(uint32_t elementId) {

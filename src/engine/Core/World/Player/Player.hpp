@@ -6,6 +6,7 @@
 #include "engine/Core/World/Player/PlayerState.hpp"
 #include "engine/Core/World/Player/SpawnFinder.hpp"
 #include "engine/Input/ActionRouter.hpp"
+#include "engine/Input/CursorType.hpp"
 #include <vulkan/vulkan.h>
 
 #include "engine/Core/Config/Attributes.hpp"
@@ -40,7 +41,7 @@ namespace kc::engine {
 
         // Runtime reset and event wiring. The dependencies above are already
         // stored; call after World's constructor body has finished its setup.
-        void begin();
+        void init();
 
         // New-world spawn: runs the generator-backed search, then leaves the
         // streaming spawn sweep pending so tick() confirms the floor is loaded.
@@ -50,7 +51,6 @@ namespace kc::engine {
         void updateProjection(VkExtent2D extent, float fov, float nearPlane, float farPlane);
 
         Camera& getCamera() { return camera_; }
-        const Camera& getCamera() const { return camera_; }
         glm::mat4 getViewProj() const;
 
         const PlayerState& getState() const { return state_; }
@@ -60,19 +60,21 @@ namespace kc::engine {
         // Player owns Inventory; Inventory owns Hotbar. Callers reach the
         // hotbar through Inventory rather than through a Player member.
         Inventory& getInventory() { return inventory_; }
-        const Inventory& getInventory() const { return inventory_; }
 
-        bool isCursorCaptured() const { return state_.cursorCaptured; }
-        void setCaptured(bool captured) { state_.cursorCaptured = captured; }
-        void resetMouse();
+        // Derived from the authoritative CursorState published by InputThread.
+        bool isCursorCaptured() const;
+        // Called on GameLogic from WorldScreen's CursorTypeChangeEvent handler.
+        void onCursorTypeChanged(CursorType type);
 
         glm::vec3 getBodyPosition() const { return state_.bodyPos; }
         float getVelocityY() const { return state_.velocityY; }
         void setVelocityY(float v) { state_.velocityY = v; }
         // Double-jump fly mode: gravity is suppressed (World.cpp) and vertical
-        // movement is driven by SPACE (climb) / Shift (descend). PRESS while
-        // flying toggles it back off. Runtime-only, reset on respawn/load.
+        // movement is driven by SPACE (climb) / Shift (descend). Double-jumping
+        // toggles it on/off through setFlying(). Runtime-only, reset on
+        // respawn/load.
         bool isFlying() const { return state_.flying; }
+        void setFlying(bool flying);
         glm::vec3 getSpawn() const { return state_.spawnPos; }
         // Changes the respawn point without moving the player.
         void setSpawn(const glm::vec3& spawn);
@@ -89,6 +91,7 @@ namespace kc::engine {
         // Camera is a derived view of state_; every write goes through these.
         void syncCameraFromState();
         void syncStateFromCamera();
+        void resetMouse();
 
         void placeOnSurface(World& world, int x, int surface, int z);
 
@@ -111,6 +114,7 @@ namespace kc::engine {
         ActionRouter::Subscription jumpSub_;
         double lastMouseX_ = 0.0;
         double lastMouseY_ = 0.0;
+        uint32_t lastCursorGeneration_ = 0;
         // Owns the resumable terrain sweep that decides where a pending spawn
         // lands. Reset whenever a new spawn request starts, so it never carries
         // a half-finished sweep from a previous position.

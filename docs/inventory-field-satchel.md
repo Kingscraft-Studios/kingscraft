@@ -677,12 +677,15 @@ Not in v1:
 - Opening:
   - creates a high-priority UI context (`world-inventory`, priority 100) with
     `Escape` and `E` bound to close;
-  - `captureText = true` so movement keys do not leak into the world;
-  - shows the cursor (`GLFW_CURSOR_NORMAL`);
-  - `PlayerController::setCaptured(false)` and `resetMouse()`;
+  - `enableRawKeyChar(ui)` on the overlay if a focused text field needs typing
+    (raw key/char is UI-owned, not a binding-context toggle);
+  - `Kingscraft::setCursorType(CursorType::Arrow)` (or another visible shape),
+    which updates GLFW and fires `CursorTypeChangeEvent` so `WorldScreen` syncs
+    Player/Camera via `Player::onCursorTypeChanged`;
   - shows the overlay, sets `wasOpen`.
-- Closing reverses all of the above and restores capture unless the debug overlay
-  or death screen still owns the cursor (mirror `updateUiCapture()` logic).
+- Closing reverses all of the above via `refreshCursor()`, which restores
+  `CursorType::Disabled` unless the debug overlay or death screen still needs
+  a visible cursor.
 - Esc while open must **close the satchel**, not destroy the world. The existing
   `world` context binds Esc to `OpenPauseMenu` at priority 10; the higher-priority
   inventory context shadows it (verified suppression rule in

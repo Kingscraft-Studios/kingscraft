@@ -90,10 +90,6 @@ namespace kc::engine {
         for (const Context& context : contexts_) {
             if (!context.enabled) continue;
 
-            if (context.spec.captureText) {
-                table->captureText = true;
-            }
-
             for (const Binding& binding : context.spec.bindings) {
                 if (binding.action == Action::None || binding.chord.empty()) continue;
                 table->entries.push_back(BindingTable::Entry{

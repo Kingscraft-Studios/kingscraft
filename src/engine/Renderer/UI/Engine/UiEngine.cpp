@@ -221,6 +221,12 @@ namespace kc::engine {
         }
     }
 
+    // ---- Raw Key/Char Input ----
+
+    void UiEngine::setRawKeyCharEnabled(bool enabled) {
+        rawKeyCharEnabled_ = enabled;
+    }
+
     // ---- Debug Editing Mode ----
 
     void UiEngine::setDebugMode(bool on) {

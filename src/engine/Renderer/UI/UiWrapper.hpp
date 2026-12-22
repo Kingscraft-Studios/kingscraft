@@ -44,6 +44,16 @@ namespace kc::engine {
         void onKey(int key, int action);
         void onChar(unsigned int codepoint);
 
+        // Raw key/char input switch (disabled by default). The UI ignores
+        // key/char events until an element or screen enables them.
+        void setRawKeyCharEnabled(bool enabled);
+        bool isRawKeyCharEnabled() const;
+        // Element-focused variant used by UiElement::setRawKeyCharEnabled:
+        // acquiring focus clears any previous target, releasing only clears
+        // the switch when the current owner is the one releasing it.
+        void setRawKeyCharEnabledFor(UiElement* element, bool enabled);
+        bool isRawKeyCharEnabledFor(const UiElement* element) const;
+
         // Builds this frame's UI vertex batch on the host. Must be called before
         // the frame's render pass is recorded.
         void build();
@@ -99,6 +109,7 @@ namespace kc::engine {
         std::shared_ptr<UiStyleRegistry> styleRegistry_;
         std::shared_ptr<UiTextureRegistry> textureRegistry_;
         std::vector<UiElement*> elements_;
+        UiElement* rawInputTarget_ = nullptr;
 
         VkRenderPass currentRenderPass_ = VK_NULL_HANDLE;
         std::unordered_map<std::string, std::function<void()>> buttonHandlers_;

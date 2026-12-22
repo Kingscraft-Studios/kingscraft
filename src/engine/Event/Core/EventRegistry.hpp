@@ -9,6 +9,7 @@
 #include "engine/Event/Events/BlockPlaceEvent.hpp"
 #include "engine/Event/Events/ChunkLoadedEvent.hpp"
 #include "engine/Event/Events/ChunkUnloadedEvent.hpp"
+#include "engine/Event/Events/CursorTypeChangeEvent.hpp"
 #include "engine/Event/Events/MetricsUpdateEvent.hpp"
 #include "engine/Event/Events/PlayerDeathEvent.hpp"
 #include "engine/Event/Events/PlayerRespawnEvent.hpp"
@@ -29,7 +30,8 @@ namespace kc::engine {
         PlayerRespawnEvent,
         ChunkLoadedEvent,
         ChunkUnloadedEvent,
-        MetricsUpdateEvent
+        MetricsUpdateEvent,
+        CursorTypeChangeEvent
     >;
 
     // Runtime, autopopulated "which types have been seen/fired" directory.

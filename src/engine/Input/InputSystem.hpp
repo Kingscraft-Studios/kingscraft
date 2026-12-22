@@ -9,14 +9,23 @@
 
 #include "engine/Input/Action.hpp"
 #include "engine/Input/BindingRegistry.hpp"
+#include "engine/Input/CursorType.hpp"
 
 namespace kc::engine {
+
+    // The authoritative cursor state: type plus a generation bumped each time
+    // InputThread applies a new cursor. GameLogic uses the generation to resync
+    // its mouse-delta baseline across the asynchronous GLFW mode change.
+    struct CursorState {
+        CursorType type = CursorType::Disabled;
+        uint32_t generation = 0;
+    };
 
     // Input-thread-owned binding evaluator.
     //
     // Owned by InputThread. GameLogic interacts with it only through:
     //   * getRegistry()/addContext() (BindingRegistry is mutex-protected), and
-    //   * isActionDown() (atomic, for continuous movement state).
+    //   * isActionDown() / getCursorState() (atomic).
     // Action press/release events are posted to the GameLogic mailbox as POD
     // ActionEvent values and dispatched by ActionRouter there.
     class InputSystem {
@@ -27,9 +36,11 @@ namespace kc::engine {
         void onKey(int key, int scancode, int action, int mods);
         void onChar(unsigned int codepoint);
         void update();
+        void setCursorType(CursorType type);
 
         // --- Any thread (atomic) ----------------------------------------
         bool isActionDown(Action action) const;
+        CursorState getCursorState() const;
 
         std::shared_ptr<BindingRegistry> getRegistry() const { return registry_; }
 
@@ -42,7 +53,6 @@ namespace kc::engine {
         void emit(const ActionEvent& event);
 
         std::shared_ptr<BindingRegistry> registry_;
-        std::shared_ptr<const BindingTable> snapshot_;
 
         KeyState keyDown_{};
         std::array<bool, ACTION_COUNT> prevSatisfied_{};
@@ -51,7 +61,12 @@ namespace kc::engine {
         // the chord is already held (e.g. holding Space during world load).
         std::array<bool, ACTION_COUNT> hadBinding_{};
         std::array<std::atomic<bool>, ACTION_COUNT> actionDown_{};
-        std::atomic<bool> textCapture_{false};
+        // Packed CursorState: low 8 bits CursorType, upper 24 bits generation.
+        std::atomic<uint32_t> cursorState_{static_cast<uint8_t>(CursorType::Disabled)};
+
+        static uint32_t packCursorState(CursorType type, uint32_t generation) noexcept {
+            return (generation << 8) | static_cast<uint32_t>(static_cast<uint8_t>(type));
+        }
     };
 
 } // namespace kc::engine

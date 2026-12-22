@@ -40,9 +40,6 @@ namespace kc::engine {
     struct ContextSpec {
         std::string name;
         int priority = 0;
-        // When true, raw key/char events are forwarded to the Renderer's UI
-        // while this context is alive (the old BindLayer::UI layer).
-        bool captureText = false;
         std::vector<Binding> bindings;
     };
 
@@ -57,7 +54,6 @@ namespace kc::engine {
         };
 
         std::vector<Entry> entries;
-        bool captureText = false;
     };
 
 } // namespace kc::engine

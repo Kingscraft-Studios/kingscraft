@@ -9,6 +9,7 @@
 namespace kc::engine {
 
     class UiEngine;
+    class UiWrapper;
 
     class UiElement {
     public:
@@ -20,6 +21,21 @@ namespace kc::engine {
 
         virtual void render(UiEngine& engine) = 0;
         virtual bool containsPoint(glm::vec2 point) const;
+
+        // Raw key/char switch — delegates to the owning UiWrapper. Elements
+        // opt in when they acquire input focus (e.g. a text box) and opt out
+        // when they lose focus.
+        void setRawKeyCharEnabled(bool enabled);
+        void enableRawKeyChar() { setRawKeyCharEnabled(true); }
+        void disableRawKeyChar() { setRawKeyCharEnabled(false); }
+        bool isRawKeyCharEnabled() const;
+
+        // Input hooks dispatched by UiWrapper; default to no-ops.
+        virtual void onMouseButton(int button, int action, int mods, glm::vec2 point);
+        virtual void onKey(int key, int action);
+        virtual void onChar(unsigned int codepoint);
+        // Called when raw key/char focus moves away from this element.
+        virtual void onRawKeyCharLost() {}
 
         void setPosition(glm::vec2 pos) { position_ = pos; }
         void setSize(glm::vec2 size) { size_ = size; }
@@ -105,6 +121,9 @@ namespace kc::engine {
         glm::vec2 pixelOffset_{0.0f};
         glm::vec2 interactionSize_{0.0f};
         Label label_;
+        UiWrapper* ui_ = nullptr;
+
+        friend class UiWrapper;
     };
 
 } // namespace kc::engine

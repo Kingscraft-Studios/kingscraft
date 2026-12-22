@@ -1,6 +1,8 @@
 #include "engine/Core/Threading/Threads/Kingscraft.hpp"
 
 #include "engine/Bus/MessageBus.hpp"
+#include "engine/Event/Core/EventManager.hpp"
+#include "engine/Event/Events/CursorTypeChangeEvent.hpp"
 #include "engine/Input/Keys.hpp"
 #include "engine/Core/Screen/WorldScreen.hpp"
 #include "engine/Core/Threading/Threads/Engine.hpp"
@@ -45,7 +47,7 @@ namespace kc::engine {
 
         registerAllKeys();
         registerUICallbacks();
-        screenManager->setScreen<MainMenuScreen>(actions_);
+        screenManager->setScreen<MainMenuScreen>();
     }
 
     void Kingscraft::run() {
@@ -141,6 +143,23 @@ namespace kc::engine {
         exchange.publish();
     }
 
+    void Kingscraft::setCursorType(CursorType cursor) {
+        if (cursor == currentCursor_) return;
+        const CursorType previous = currentCursor_;
+        currentCursor_ = cursor;
+
+        // Translate once via CursorType.hpp; GLFW itself is thread-affine and
+        // is applied on InputThread. That call also publishes CursorState.
+        const CursorSpec spec = toGlfwCursor(cursor);
+        MessageBus::Get().send(ThreadName::Input, [cursor, spec]() {
+            if (auto* input = Runtime::get().inputThread)
+                input->setCursorType(cursor, spec);
+        });
+
+        // WorldScreen's listener syncs Player / Camera on this thread.
+        EventManager::get().callEvent<CursorTypeChangeEvent>(cursor, previous);
+    }
+
     // All handlers below run on the GameLogic thread. Anything that touches
     // InputThread or RenderThread is marshaled through MessageBus; the router
     // never auto-marshals, because one action often needs work on several
@@ -149,7 +168,6 @@ namespace kc::engine {
         globalContext_ = actions_.addContext(ContextSpec{
             .name = "global",
             .priority = 0,
-            .captureText = false,
             .bindings = {
                 {{Keys::F11}, Action::ToggleFullscreen},
                 {{Keys::F3, Keys::F6}, Action::ToggleDebug},

@@ -24,7 +24,6 @@ namespace kc::engine {
         setFullHotbar(3, Items::SAND);
         setFullHotbar(4, Items::SANDSTONE);
         setFullHotbar(5, Items::GRAVEL);
-        // Hotbar slots 6..8 and all storage slots start empty.
     }
 
     void Inventory::setSlot(const Item& item, int slot, int count) {

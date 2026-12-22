@@ -5,9 +5,11 @@
 
 #include "GLFW/glfw3.h"
 
+#include <array>
 #include <string>
 #include <functional>
 
+#include "engine/Input/CursorType.hpp"
 #include "engine/Util/WindowUtil.hpp"
 
 namespace kc::engine {
@@ -57,7 +59,9 @@ namespace kc::engine {
         void setWindowClose() {glfwSetWindowShouldClose(window, GLFW_TRUE);}
         void setIcon(unsigned char* pixels, int width, int height);
 
-        void setCursorType(int mode, int value) { glfwSetInputMode(window, mode, value); }
+        // Applies a translated CursorSpec on the Input thread and caches the
+        // created standard cursor for reuse.
+        void setCursorType(CursorType type, CursorSpec spec);
 
         void setClipboard(const char* string) {
             glfwSetClipboardString(window, string);
@@ -108,5 +112,8 @@ namespace kc::engine {
         MousePosHook mousePosHook_;
 
         double lastX = 0, lastY = 0;
+
+        // Standard cursors created once and destroyed before glfwTerminate().
+        std::array<GLFWcursor*, static_cast<std::size_t>(CursorType::Count)> standardCursors_{};
     };
 }  // namespace kc::engine

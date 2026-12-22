@@ -16,6 +16,11 @@ namespace kc::engine {
 
         virtual void tick(UiWrapper& ui, double dt) {}
         virtual void render(UiWrapper& ui, double dt) {}
+
+        // Raw key/char switch — delegates to UiWrapper.
+        void setRawKeyCharEnabled(UiWrapper& ui, bool enabled);
+        void enableRawKeyChar(UiWrapper& ui);
+        void disableRawKeyChar(UiWrapper& ui);
     };
 
 } // namespace kc::engine

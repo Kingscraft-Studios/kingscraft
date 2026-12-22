@@ -46,6 +46,7 @@ namespace kc::engine {
     }
 
     void MainMenuScreen::init() {
+        Runtime::get().kingscraft->setCursorType(CursorType::Arrow);
         ensureStyles(uiSystem_);
         createBackground();
         createTitle();
@@ -53,20 +54,9 @@ namespace kc::engine {
         // Apply initial layout
         uiSystem_.resize(static_cast<int>(extent_.width),
                          static_cast<int>(extent_.height));
-
-        // The menu owns the UI capture context for its whole lifetime.
-        if (actions_) {
-            uiContext_ = actions_->addContext(ContextSpec{
-                .name = "main-menu-ui",
-                .priority = 100,
-                .captureText = true,
-                .bindings = {},
-            });
-        }
     }
 
     void MainMenuScreen::cleanup() {
-        uiContext_.reset();
         uiSystem_.removeElement(&background_);
         uiSystem_.removeElement(&title_);
         uiSystem_.removeElement(&subtitle_);

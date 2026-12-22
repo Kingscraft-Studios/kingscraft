@@ -1,7 +1,28 @@
 #include "engine/Renderer/UI/Elements/UiElement.hpp"
 #include "engine/Renderer/UI/Engine/UiEngine.hpp"
+#include "engine/Renderer/UI/UiWrapper.hpp"
 
 namespace kc::engine {
+
+    void UiElement::setRawKeyCharEnabled(bool enabled) {
+        if (ui_) ui_->setRawKeyCharEnabledFor(this, enabled);
+    }
+
+    bool UiElement::isRawKeyCharEnabled() const {
+        return ui_ && ui_->isRawKeyCharEnabledFor(this);
+    }
+
+    void UiElement::onMouseButton(int button, int action, int mods, glm::vec2 point) {
+        (void)button; (void)action; (void)mods; (void)point;
+    }
+
+    void UiElement::onKey(int key, int action) {
+        (void)key; (void)action;
+    }
+
+    void UiElement::onChar(unsigned int codepoint) {
+        (void)codepoint;
+    }
 
     bool UiElement::containsPoint(glm::vec2 point) const {
         if (!visible_) return false;

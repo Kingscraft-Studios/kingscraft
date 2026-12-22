@@ -73,6 +73,11 @@ namespace kc::engine {
         // Font, texture and rounded-rect styles are never assumed opaque.
         bool isStyleOpaque(uint32_t styleIndex) const;
 
+        // Raw key/char input — UI only reacts while enabled. Elements opt in
+        // when they acquire input focus and opt out when they lose it.
+        void setRawKeyCharEnabled(bool enabled);
+        bool isRawKeyCharEnabled() const { return rawKeyCharEnabled_; }
+
         // Debug editing mode — forwards to UiDebugEditor
         void setDebugMode(bool on);
         bool isDebugModeOn() const;
@@ -100,6 +105,7 @@ namespace kc::engine {
         std::unique_ptr<UiRenderer> renderer_;
 
         bool initialized_ = false;
+        bool rawKeyCharEnabled_ = false;
 
         // Style system state
         uint32_t nextElementId_ = 0;

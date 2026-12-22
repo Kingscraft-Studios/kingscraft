@@ -16,11 +16,6 @@ namespace kc::engine {
         for (auto& down : actionDown_) {
             down.store(false, std::memory_order_relaxed);
         }
-        if (registry_) {
-            snapshot_ = registry_->snapshot();
-            textCapture_.store(snapshot_ && snapshot_->captureText,
-                               std::memory_order_relaxed);
-        }
     }
 
     void InputSystem::onKey(int key, int scancode, int action, int mods) {
@@ -32,10 +27,8 @@ namespace kc::engine {
                 (action == GLFW_PRESS || action == GLFW_REPEAT);
         }
 
-        // Raw text/key forwarding is only enabled while a captureText context
-        // (main menu / debug UI / death screen) is alive.
-        if (!textCapture_.load(std::memory_order_relaxed)) return;
-
+        // Raw key events are always delivered; the UI decides whether to react
+        // through its own raw key/char enable switch.
         MessageBus::Get().send(ThreadName::Renderer, [key, action]() {
             if (auto* renderer = Runtime::get().renderThread) {
                 renderer->getUI().onKey(key, action);
@@ -44,8 +37,6 @@ namespace kc::engine {
     }
 
     void InputSystem::onChar(unsigned int codepoint) {
-        if (!textCapture_.load(std::memory_order_relaxed)) return;
-
         MessageBus::Get().send(ThreadName::Renderer, [codepoint]() {
             if (auto* renderer = Runtime::get().renderThread) {
                 renderer->getUI().onChar(codepoint);
@@ -59,8 +50,6 @@ namespace kc::engine {
         // The registry rebuilds only when a context changed; the pointer is
         // stable between mutations, so this is just a shared_ptr compare.
         auto table = registry_->snapshot();
-        snapshot_ = table;
-        textCapture_.store(table && table->captureText, std::memory_order_relaxed);
 
         std::array<bool, ACTION_COUNT> satisfied{};
         std::array<bool, ACTION_COUNT> boundNow{};
@@ -111,6 +100,20 @@ namespace kc::engine {
         const auto index = static_cast<std::size_t>(action);
         if (index >= ACTION_COUNT) return false;
         return actionDown_[index].load(std::memory_order_acquire);
+    }
+
+    void InputSystem::setCursorType(CursorType type) {
+        const uint32_t prev = cursorState_.load(std::memory_order_relaxed);
+        const uint32_t nextGen = ((prev >> 8) + 1) & 0x00FFFFFFu;
+        cursorState_.store(packCursorState(type, nextGen), std::memory_order_release);
+    }
+
+    CursorState InputSystem::getCursorState() const {
+        const uint32_t packed = cursorState_.load(std::memory_order_acquire);
+        return {
+            static_cast<CursorType>(packed & 0xFFu),
+            packed >> 8,
+        };
     }
 
     bool InputSystem::chordSatisfied(const Chord& chord, const KeyState& keys) {

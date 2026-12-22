@@ -22,7 +22,6 @@ namespace kc::engine {
         float velocityY = 0.0f;
         bool dead = false;
         bool flying = false;
-        bool cursorCaptured = false;
         float respawnGrace = 0.0f;
         bool spawnPending = true;
     };

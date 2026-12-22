@@ -10,6 +10,7 @@
 #include "engine/Core/Screen/ScreenManager.hpp"
 #include "engine/Core/World/WorldManager.hpp"
 #include "engine/Input/ActionRouter.hpp"
+#include "engine/Input/CursorType.hpp"
 #include "engine/Renderer/UI/Debug/ProfilingCapture.hpp"
 
 namespace kc::engine {
@@ -38,6 +39,8 @@ public:
     // Owned here because start(), tick() and feedFrame() all run on GameLogic.
     // ProfilingCaptureListener reads this through Runtime on the same thread.
     ProfilingCapture& getProfilerCapture() { return profilerCapture_; }
+
+    void setCursorType(CursorType cursor);
 
 private:
     void tick();
@@ -74,6 +77,7 @@ private:
 
     GameLogicMetrics cpu_;
     ProfilingCapture profilerCapture_;
+    CursorType currentCursor_ = CursorType::Disabled;
 };
 
 }

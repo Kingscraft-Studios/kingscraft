@@ -3,8 +3,10 @@
 #include "engine/Core/Config/Constants.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
+#include "common/Platform/CursorTheme.hpp"
 
 #include <stdexcept>
+#include <string>
 
 namespace kc::engine {
 
@@ -13,8 +15,28 @@ namespace kc::engine {
     }
 
     GLFWWindow::~GLFWWindow() {
+        for (GLFWcursor* cursor : standardCursors_) {
+            if (cursor) glfwDestroyCursor(cursor);
+        }
         glfwDestroyWindow(window);
         glfwTerminate();
+    }
+
+    void GLFWWindow::setCursorType(CursorType type, CursorSpec spec) {
+        glfwSetInputMode(window, GLFW_CURSOR, spec.mode);
+        if (spec.mode != GLFW_CURSOR_NORMAL) {
+            glfwSetCursor(window, nullptr);
+            return;
+        }
+
+        const std::size_t index = static_cast<std::size_t>(type);
+        if (index >= standardCursors_.size()) return;
+
+        if (!standardCursors_[index]) {
+            standardCursors_[index] = glfwCreateStandardCursor(spec.shape);
+        }
+        // Explicit standard cursors let GLFW resolve the active platform theme.
+        glfwSetCursor(window, standardCursors_[index]);
     }
 
     void GLFWWindow::initWindow() {
@@ -24,7 +46,20 @@ namespace kc::engine {
                                    description ? description : "unknown"));
         });
 
-        glfwInit();
+        const common::platform::CursorThemeSettings cursorThemeSettings =
+            common::platform::initializeCursorTheme();
+        if (!glfwInit()) throw std::runtime_error("Failed to initialize GLFW");
+
+        const int platform = glfwGetPlatform();
+        const char* platformName = platform == GLFW_PLATFORM_WAYLAND ? "Wayland" :
+                                   platform == GLFW_PLATFORM_X11 ? "X11" :
+                                   platform == GLFW_PLATFORM_WIN32 ? "Win32" : "other";
+        LogUtils::info(ThreadName::Input, "GLFW",
+            StringUtils::build("Platform: {}, cursor theme: {}, size: {}{}", platformName,
+                               cursorThemeSettings.theme, cursorThemeSettings.size,
+                               cursorThemeSettings.source.empty() ? "" :
+                                   StringUtils::build(" ({})", cursorThemeSettings.source)));
+
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
         glfwWindowHintString(GLFW_WAYLAND_APP_ID, WAYLAND_APP_ID);

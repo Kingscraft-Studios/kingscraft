@@ -153,7 +153,7 @@ namespace kc::engine {
         // only place the generator is seeded; its constructor is inert.
         terrainGen_.initialize(metadata_);
 
-        player_.begin();
+        player_.init();
 
         if (mode == WorldStartMode::Loaded) {
             player_.setSpawn(metadata_.spawnPos);

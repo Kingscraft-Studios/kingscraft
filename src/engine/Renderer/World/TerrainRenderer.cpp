@@ -9,6 +9,9 @@
 #include <cmath>
 #include <limits>
 
+#include "engine/Core/Threading/Runtime.hpp"
+#include "engine/Core/Threading/Threads/Kingscraft.hpp"
+
 namespace kc::engine {
 
     static constexpr float FRUSTUM_MARGIN = 1.0f;
@@ -276,11 +279,6 @@ namespace kc::engine {
                                  const glm::mat4& viewProj, const glm::vec3& cameraPos,
                                  bool enableFrustumCulling,
                                  ChunkLookupFn lookupFn, void* lookupContext,
-                                  double* outFrustumMs, double* outDrawMs,
-                                  uint32_t* outVisibleChunks,
-                                  uint32_t* outVisibleSubChunks,
-                                  uint32_t* outOcclusionTested,
-                                  uint32_t* outOcclusionRemoved,
                                   ChunkOcclusionGenFn occlusionGenFn,
                                   void* occlusionContext) {
 
@@ -312,7 +310,7 @@ namespace kc::engine {
                 const glm::vec3 mx(origin.x + chunkSize + FRUSTUM_MARGIN,
                                    origin.y + static_cast<float>(c->getMaxHeight()) + 1.0f,
                                    origin.z + chunkSize + FRUSTUM_MARGIN);
-                return std::pair<glm::vec3, glm::vec3>(mn, mx);
+                return std::pair(mn, mx);
             };
 
             Frustum frustum(viewProj);
@@ -403,11 +401,10 @@ namespace kc::engine {
             }
             visible.swap(filteredBuf_);
         }
-        if (outOcclusionTested) *outOcclusionTested = occlusionTested;
-        if (outOcclusionRemoved) *outOcclusionRemoved = occlusionRemoved;
-
-        if (outFrustumMs)
-            *outFrustumMs = (TimeUtil::uptimeSeconds() - frustumStart) * 1000.0;
+        auto& cpuMetrics = Runtime::get().kingscraft->getCPUMetrics();
+        cpuMetrics.occlusionTested = occlusionTested;
+        cpuMetrics.occlusionRemoved = occlusionRemoved;
+        cpuMetrics.frustumMs = (TimeUtil::uptimeSeconds() - frustumStart) * 1000.0;
 
         double drawStart = TimeUtil::uptimeSeconds();
         scene.terrain.draws.clear();
@@ -433,14 +430,10 @@ namespace kc::engine {
                 opaqueIndexCount,
                 transparentIndexCount});
         }
-        if (outDrawMs)
-            *outDrawMs = (TimeUtil::uptimeSeconds() - drawStart) * 1000.0;
+        cpuMetrics.drawMs = (TimeUtil::uptimeSeconds() - drawStart) * 1000.0;
 
-        if (outVisibleChunks)
-            *outVisibleChunks = static_cast<uint32_t>(visible.size());
-        if (outVisibleSubChunks)
-            *outVisibleSubChunks = visibleSubCount;
-        scene.ui.enabled = true;
+        cpuMetrics.visibleChunks = static_cast<uint32_t>(visible.size());
+        cpuMetrics.visibleSubChunks = visibleSubCount;
     }
 
 } // namespace kc::engine
