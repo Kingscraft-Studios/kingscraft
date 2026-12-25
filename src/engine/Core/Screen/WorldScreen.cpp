@@ -110,12 +110,10 @@ namespace kc::engine {
     }
 
     void WorldScreen::refreshCursor() {
-        auto* kingscraft = Runtime::get().kingscraft;
-        if (!kingscraft) return;
-        const World* world = kingscraft->getWorldManager().getWorld();
+        const World* world = Runtime::get().kingscraft->getWorldManager().getWorld();
         const bool debug = Runtime::get().renderThread->getUI().isDebugModeOn();
         const bool death = world && world->getPlayer().isDead();
-        kingscraft->setCursorType((debug || death) ? CursorType::Arrow : CursorType::Disabled);
+        Runtime::get().kingscraft->setCursorType((debug || death) ? CursorType::Arrow : CursorType::Disabled);
     }
 
     void WorldScreen::onCursorTypeChange(CursorTypeChangeEvent& event) {
@@ -235,8 +233,7 @@ namespace kc::engine {
         deathScreen_.cleanup(ui);
         ui.removeElement(&crosshairH_);
         ui.removeElement(&crosshairV_);
-        if (auto* kingscraft = Runtime::get().kingscraft)
-            kingscraft->setCursorType(CursorType::Arrow);
+        Runtime::get().kingscraft->setCursorType(CursorType::Arrow);
     }
 
     void WorldScreen::onScroll(double dx, double dy) {

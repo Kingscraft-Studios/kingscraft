@@ -1,5 +1,7 @@
 #include "engine/Bus/MessageBus.hpp"
 
+#include "engine/Core/Threading/Runtime.hpp"
+
 #include <chrono>
 #include <thread>
 #include <utility>
@@ -41,6 +43,12 @@ bool MessageBus::send(Message msg) {
     // discarded.
     if (msg.token && msg.token->cancelled())
         return true;
+
+    // Central delivery gate: a thread that has joined cannot receive work, so
+    // payloads never execute against a stopped subsystem. Registration is RAII
+    // (returned by setCurrentThread), so new threads get this for free.
+    if (!Runtime::get().isThreadAlive(msg.target))
+        return false;
 
     std::shared_ptr<Mailbox> mailbox;
     {
@@ -102,6 +110,8 @@ bool MessageBus::enqueueRequest(ThreadName target, std::function<void()> payload
         // failure, so the payload is still intact for each retry.
         if (send(target, payload))
             return true;
+        if (!Runtime::get().isThreadAlive(target))
+            return false;   // target has joined; retrying cannot succeed
         std::this_thread::sleep_for(retryDelay);
     }
 

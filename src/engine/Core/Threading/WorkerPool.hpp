@@ -6,6 +6,7 @@
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Event/Meta/CurrentThread.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Threading/Threads/GenericThread.hpp"
 #include "engine/Util/LogUtils.hpp"
 
@@ -33,7 +34,7 @@ namespace kc::engine {
             static_assert(std::is_base_of_v<GenericThread, T>, "T must derive from BaseThread");
 
             if (findWorker(worker) != nullptr) {
-                LogUtils::error(ThreadName::WorkerPool, "Worker Pool", "Thread already exists");
+                LogUtils::error(ThreadName::Engine, "Worker Pool", "Thread already exists");
                 return nullptr;
             }
 
@@ -42,12 +43,16 @@ namespace kc::engine {
 
             ThreadName threadName = workerToThreadName(worker);
 
-            std::thread t([p = std::move(promise), threadName, ...capturedArgs = std::forward<Args>(args)]() mutable {
-                setCurrentThread(threadName);
+            std::thread t([p = std::move(promise), threadName, worker,
+                           ...capturedArgs = std::forward<Args>(args)]() mutable {
+                auto registration = setCurrentThread(threadName);
                 auto instance = std::make_unique<T>(std::forward<decltype(capturedArgs)>(capturedArgs)...);
                 GenericThread* rawPtr = instance.get();
+                bindWorker(worker, rawPtr);
                 p.set_value(std::move(instance));
 
+                // All subsystem pointers are published before any start()/run().
+                Runtime::get().waitForStartup();
                 rawPtr->start();
                 rawPtr->run();
             });
@@ -61,11 +66,14 @@ namespace kc::engine {
 
             return typedRawPtr;
         }
+        // Phase 1 of shutdown: signal and join one worker without destroying it.
         void stopPersistentWorker(Workers worker);
 
         std::shared_future<void> startWorker(std::function<void()> task);
 
     private:
+        static void bindWorker(Workers worker, GenericThread* instance) noexcept;
+
         struct PersistentWorkerEntry {
             std::unique_ptr<GenericThread> instance;
             std::thread nativeThread;
@@ -92,7 +100,6 @@ namespace kc::engine {
         std::vector<TransientWorker> transientWorkers;
         std::mutex transientMutex;
 
-        std::shared_ptr<Mailbox> mailbox;
         std::thread mailboxThread;
 
         std::atomic<bool> running = false;

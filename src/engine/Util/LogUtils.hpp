@@ -78,7 +78,6 @@ namespace kc::engine {
             case ThreadName::Registry:    return "Registry";
             case ThreadName::Input:       return "Input";
             case ThreadName::GameLogic:   return "GameLogic";
-            case ThreadName::WorkerPool:  return "WorkerPool";
             case ThreadName::Worker:      return "Worker";
             }
 

@@ -52,7 +52,7 @@ namespace kc::engine {
 
     void Kingscraft::run() {
 
-        while (!Runtime::get().inputThread->shouldClose()) {
+        while (running_ && !Runtime::get().inputThread->shouldClose()) {
             Message msg;
             while (mailbox_->try_pop(msg)) {
                 if (msg.payload) msg.payload();
@@ -66,6 +66,7 @@ namespace kc::engine {
     }
 
     void Kingscraft::signalQuit() {
+        running_ = false;
         if (mailbox_) {
             mailbox_->stop();
         }
@@ -86,7 +87,6 @@ namespace kc::engine {
         actions_.setRegistry(nullptr);
 
         MessageBus::Get().unsubscribe(ThreadName::GameLogic);
-        Engine::Get().gameLogicStopped();
     }
 
 
@@ -152,8 +152,7 @@ namespace kc::engine {
         // is applied on InputThread. That call also publishes CursorState.
         const CursorSpec spec = toGlfwCursor(cursor);
         MessageBus::Get().send(ThreadName::Input, [cursor, spec]() {
-            if (auto* input = Runtime::get().inputThread)
-                input->setCursorType(cursor, spec);
+            Runtime::get().inputThread->setCursorType(cursor, spec);
         });
 
         // WorldScreen's listener syncs Player / Camera on this thread.
@@ -181,12 +180,10 @@ namespace kc::engine {
             if (event.phase != Phase::Pressed) return;
 
             MessageBus::Get().send(ThreadName::Input, []() {
-                if (auto* input = Runtime::get().inputThread)
-                    input->toggleFullscreen();
+                Runtime::get().inputThread->toggleFullscreen();
             });
             MessageBus::Get().send(ThreadName::Renderer, []() {
-                if (auto* renderer = Runtime::get().renderThread)
-                    renderer->recreateSwapchain(true);
+                Runtime::get().renderThread->recreateSwapchain(true);
             });
         });
 
@@ -194,10 +191,8 @@ namespace kc::engine {
             if (event.phase != Phase::Pressed) return;
 
             MessageBus::Get().send(ThreadName::Renderer, []() {
-                if (auto* renderer = Runtime::get().renderThread) {
-                    auto& ui = renderer->getUI();
-                    ui.setDebugMode(!ui.isDebugModeOn());
-                }
+                auto& ui = Runtime::get().renderThread->getUI();
+                ui.setDebugMode(!ui.isDebugModeOn());
             });
         });
 
@@ -205,11 +200,9 @@ namespace kc::engine {
             if (event.phase != Phase::Pressed) return;
 
             MessageBus::Get().send(ThreadName::Renderer, []() {
-                if (auto* renderer = Runtime::get().renderThread) {
-                    auto& ui = renderer->getUI();
-                    if (ui.isDebugModeOn())
-                        ui.logSelectedElementPosition();
-                }
+                auto& ui = Runtime::get().renderThread->getUI();
+                if (ui.isDebugModeOn())
+                    ui.logSelectedElementPosition();
             });
         });
 
@@ -248,8 +241,7 @@ namespace kc::engine {
     void Kingscraft::registerUICallbacks() {
         Runtime::get().renderThread->getUI().registerButtonHandler(BTN_QUIT_GAME, []() {
                 MessageBus::Get().send(ThreadName::Input, []() {
-                    if (auto* input = Runtime::get().inputThread)
-                        input->setWindowClose();
+                    Runtime::get().inputThread->setWindowClose();
                 });
             });
 
@@ -258,7 +250,6 @@ namespace kc::engine {
         Runtime::get().renderThread->getUI().registerButtonHandler(BTN_ENTER_WORLD, []() {
             MessageBus::Get().send(ThreadName::GameLogic, []() {
                 auto* kingscraft = Runtime::get().kingscraft;
-                if (!kingscraft) return;
 
                 kingscraft->getWorldManager().createWorld([kingscraft](bool success) {
                     if (!success) {

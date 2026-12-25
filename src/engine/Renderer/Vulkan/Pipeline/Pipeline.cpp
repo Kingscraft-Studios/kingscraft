@@ -10,6 +10,9 @@ namespace kc::engine {
     }
 
     Pipeline::~Pipeline() {
+        if (graphicsPipeline == VK_NULL_HANDLE) return;
+
+        vkDeviceWaitIdle(device.device());
         vkDestroyPipeline(device.device(), graphicsPipeline, nullptr);
     }
 

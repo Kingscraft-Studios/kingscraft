@@ -1,6 +1,5 @@
 #include "engine/Core/Threading/Threads/RenderThread.hpp"
 #include "engine/Bus/MessageBus.hpp"
-#include "engine/Core/Threading/Runtime.hpp"
 
 namespace kc::engine {
     void RenderThread::start() {
@@ -9,7 +8,6 @@ namespace kc::engine {
     }
 
     void RenderThread::run() {
-
         while (!app->windowShouldClose()) {
             Message msg;
             while (mailbox_->try_pop(msg)) {
@@ -18,34 +16,21 @@ namespace kc::engine {
             app->tick();
         }
 
-        {
-            std::unique_lock lock(teardownMtx);
-            teardownCv.wait(lock, [this] { return teardownRequested.load(); });
-        }
-
         stop();
     }
 
     void RenderThread::stop() {
         MessageBus::Get().unsubscribe(ThreadName::Renderer);
         app->cleanup();
-        if (quitCallback_) quitCallback_();
+        // Only a real window close drives Engine::signalQuit(); a forced quit
+        // during Engine::Shutdown() must not re-enter the engine's shutdown.
+        if (!quitRequested_.load(std::memory_order_acquire) && quitCallback_)
+            quitCallback_();
         app.reset();
     }
 
     void RenderThread::signalQuit() {
-        mailbox_->stop();
-        MessageBus::Get().send(ThreadName::Input, []() {
-            Runtime::get().inputThread->setWindowClose();
-        });
-    }
-
-    void RenderThread::requestTeardown() {
-        {
-            std::lock_guard lock(teardownMtx);
-            teardownRequested.store(true);
-        }
-
-        teardownCv.notify_one();
+        quitRequested_.store(true, std::memory_order_release);
+        if (mailbox_) mailbox_->stop();
     }
 } // namespace kc::engine

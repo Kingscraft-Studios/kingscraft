@@ -250,8 +250,8 @@ namespace kc::engine {
         bindingDesc.stride = sizeof(UiVertex);
         bindingDesc.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
 
-        // pos (loc 0), uv (loc 1), color (loc 2), elementId (loc 3)
-        std::vector<VkVertexInputAttributeDescription> attributeDescs(4);
+        // The shader reads position, UV and elementId; color comes from the style buffer.
+        std::vector<VkVertexInputAttributeDescription> attributeDescs(3);
         attributeDescs[0].binding = 0;
         attributeDescs[0].location = 0;
         attributeDescs[0].format = VK_FORMAT_R32G32_SFLOAT;
@@ -263,14 +263,9 @@ namespace kc::engine {
         attributeDescs[1].offset = static_cast<uint32_t>(offsetof(UiVertex, uv));
 
         attributeDescs[2].binding = 0;
-        attributeDescs[2].location = 2;
-        attributeDescs[2].format = VK_FORMAT_R32G32B32A32_SFLOAT;
-        attributeDescs[2].offset = static_cast<uint32_t>(offsetof(UiVertex, color));
-
-        attributeDescs[3].binding = 0;
-        attributeDescs[3].location = 3;
-        attributeDescs[3].format = VK_FORMAT_R32_UINT;
-        attributeDescs[3].offset = static_cast<uint32_t>(offsetof(UiVertex, elementId));
+        attributeDescs[2].location = 3;
+        attributeDescs[2].format = VK_FORMAT_R32_UINT;
+        attributeDescs[2].offset = static_cast<uint32_t>(offsetof(UiVertex, elementId));
 
         configInfo.bindingDescriptions = {bindingDesc};
         configInfo.attributeDescriptions = {attributeDescs.begin(), attributeDescs.end()};

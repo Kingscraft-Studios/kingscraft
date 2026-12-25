@@ -37,12 +37,9 @@ namespace kc::engine {
 
         void run();
 
-        // Called by RenderThread
-        void signalStop() {
-            running_ = false;
-            runCV_.notify_all();
-            loop_.quit();
-        }
+        // Single programmatic shutdown entry point (also called back by
+        // RenderThread's quit callback). Idempotent.
+        void signalQuit();
 
         FrameExchange& getFrameExchange() { return exchange; }
         MetricsExchange& getMetricsExchange() { return metricsExchange; }
@@ -61,11 +58,6 @@ namespace kc::engine {
         // Engine::Get().getConnection().sendRequestWithLifetime(request,
         //     Engine::Get().ipcLifetime(), callback);
         std::weak_ptr<void> ipcLifetime() const noexcept { return ipcLifetime_; }
-
-        void gameLogicStopped() {
-            if (Runtime::get().renderThread)
-                Runtime::get().renderThread->requestTeardown();
-        }
 
         std::shared_ptr<Mailbox> mailbox_;
 

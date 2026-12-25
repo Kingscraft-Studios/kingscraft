@@ -325,6 +325,7 @@ namespace kc::engine {
     }
 
     void WorldRenderer::onRenderPassChanged(VkRenderPass renderPass) {
+        vkDeviceWaitIdle(device_->device());
         renderPass_ = renderPass;
         pipeline_.reset();
         createPipeline(RendererSettings::get().disableTextures);

@@ -38,8 +38,7 @@ namespace kc::engine {
         // thread.
         window->setMouseMoveCallback([](double x, double y) {
             MessageBus::Get().send(ThreadName::Renderer, [x, y]() {
-                if (auto* renderer = Runtime::get().renderThread)
-                    renderer->getUI().onMouseMove(x, y);
+                Runtime::get().renderThread->getUI().onMouseMove(x, y);
             });
         });
         window->setMouseButtonCallback([](int button, int action, int mods) {
@@ -47,25 +46,19 @@ namespace kc::engine {
             const double y = Runtime::get().inputThread->getLastY();
 
             MessageBus::Get().send(ThreadName::Renderer, [button, action, mods, x, y]() {
-                if (auto* renderer = Runtime::get().renderThread)
-                    renderer->getUI().onMouseButton(button, action, mods, x, y);
+                Runtime::get().renderThread->getUI().onMouseButton(button, action, mods, x, y);
             });
             MessageBus::Get().send(ThreadName::GameLogic, [button, action, mods]() {
-                auto* kingscraft = Runtime::get().kingscraft;
-                if (!kingscraft) return;
-                if (auto* screen = kingscraft->getScreenManager().getCurrent())
+                if (auto* screen = Runtime::get().kingscraft->getScreenManager().getCurrent())
                     screen->onMouseButton(button, action, mods);
             });
         });
         window->setScrollCallback([](double dx, double dy) {
             MessageBus::Get().send(ThreadName::Renderer, [dx, dy]() {
-                if (auto* renderer = Runtime::get().renderThread)
-                    renderer->getUI().onScroll(dx, dy);
+                Runtime::get().renderThread->getUI().onScroll(dx, dy);
             });
             MessageBus::Get().send(ThreadName::GameLogic, [dx, dy]() {
-                auto* kingscraft = Runtime::get().kingscraft;
-                if (!kingscraft) return;
-                if (auto* screen = kingscraft->getScreenManager().getCurrent())
+                if (auto* screen = Runtime::get().kingscraft->getScreenManager().getCurrent())
                     screen->onScroll(dx, dy);
             });
         });
@@ -97,6 +90,9 @@ namespace kc::engine {
     }
 
     void InputThread::signalQuit() {
+        // Tell the window to close too: Kingscraft and RenderThread both watch
+        // shouldClose(), so they start exiting on their own as well.
+        setWindowClose();
         running = false;
         initialized.store(false, std::memory_order_release);
         mailbox->stop();

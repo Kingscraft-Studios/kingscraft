@@ -2,6 +2,7 @@
 #include <KCLink/KCLink.hpp>
 
 #include "engine/Bus/MessageBus.hpp"
+#include "engine/Event/Meta/CurrentThread.hpp"
 #include "engine/Core/Threading/WorkerPool.hpp"
 #include "common/IPC/Messages/LogMessage.hpp"
 #include "engine/Core/Threading/Threads/Engine.hpp"
@@ -16,6 +17,7 @@
 namespace kc::engine {
     int EngineLauncher::run(const std::string& ipcPath,
                                    std::optional<std::int64_t> uptimeOriginNs) {
+        auto engineThread = setCurrentThread(ThreadName::Engine);
         link::Connection connection;
         try {
             link::Client client;
@@ -45,9 +47,8 @@ namespace kc::engine {
 
         Engine::Get().Init(connection);
         Engine::Get().run();
+        Engine::Get().signalQuit();
         Engine::Get().Shutdown();
-
-        WorkerPool::get().stop();
 
         IO::Shutdown();
 

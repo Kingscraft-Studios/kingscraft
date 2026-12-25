@@ -243,8 +243,7 @@ namespace kc::engine {
             const int gz = chunkKeyZ(key);
 
             MessageBus::Get().send(ThreadName::Renderer, [key]() {
-                if (auto* renderer = Runtime::get().renderThread)
-                    renderer->getChunkUploader().unload(key);
+                Runtime::get().renderThread->getChunkUploader().unload(key);
             });
 
             EventManager::get().callEvent<ChunkUnloadedEvent>(gx, gz);

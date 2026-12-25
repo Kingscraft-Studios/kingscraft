@@ -30,17 +30,13 @@ namespace kc::engine {
         // Raw key events are always delivered; the UI decides whether to react
         // through its own raw key/char enable switch.
         MessageBus::Get().send(ThreadName::Renderer, [key, action]() {
-            if (auto* renderer = Runtime::get().renderThread) {
-                renderer->getUI().onKey(key, action);
-            }
+            Runtime::get().renderThread->getUI().onKey(key, action);
         });
     }
 
     void InputSystem::onChar(unsigned int codepoint) {
         MessageBus::Get().send(ThreadName::Renderer, [codepoint]() {
-            if (auto* renderer = Runtime::get().renderThread) {
-                renderer->getUI().onChar(codepoint);
-            }
+            Runtime::get().renderThread->getUI().onChar(codepoint);
         });
     }
 
@@ -155,9 +151,7 @@ namespace kc::engine {
         // reaches the router through Runtime there, never through a pointer
         // stored on the input thread.
         MessageBus::Get().send(ThreadName::GameLogic, [event]() {
-            if (auto* kingscraft = Runtime::get().kingscraft) {
-                kingscraft->getActionRouter().dispatch(event);
-            }
+            Runtime::get().kingscraft->getActionRouter().dispatch(event);
         });
     }
 

@@ -458,10 +458,9 @@ namespace kc::engine {
     }
 
     void Player::resetMouse() {
-        if (auto* inputThread = Runtime::get().inputThread;
-            inputThread && inputThread->isInitialized()) {
-            lastMouseX_ = inputThread->getLastX();
-            lastMouseY_ = inputThread->getLastY();
+        if (Runtime::get().inputThread->isInitialized()) {
+            lastMouseX_ = Runtime::get().inputThread->getLastX();
+            lastMouseY_ = Runtime::get().inputThread->getLastY();
         }
     }
 

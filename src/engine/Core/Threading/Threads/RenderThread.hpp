@@ -1,9 +1,7 @@
 #pragma once
 #include <atomic>
-#include <condition_variable>
 #include <functional>
 #include <memory>
-#include <mutex>
 
 #include "engine/Core/Threading/Threads/GenericThread.hpp"
 #include "engine/Bus/Mailbox.hpp"
@@ -23,10 +21,6 @@ namespace kc::engine {
             app->swapchainRecreate(recreate);
         }
 
-
-
-        void requestTeardown();
-
         UiWrapper& getUI() { return app->getUiSystem(); }
         Renderer& getRenderer() { return *app; }
         TextureCacheManager& getTextureCacheManager() { return app->getTextureCacheManager();}
@@ -36,10 +30,7 @@ namespace kc::engine {
         std::function<void()> quitCallback_;
         std::shared_ptr<Mailbox> mailbox_;
         std::unique_ptr<Renderer> app = std::make_unique<Renderer>();
-
-        std::atomic<bool> teardownRequested = false;
-        std::mutex teardownMtx;
-        std::condition_variable teardownCv;
+        std::atomic<bool> quitRequested_{false};
     };
 
 } // namespace kc::engine

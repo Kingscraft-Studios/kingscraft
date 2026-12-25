@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <memory>
 
 #include "engine/Core/Threading/Threads/GenericThread.hpp"
@@ -48,6 +49,7 @@ private:
     void registerUICallbacks();
 
     std::shared_ptr<Mailbox> mailbox_;
+    std::atomic<bool> running_{true};
 
     // Keeps the startup logo request alive so its Input-thread continuation
     // still runs after start() returns.

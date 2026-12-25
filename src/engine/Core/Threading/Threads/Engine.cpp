@@ -46,6 +46,9 @@ namespace kc::engine {
         mailbox_ = std::make_shared<Mailbox>();
         MessageBus::Get().subscribe(ThreadName::Engine, mailbox_);
         mailboxThread = std::thread([this]() {
+            // Manual thread: Worker so the teardown barrier verifies it joined
+            // before Runtime pointers are cleared.
+            auto registration = setCurrentThread(ThreadName::Worker);
             while (runningMailbox) {
                 Message msg;
                 while (mailbox_->pop_for(msg, std::chrono::milliseconds(100))) {
@@ -59,26 +62,27 @@ namespace kc::engine {
         Bootstrapper::Init();
         Bootstrapper::Get().load();
 
-        // Init Runtime Members
+        // Init Runtime Members. The startup gate keeps every subsystem thread
+        // paused until all three pointers and registrations are published.
+        Runtime::get().beginStartup();
         Runtime::get().inputThread = WorkerPool::get().startPersistentWorker<InputThread>(Workers::Input);
 
         // Workers
         WorkerPool::get().startWorker([]{ Registries::build(); });
 
         Runtime::get().renderThread = WorkerPool::get().startPersistentWorker<RenderThread>(Workers::Renderer);
-        Runtime::get().renderThread->setQuitCallback([this]() { signalStop(); });
+        Runtime::get().renderThread->setQuitCallback([this]() { signalQuit(); });
 
         // Start GameLogic
         Runtime::get().kingscraft = WorkerPool::get().startPersistentWorker<Kingscraft>(Workers::Kingscraft);
 
+        Runtime::get().finishStartup();
         diagnostics.start();
 
         LogUtils::info(ThreadName::Engine, "Core", "Engine initialized");
     }
 
     void Engine::run() {
-        setCurrentThread(ThreadName::Engine);
-
         if (!running_.load()) return;
 
         if (connection_) {
@@ -96,20 +100,33 @@ namespace kc::engine {
         runCV_.wait(lock, [this]() { return !running_.load(); });
     }
 
+    void Engine::signalQuit() {
+        if (!running_.exchange(false)) return;
+
+        runCV_.notify_all();
+        loop_.quit();
+
+        // Closing the window cascades to Kingscraft and RenderThread, which
+        // then exit their loops and stop on their own.
+        MessageBus::Get().send(ThreadName::Input, []() {
+            Runtime::get().inputThread->setWindowClose();
+        });
+    }
+
     void Engine::Shutdown() {
         LogUtils::info(ThreadName::Engine, "Core", "Engine shutting down");
 
-        WorkerPool::get().stopPersistentWorker(Workers::Kingscraft);
-        WorkerPool::get().stopPersistentWorker(Workers::Renderer);
-        WorkerPool::get().stopPersistentWorker(Workers::Input);
+        // Engine Specific Shutdown: stop our mailbox before the teardown barrier.
+        runningMailbox = false;
+        if (mailboxThread.joinable()) mailboxThread.join();
 
         diagnostics.cleanup();
 
         Bootstrapper::Shutdown();
 
-        // Engine Specific Shutdown
-        runningMailbox = false;
-        if (mailboxThread.joinable()) mailboxThread.join();
+        // WorkerPool::stop() performs the quiesce phase (signal + join every
+        // thread) and only then destroys the instances and clears Runtime.
+        WorkerPool::get().stop();
     }
 
     void Engine::handleMessage(const link::Message& message) {
@@ -133,10 +150,7 @@ namespace kc::engine {
             LogUtils::error(ThreadName::Engine, "Core", "Lost KCLink connection to Watchdog.");
         }
 
-        MessageBus::Get().send(ThreadName::Input, []() {
-        if (auto* input = Runtime::get().inputThread)
-            input->setWindowClose();
-        });
+        signalQuit();
     }
 
 } // namespace kc::engine
