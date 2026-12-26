@@ -3,6 +3,7 @@
 #include <utility>
 #include <vector>
 
+#include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/World/World.hpp"
 #include "engine/Event/Core/EventManager.hpp"
 #include "engine/Event/Events/BlockBreakEvent.hpp"
@@ -17,7 +18,6 @@
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Blocks/Blocks.hpp"
 #include "engine/Core/Items/BlockItem.hpp"
-#include "engine/Core/Screen/MainMenuScreen.hpp"
 #include "engine/Core/Threading/Threads/Kingscraft.hpp"
 #include "engine/Core/Threading/Threads/InputThread.hpp"
 #include "engine/Core/Threading/Threads/RenderThread.hpp"
@@ -38,7 +38,8 @@ namespace kc::engine {
         }
     }
 
-    WorldScreen::WorldScreen(Kingscraft& kingscraft) : Screen(kingscraft) {
+    WorldScreen::WorldScreen(Kingscraft& kingscraft, World& world)
+        : Screen(kingscraft), world_(world) {
         extent_ = Runtime::get().renderThread->getRenderer().getExtent();
     }
 
@@ -92,11 +93,13 @@ namespace kc::engine {
             .bindings = std::move(worldBindings),
         });
 
-        pauseSub_ = actions.subscribe(Action::OpenPauseMenu, [this](const ActionEvent& event) {
+        Kingscraft* kingscraft = &kingscraft_;
+        pauseSub_ = actions.subscribe(Action::OpenPauseMenu, [kingscraft](const ActionEvent& event) {
             if (event.phase != Phase::Pressed) return;
-            // Handled at the top of tick(), after the current mailbox batch,
-            // so tearing down this screen never happens inside a handler.
-            pauseRequested_ = true;
+            // Post the transition so the action handler returns before this screen is destroyed.
+            MessageBus::Get().send(ThreadName::GameLogic, [kingscraft]() {
+                kingscraft->returnToMainMenu();
+            });
         });
 
         for (int i = 0; i < HOTBAR_SLOT_COUNT; ++i) {
@@ -104,42 +107,25 @@ namespace kc::engine {
                 if (event.phase != Phase::Pressed) return;
                 // Selection is Player state: Inventory owns the Hotbar, and
                 // the UI only observes the snapshot published in tick().
-                if (World* world = kingscraft_.getWorldManager().getWorld()) {
-                    world->getPlayer().getInventory().selectSlot(i);
-                }
+                world_.getPlayer().getInventory().selectSlot(i);
             });
         }
     }
 
     void WorldScreen::refreshCursor() {
-        const World* world = kingscraft_.getWorldManager().getWorld();
         const bool debug = Runtime::get().renderThread->getUI().isDebugModeOn();
-        const bool death = world && world->getPlayer().isDead();
+        const bool death = world_.getPlayer().isDead();
         kingscraft_.setCursorType((debug || death) ? CursorType::Arrow : CursorType::Disabled);
     }
 
     void WorldScreen::onCursorTypeChange(CursorTypeChangeEvent& event) {
         // Sync Player/Camera on GameLogic whenever the authoritative cursor
         // type changes (regardless of which screen or system requested it).
-        if (World* world = kingscraft_.getWorldManager().getWorld()) {
-            world->getPlayer().onCursorTypeChanged(event.getType());
-        }
+        world_.getPlayer().onCursorTypeChanged(event.getType());
     }
 
     void WorldScreen::tick(double dt) {
-        // Esc is delivered as an action. Do the teardown here rather than in a
-        // handler so this screen is never destroyed while its own handler is
-        // on the stack.
-        if (pauseRequested_) {
-            pauseRequested_ = false;
-            // Deferred: never destroy this screen while its tick() is on the
-            // stack. ScreenManager swaps it in after we return.
-            kingscraft_.getScreenManager().setScreen<MainMenuScreen>();
-            kingscraft_.getWorldManager().destroyWorld();
-            return;
-        }
-
-        World& world = *kingscraft_.getWorldManager().getWorld();
+        World& world = world_;
 
         debugOverlay_.tick(Runtime::get().renderThread->getUI(), dt);
 
@@ -182,7 +168,7 @@ namespace kc::engine {
     // The debug overlay is always live while this screen is active, so GPU and
     // pipeline queries are always enabled for it.
     scene.profilingQueriesEnabled = true;
-    World& world = *kingscraft_.getWorldManager().getWorld();
+    World& world = world_;
 
     auto& settings = RendererSettings::get();
 
@@ -241,7 +227,7 @@ namespace kc::engine {
         (void)dx;
         // Runs on GameLogic (InputThread routes scroll here). Selection lives
         // in Inventory-owned Hotbar; the overlay picks it up next tick.
-        World& world = *kingscraft_.getWorldManager().getWorld();
+        World& world = world_;
 
         Inventory& inventory = world.getPlayer().getInventory();
         if (dy > 0) {
@@ -253,7 +239,7 @@ namespace kc::engine {
 
     void WorldScreen::onMouseButton(int button, int action, int mods) {
         (void)mods;
-        World& world = *kingscraft_.getWorldManager().getWorld();
+        World& world = world_;
         if (action != GLFW_PRESS) return;
         if (!world.getPlayer().isCursorCaptured()) return;
 

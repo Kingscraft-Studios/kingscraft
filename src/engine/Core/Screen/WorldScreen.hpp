@@ -23,7 +23,7 @@ namespace kc::engine {
 
     class WorldScreen : public Screen, public Listener {
     public:
-        explicit WorldScreen(Kingscraft& kingscraft);
+        WorldScreen(Kingscraft& kingscraft, World& world);
 
         void init() override;
         void tick(double dt) override;
@@ -46,9 +46,8 @@ namespace kc::engine {
         // through the single Kingscraft::setCursorType entry point.
         void refreshCursor();
 
+        World& world_;
         VkExtent2D extent_{};
-
-        bool pauseRequested_ = false;
 
         // RAII bindings: removing the world context drops Esc/hotbar bindings.
         ContextHandle worldContext_;

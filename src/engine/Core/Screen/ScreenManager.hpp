@@ -3,6 +3,7 @@
 #include "engine/Core/Screen/Screen.hpp"
 #include <functional>
 #include <memory>
+#include <optional>
 #include <tuple>
 #include <utility>
 
@@ -12,8 +13,16 @@ namespace kc::engine {
 
     class ScreenManager {
     public:
+        struct AfterActivation {
+            std::function<void()> callback;
+        };
+
         explicit ScreenManager(Kingscraft& kingscraft) : kingscraft_(kingscraft) {}
         ~ScreenManager() { cleanup(); }
+
+        static AfterActivation afterActivation(std::function<void()> callback) {
+            return {std::move(callback)};
+        }
 
         // Single screen-transition entry point. When called from outside any
         // active screen method, the current screen is destroyed and the new one
@@ -22,11 +31,12 @@ namespace kc::engine {
         // screen is never destroyed while its own method is on the stack.
         template<typename T, typename... Args>
         void setScreen(Args&&... args) {
-            if (activeCalls_ > 0) {
-                queue<T>(std::forward<Args>(args)...);
-                return;
-            }
-            activate<T>(std::forward<Args>(args)...);
+            request<T>({}, std::forward<Args>(args)...);
+        }
+
+        template<typename T, typename... Args>
+        void setScreen(AfterActivation completion, Args&&... args) {
+            request<T>(std::move(completion.callback), std::forward<Args>(args)...);
         }
 
         Screen* getCurrent() { return currentScreen.get(); }
@@ -62,7 +72,7 @@ namespace kc::engine {
             }
         }
         void cleanup() {
-            pending = nullptr;
+            pending.reset();
             destroyCurrent();
         }
         bool hasScreen() const { return currentScreen != nullptr; }
@@ -74,25 +84,46 @@ namespace kc::engine {
             ~ActiveScreenScope() { --manager.activeCalls_; }
         };
 
+        struct PendingTransition {
+            std::function<std::shared_ptr<Screen>()> factory;
+            std::function<void()> afterActivation;
+        };
+
         template<typename T, typename... Args>
-        void queue(Args&&... args) {
+        void request(std::function<void()> completion, Args&&... args) {
+            if (activeCalls_ > 0) {
+                queue<T>(std::move(completion), std::forward<Args>(args)...);
+                return;
+            }
+            activate<T>(std::move(completion), std::forward<Args>(args)...);
+        }
+
+        template<typename T, typename... Args>
+        void queue(std::function<void()> completion, Args&&... args) {
             // tuple<Args...> preserves lvalue references and stores by value
             // otherwise. Kingscraft& is injected by ScreenManager, not by callers.
             auto stored = std::tuple<Args...>(std::forward<Args>(args)...);
-            pending = [this, stored = std::move(stored)]() mutable -> std::shared_ptr<Screen> {
-                return std::apply([this](auto&&... unpacked) -> std::shared_ptr<Screen> {
-                    return std::make_shared<T>(
-                            kingscraft_, std::forward<decltype(unpacked)>(unpacked)...);
-                }, std::move(stored));
+            pending = PendingTransition{
+                [this, stored = std::move(stored)]() mutable -> std::shared_ptr<Screen> {
+                    return std::apply([this](auto&&... unpacked) -> std::shared_ptr<Screen> {
+                        return std::make_shared<T>(
+                                kingscraft_, std::forward<decltype(unpacked)>(unpacked)...);
+                    }, std::move(stored));
+                },
+                std::move(completion),
             };
         }
 
         template<typename T, typename... Args>
-        void activate(Args&&... args) {
+        void activate(std::function<void()> completion, Args&&... args) {
+            auto nextScreen = std::make_shared<T>(kingscraft_, std::forward<Args>(args)...);
             destroyCurrent();
-            ActiveScreenScope scope(*this);
-            currentScreen = std::make_shared<T>(kingscraft_, std::forward<Args>(args)...);
-            currentScreen->init();
+            currentScreen = std::move(nextScreen);
+            {
+                ActiveScreenScope scope(*this);
+                currentScreen->init();
+            }
+            if (completion) completion();
         }
 
         void destroyCurrent() {
@@ -106,17 +137,22 @@ namespace kc::engine {
 
         void applyPending() {
             if (!pending) return;
-            auto factory = std::move(pending);
-            pending = nullptr;
+            auto transition = std::move(*pending);
+            pending.reset();
+            auto nextScreen = transition.factory();
             destroyCurrent();
-            ActiveScreenScope scope(*this);
-            currentScreen = factory();
-            if (currentScreen) currentScreen->init();
+            currentScreen = std::move(nextScreen);
+            if (!currentScreen) return;
+            {
+                ActiveScreenScope scope(*this);
+                currentScreen->init();
+            }
+            if (transition.afterActivation) transition.afterActivation();
         }
 
         Kingscraft& kingscraft_;
         std::shared_ptr<Screen> currentScreen;
-        std::function<std::shared_ptr<Screen>()> pending;
+        std::optional<PendingTransition> pending;
         int activeCalls_ = 0;
     };
 

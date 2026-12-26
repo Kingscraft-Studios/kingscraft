@@ -42,6 +42,7 @@ public:
     ProfilingCapture& getProfilerCapture() { return profilerCapture_; }
 
     void setCursorType(CursorType cursor);
+    void returnToMainMenu();
 
 private:
     void tick();

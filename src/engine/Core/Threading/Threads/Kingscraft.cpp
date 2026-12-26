@@ -143,6 +143,14 @@ namespace kc::engine {
         exchange.publish();
     }
 
+    void Kingscraft::returnToMainMenu() {
+        if (!dynamic_cast<WorldScreen*>(screenManager->getCurrent())) return;
+
+        screenManager->setScreen<MainMenuScreen>(ScreenManager::afterActivation([this]() {
+            worldManager.destroyWorld();
+        }));
+    }
+
     void Kingscraft::setCursorType(CursorType cursor) {
         if (cursor == currentCursor_) return;
         const CursorType previous = currentCursor_;
@@ -256,7 +264,13 @@ namespace kc::engine {
                         LogUtils::error(ThreadName::GameLogic, "World", "Failed to create World Session");
                         return;
                     }
-                    kingscraft->getScreenManager().setScreen<WorldScreen>();
+                    World* world = kingscraft->getWorldManager().getWorld();
+                    if (!world) {
+                        LogUtils::error(ThreadName::GameLogic, "World",
+                                        "World creation succeeded without an active world");
+                        return;
+                    }
+                    kingscraft->getScreenManager().setScreen<WorldScreen>(*world);
                 });
             });
         });
