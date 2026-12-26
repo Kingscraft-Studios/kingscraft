@@ -23,7 +23,7 @@ namespace kc::engine {
 
     class WorldScreen : public Screen, public Listener {
     public:
-        explicit WorldScreen();
+        explicit WorldScreen(Kingscraft& kingscraft);
 
         void init() override;
         void tick(double dt) override;

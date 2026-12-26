@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Renderer/Vulkan/Core/Device.hpp"
+#include "engine/Renderer/Vulkan/Memory/VulkanAllocator.hpp"
 
 namespace kc::engine {
 
@@ -16,13 +17,12 @@ namespace kc::engine {
         Image& operator=(Image&& other) noexcept;
 
         VkImage getHandle() const { return image_; }
-        VkDeviceMemory getMemory() const { return memory_; }
         void reset();
 
     private:
         Device& device_;
         VkImage image_ = VK_NULL_HANDLE;
-        VkDeviceMemory memory_ = VK_NULL_HANDLE;
+        VmaAllocation allocation_ = nullptr;
     };
 
 } // namespace kc::engine

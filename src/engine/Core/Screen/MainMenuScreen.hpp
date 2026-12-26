@@ -13,6 +13,8 @@ namespace kc::engine {
 
     class MainMenuScreen : public Screen {
     public:
+        explicit MainMenuScreen(Kingscraft& kingscraft) : Screen(kingscraft) {}
+
         void init() override;
         void tick(double) override {}
         void render(FrameScene& scene) override;

@@ -24,6 +24,8 @@
 #include "engine/Core/Threading/Threads/Engine.hpp"
 #include "engine/Util/LogUtils.hpp"
 
+#include <algorithm>
+
 namespace kc::engine {
 
     namespace {
@@ -36,7 +38,7 @@ namespace kc::engine {
         }
     }
 
-    WorldScreen::WorldScreen() {
+    WorldScreen::WorldScreen(Kingscraft& kingscraft) : Screen(kingscraft) {
         extent_ = Runtime::get().renderThread->getRenderer().getExtent();
     }
 
@@ -48,7 +50,7 @@ namespace kc::engine {
         debugOverlay_.init(ui, static_cast<float>(extent_.width), static_cast<float>(extent_.height));
 
         // Register this existing WorldScreen instance (no new object).
-        worldEventsSub_ = EventManager::get().registerScopedListener(Runtime::get().kingscraft->getScreenManager().getCurrentShared<WorldScreen>());
+        worldEventsSub_ = EventManager::get().registerScopedListener(kingscraft_.getScreenManager().getCurrentShared<WorldScreen>());
         hotbar_.init(ui, static_cast<float>(extent_.width), static_cast<float>(extent_.height));
         deathScreen_.init(ui, static_cast<float>(extent_.width), static_cast<float>(extent_.height));
 
@@ -75,7 +77,7 @@ namespace kc::engine {
         // World-scoped bindings. Unlike the old Global Esc binding this context
         // only exists while this screen is alive, so Esc cannot tear down a
         // world that is no longer on screen.
-        ActionRouter& actions = Runtime::get().kingscraft->getActionRouter();
+        ActionRouter& actions = kingscraft_.getActionRouter();
 
         std::vector<Binding> worldBindings;
         worldBindings.reserve(1 + HOTBAR_SLOT_COUNT);
@@ -98,11 +100,11 @@ namespace kc::engine {
         });
 
         for (int i = 0; i < HOTBAR_SLOT_COUNT; ++i) {
-            hotbarSubs_[i] = actions.subscribe(hotbarAction(i), [i](const ActionEvent& event) {
+            hotbarSubs_[i] = actions.subscribe(hotbarAction(i), [this, i](const ActionEvent& event) {
                 if (event.phase != Phase::Pressed) return;
                 // Selection is Player state: Inventory owns the Hotbar, and
                 // the UI only observes the snapshot published in tick().
-                if (World* world = Runtime::get().kingscraft->getWorldManager().getWorld()) {
+                if (World* world = kingscraft_.getWorldManager().getWorld()) {
                     world->getPlayer().getInventory().selectSlot(i);
                 }
             });
@@ -110,16 +112,16 @@ namespace kc::engine {
     }
 
     void WorldScreen::refreshCursor() {
-        const World* world = Runtime::get().kingscraft->getWorldManager().getWorld();
+        const World* world = kingscraft_.getWorldManager().getWorld();
         const bool debug = Runtime::get().renderThread->getUI().isDebugModeOn();
         const bool death = world && world->getPlayer().isDead();
-        Runtime::get().kingscraft->setCursorType((debug || death) ? CursorType::Arrow : CursorType::Disabled);
+        kingscraft_.setCursorType((debug || death) ? CursorType::Arrow : CursorType::Disabled);
     }
 
     void WorldScreen::onCursorTypeChange(CursorTypeChangeEvent& event) {
         // Sync Player/Camera on GameLogic whenever the authoritative cursor
         // type changes (regardless of which screen or system requested it).
-        if (World* world = Runtime::get().kingscraft->getWorldManager().getWorld()) {
+        if (World* world = kingscraft_.getWorldManager().getWorld()) {
             world->getPlayer().onCursorTypeChanged(event.getType());
         }
     }
@@ -130,15 +132,14 @@ namespace kc::engine {
         // on the stack.
         if (pauseRequested_) {
             pauseRequested_ = false;
-            auto* kingscraft = Runtime::get().kingscraft;
             // Deferred: never destroy this screen while its tick() is on the
             // stack. ScreenManager swaps it in after we return.
-            kingscraft->getScreenManager().queueScreen<MainMenuScreen>();
-            kingscraft->getWorldManager().destroyWorld();
+            kingscraft_.getScreenManager().setScreen<MainMenuScreen>();
+            kingscraft_.getWorldManager().destroyWorld();
             return;
         }
 
-        World& world = *Runtime::get().kingscraft->getWorldManager().getWorld();
+        World& world = *kingscraft_.getWorldManager().getWorld();
 
         debugOverlay_.tick(Runtime::get().renderThread->getUI(), dt);
 
@@ -169,7 +170,7 @@ namespace kc::engine {
 
     void WorldScreen::onMetricsUpdate(MetricsUpdateEvent& event) {
         // Replaces ProfilingCaptureListener.
-        ProfilingCapture& capture = Runtime::get().kingscraft->getProfilerCapture();
+        ProfilingCapture& capture = kingscraft_.getProfilerCapture();
         if (capture.isActive()) {
             capture.feedFrame(event.getMetrics());
         }
@@ -181,7 +182,7 @@ namespace kc::engine {
     // The debug overlay is always live while this screen is active, so GPU and
     // pipeline queries are always enabled for it.
     scene.profilingQueriesEnabled = true;
-    World& world = *Runtime::get().kingscraft->getWorldManager().getWorld();
+    World& world = *kingscraft_.getWorldManager().getWorld();
 
     auto& settings = RendererSettings::get();
 
@@ -233,26 +234,26 @@ namespace kc::engine {
         deathScreen_.cleanup(ui);
         ui.removeElement(&crosshairH_);
         ui.removeElement(&crosshairV_);
-        Runtime::get().kingscraft->setCursorType(CursorType::Arrow);
+        kingscraft_.setCursorType(CursorType::Arrow);
     }
 
     void WorldScreen::onScroll(double dx, double dy) {
         (void)dx;
         // Runs on GameLogic (InputThread routes scroll here). Selection lives
         // in Inventory-owned Hotbar; the overlay picks it up next tick.
-        World& world = *Runtime::get().kingscraft->getWorldManager().getWorld();
+        World& world = *kingscraft_.getWorldManager().getWorld();
 
         Inventory& inventory = world.getPlayer().getInventory();
         if (dy > 0) {
-            inventory.selectSlot(inventory.getSelectedSlot() - 1);
+            inventory.selectSlot(std::clamp(inventory.getSelectedSlot() - 1, 0, HOTBAR_SLOT_COUNT - 1));
         } else if (dy < 0) {
-            inventory.selectSlot(inventory.getSelectedSlot() + 1);
+            inventory.selectSlot(std::clamp(inventory.getSelectedSlot() + 1, 0, HOTBAR_SLOT_COUNT - 1));
         }
     }
 
     void WorldScreen::onMouseButton(int button, int action, int mods) {
         (void)mods;
-        World& world = *Runtime::get().kingscraft->getWorldManager().getWorld();
+        World& world = *kingscraft_.getWorldManager().getWorld();
         if (action != GLFW_PRESS) return;
         if (!world.getPlayer().isCursorCaptured()) return;
 

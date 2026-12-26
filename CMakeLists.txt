@@ -17,6 +17,7 @@ include_directories(libs/vulkan/include)
 include_directories(libs/stb)
 include_directories(libs/FastNoiseLite)
 include_directories(libs/json)
+include_directories(libs/VMA)
 
 set(GLFW_LIBRARY_TYPE "SHARED" CACHE STRING "" FORCE)
 add_subdirectory(libs/glfw)

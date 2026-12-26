@@ -6,8 +6,11 @@
 
 namespace kc::engine {
 
+    class Kingscraft;
+
     class Screen {
     public:
+        explicit Screen(Kingscraft& kingscraft) : kingscraft_(kingscraft) {}
         virtual ~Screen() = default;
 
         virtual void init() = 0;
@@ -17,6 +20,9 @@ namespace kc::engine {
 
         virtual void onMouseButton(int button, int action, int mods) {}
         virtual void onScroll(double dx, double dy) {}
+
+    protected:
+        Kingscraft& kingscraft_;
     };
 
 } // namespace kc::engine

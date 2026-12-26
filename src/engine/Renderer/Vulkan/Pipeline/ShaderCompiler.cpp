@@ -5,10 +5,14 @@
 
 #include <cstring>
 
+#include "engine/Core/Config/Constants.hpp"
 #include "engine/Util/LogUtils.hpp"
 #include "engine/Util/StringUtils.hpp"
 
 namespace kc::engine {
+
+    // The vendored shaderc's shaderc_env_version enum tops out at Vulkan 1.3.
+    static_assert(KC_VULKAN_VERSION_MINOR <= 3, "Vendored shaderc supports at most Vulkan 1.3");
     namespace {
         shaderc_shader_kind toShadercKind(ShaderStage stage) {
             switch (stage) {
@@ -33,7 +37,7 @@ namespace kc::engine {
 
         const uint32_t version = options.vulkanVersion != 0
                                      ? options.vulkanVersion
-                                     : shaderc_env_version_vulkan_1_2;
+                                     : VULKAN_API_VERSION;
         compileOptions.SetTargetEnvironment(shaderc_target_env_vulkan, version);
         compileOptions.SetOptimizationLevel(options.optimize
                                                 ? shaderc_optimization_level_performance

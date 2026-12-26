@@ -63,7 +63,7 @@ private:
     static constexpr double TICK_RATE = 100.0;
     static constexpr double TICK_INTERVAL = 1.0 / TICK_RATE;
 
-    std::unique_ptr<ScreenManager> screenManager = std::make_unique<ScreenManager>();
+    std::unique_ptr<ScreenManager> screenManager = std::make_unique<ScreenManager>(*this);
 
     WorldManager worldManager;
 

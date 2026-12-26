@@ -1,24 +1,20 @@
 #pragma once
 
 #include "engine/Renderer/Vulkan/Core/Device.hpp"
+#include "engine/Renderer/Vulkan/Memory/VulkanAllocator.hpp"
 #include <vector>
 
 namespace kc::engine {
 
     class Buffer {
     public:
-        Buffer(
-            Device& device,
-            VkDeviceSize size,
-            VkBufferUsageFlags usage,
-            VkMemoryPropertyFlags properties);
+        Buffer(Device& device, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, bool dedicated = false);
         ~Buffer();
 
         Buffer(const Buffer&) = delete;
         Buffer& operator=(const Buffer&) = delete;
 
         VkBuffer getHandle() const { return buffer_; }
-        VkDeviceMemory getMemory() const { return memory_; }
         VkDeviceSize getSize() const { return size_; }
 
         void* map();
@@ -29,7 +25,7 @@ namespace kc::engine {
     private:
         Device& device_;
         VkBuffer buffer_ = VK_NULL_HANDLE;
-        VkDeviceMemory memory_ = VK_NULL_HANDLE;
+        VmaAllocation allocation_ = nullptr;
         VkDeviceSize size_;
         VkBufferUsageFlags usage_;
         VkMemoryPropertyFlags properties_;

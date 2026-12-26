@@ -9,7 +9,7 @@
 namespace kc::engine {
     struct ShaderCompilerOptions {
         // TODO: FIX
-        uint32_t vulkanVersion = 0;      // 0 => engine default (Vulkan 1.2)
+        uint32_t vulkanVersion = 0;      // 0 => VULKAN_API_VERSION from Constants.hpp
         bool optimize = true;
         std::string entryPoint = "main";
     };

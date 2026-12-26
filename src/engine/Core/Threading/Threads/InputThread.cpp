@@ -49,8 +49,7 @@ namespace kc::engine {
                 Runtime::get().renderThread->getUI().onMouseButton(button, action, mods, x, y);
             });
             MessageBus::Get().send(ThreadName::GameLogic, [button, action, mods]() {
-                if (auto* screen = Runtime::get().kingscraft->getScreenManager().getCurrent())
-                    screen->onMouseButton(button, action, mods);
+                Runtime::get().kingscraft->getScreenManager().onMouseButton(button, action, mods);
             });
         });
         window->setScrollCallback([](double dx, double dy) {
@@ -58,8 +57,7 @@ namespace kc::engine {
                 Runtime::get().renderThread->getUI().onScroll(dx, dy);
             });
             MessageBus::Get().send(ThreadName::GameLogic, [dx, dy]() {
-                if (auto* screen = Runtime::get().kingscraft->getScreenManager().getCurrent())
-                    screen->onScroll(dx, dy);
+                Runtime::get().kingscraft->getScreenManager().onScroll(dx, dy);
             });
         });
 

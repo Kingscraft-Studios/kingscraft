@@ -1,8 +1,20 @@
 #pragma once
 
+#include <cstdint>
 #include <glm/glm.hpp>
 
 namespace kc::engine {
+
+    // Single Vulkan API version targeted by the engine (Vulkan, VMA, shaderc).
+    // Kept as macros so VMA's preprocessor checks can derive its own version
+    // format (major * 1'000'000 + minor * 1'000) from the same source.
+    #define KC_VULKAN_VERSION_MAJOR 1
+    #define KC_VULKAN_VERSION_MINOR 2
+
+    // Matches VK_MAKE_API_VERSION(0, MAJOR, MINOR, 0) without pulling vulkan.h
+    // into every non-renderer TU that includes Constants.hpp. Verified against
+    // VK_MAKE_API_VERSION in Device.cpp.
+    constexpr uint32_t VULKAN_API_VERSION = (static_cast<uint32_t>(KC_VULKAN_VERSION_MAJOR) << 22U) | (static_cast<uint32_t>(KC_VULKAN_VERSION_MINOR) << 12U);
 
     // Engine identity shown in the startup banner and logs. The version itself
     // lives in common::Versions.

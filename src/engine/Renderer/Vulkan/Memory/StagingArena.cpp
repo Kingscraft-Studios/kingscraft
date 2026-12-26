@@ -13,11 +13,14 @@ namespace kc::engine {
     StagingArena::StagingArena(Device& device, VkDeviceSize slotSize)
         : device_(device), slotSize_(align4(slotSize)) {
 
+        // One persistent 128 MiB buffer: give it a dedicated allocation instead
+        // of reserving a larger VMA block that nothing else can suballocate from.
         buffer_ = std::make_unique<Buffer>(
             device_,
             SLOT_COUNT * slotSize_,
             VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+            true);
 
         // Mapped for the arena's whole lifetime; every allocation writes through
         // this pointer.

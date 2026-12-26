@@ -9,6 +9,8 @@
 
 namespace kc::engine {
 
+    class VulkanAllocator;
+
     struct SwapChainSupportDetails {
         VkSurfaceCapabilitiesKHR capabilities;
         std::vector<VkSurfaceFormatKHR> formats;
@@ -41,18 +43,6 @@ namespace kc::engine {
         VkCommandPool getCommandPool() { return commandPool; }
         VkPhysicalDevice getPhysicalDevice() { return physicalDevice; }
 
-        void createImage(
-                uint32_t width,
-                uint32_t height,
-                VkFormat format,
-                VkImageTiling tiling,
-                VkImageUsageFlags usage,
-                VkMemoryPropertyFlags properties,
-                VkImage &image,
-                VkDeviceMemory &imageMemory,
-                uint32_t mipLevels = 1,
-                uint32_t arrayLayers = 1);
-
         VkImageView createImageView(
                 VkImage image,
                 VkFormat format,
@@ -81,20 +71,10 @@ namespace kc::engine {
 
         SwapChainSupportDetails getSwapChainSupport() { return querySwapChainSupport(physicalDevice); }
 
-        uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
-
         QueueFamilyIndices findPhysicalQueueFamilies() { return findQueueFamilies(physicalDevice); }
 
         VkFormat findSupportedFormat(
                 const std::vector<VkFormat> &candidates, VkImageTiling tiling, VkFormatFeatureFlags features);
-
-        // Buffer Helper Functions
-        void createBuffer(
-                VkDeviceSize size,
-                VkBufferUsageFlags usage,
-                VkMemoryPropertyFlags properties,
-                VkBuffer &buffer,
-                VkDeviceMemory &bufferMemory);
 
         VkCommandBuffer beginSingleTimeCommands();
 
@@ -107,17 +87,12 @@ namespace kc::engine {
         void copyBufferToImage(
                 VkBuffer buffer, VkImage image, uint32_t width, uint32_t height, uint32_t layerCount);
 
-        void createImageWithInfo(
-                const VkImageCreateInfo &imageInfo,
-                VkMemoryPropertyFlags properties,
-                VkImage &image,
-                VkDeviceMemory &imageMemory);
-
         VkPhysicalDeviceProperties properties{};
         VkPhysicalDeviceDriverProperties driverProperties{};
         VkInstance getInstance() { return instance; }
 
         StagingArena& getStagingArena() { return *stagingArena_; }
+        VulkanAllocator& getAllocator();
         VkPipelineCache getPipelineCache() const { return pipelineCache_; }
 
     private:
@@ -185,6 +160,7 @@ namespace kc::engine {
             VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME
         };
 
+        std::unique_ptr<VulkanAllocator> allocator_;
         std::unique_ptr<StagingArena> stagingArena_;
         VkPipelineCache pipelineCache_ = VK_NULL_HANDLE;
     };

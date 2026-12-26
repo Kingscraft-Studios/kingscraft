@@ -2,7 +2,6 @@
 
 #include "engine/Core/Screen/WorldScreen.hpp"
 #include "engine/Core/Config/Constants.hpp"
-#include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Threading/Threads/Kingscraft.hpp"
 
 namespace kc::engine {
@@ -46,7 +45,7 @@ namespace kc::engine {
     }
 
     void MainMenuScreen::init() {
-        Runtime::get().kingscraft->setCursorType(CursorType::Arrow);
+        kingscraft_.setCursorType(CursorType::Arrow);
         ensureStyles(uiSystem_);
         createBackground();
         createTitle();
