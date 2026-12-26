@@ -29,6 +29,7 @@ namespace kc::engine {
         struct BufferResult {
             VkBuffer buffer = VK_NULL_HANDLE;
             VmaAllocation allocation = VK_NULL_HANDLE;
+            VkMemoryPropertyFlags memoryProperties = 0;
         };
 
         struct ImageResult {

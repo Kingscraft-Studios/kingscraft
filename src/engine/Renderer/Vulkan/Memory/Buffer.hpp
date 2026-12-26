@@ -28,7 +28,7 @@ namespace kc::engine {
         VmaAllocation allocation_ = nullptr;
         VkDeviceSize size_;
         VkBufferUsageFlags usage_;
-        VkMemoryPropertyFlags properties_;
+        VkMemoryPropertyFlags memoryProperties_ = 0;
         void* mapped_ = nullptr;
     };
 

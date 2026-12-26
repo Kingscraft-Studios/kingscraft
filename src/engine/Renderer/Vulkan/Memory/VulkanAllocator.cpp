@@ -34,10 +34,8 @@ namespace kc::engine {
         info.usage = VMA_MEMORY_USAGE_AUTO;
 
         if (properties & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) {
-            // Every host-visible buffer in the renderer is written sequentially
-            // and mapped for its whole lifetime (including StagingArena).
-            info.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
-                         VMA_ALLOCATION_CREATE_MAPPED_BIT;
+            // Host-visible buffers are written sequentially and mapped explicitly.
+            info.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
         } else {
             info.preferredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
         }
@@ -51,6 +49,7 @@ namespace kc::engine {
         }
         BufferResult result{};
         checkVma(vmaCreateBuffer(allocator_, &bufferInfo, &allocInfo, &result.buffer, &result.allocation, nullptr), "failed to allocate buffer");
+        vmaGetAllocationMemoryProperties(allocator_, result.allocation, &result.memoryProperties);
         return result;
     }
 
