@@ -1,6 +1,7 @@
 #include "engine/Core/World/World.hpp"
 #include "engine/Core/World/Chunk/ChunkKey.hpp"
 #include "engine/Core/World/Chunk/BlockGrid.hpp"
+#include "engine/Core/World/Chunk/ChunkMeshContext.hpp"
 #include "engine/Core/World/Chunk/Location.hpp"
 #include <algorithm>
 #include <chrono>
@@ -413,12 +414,16 @@ namespace kc::engine {
 
         auto chunk = std::make_unique<Chunk>(glm::ivec2(gridX, gridZ), N, 1.0f, h);
         chunk->setBlockData(handle, N, h);
-        for (size_t i = 0; i < chunk->getSubChunks().size(); ++i) {
-            if (!chunk->isSubChunkOccupied(i)) continue;
-            auto& sub = chunk->getSubChunks()[i];
-            if (chunk->getBlockGrid()) {
-                ChunkMesher::generateSubChunk(sub, *chunk->getBlockGrid(), N, h, sub.yBase,
-                                               pEdgePosX, pEdgeNegX, pEdgePosZ, pEdgeNegZ);
+        if (auto blockGrid = chunk->getBlockGrid()) {
+            std::unique_ptr<MeshChunkData> meshData;
+            for (size_t i = 0; i < chunk->getSubChunks().size(); ++i) {
+                if (!chunk->isSubChunkOccupied(i)) continue;
+                auto& sub = chunk->getSubChunks()[i];
+                if (!meshData) {
+                    meshData = std::make_unique<MeshChunkData>(
+                        *blockGrid, N, h, pEdgePosX, pEdgeNegX, pEdgePosZ, pEdgeNegZ);
+                }
+                ChunkMesher::generateSubChunk(sub, *meshData, sub.yBase);
             }
         }
         chunk->upload();
@@ -693,13 +698,17 @@ namespace kc::engine {
                 result.gz = gz;
                 result.mask = mask;
                 result.subs.reserve(static_cast<size_t>(subCount));
+                std::unique_ptr<MeshChunkData> meshData;
+                if (blockData && !mask.empty()) {
+                    meshData = std::make_unique<MeshChunkData>(
+                        *blockData, N, h, edges[0], edges[1], edges[2], edges[3]);
+                }
                 for (int i = 0; i < subCount; ++i) {
                     if (!mask.test(static_cast<size_t>(i))) continue;
                     SubChunk sub{};
                     sub.yBase = i * static_cast<int>(SUBCHUNK_H);
-                    if (blockData) {
-                        ChunkMesher::generateSubChunk(sub, *blockData, N, h, sub.yBase,
-                                                      edges[0], edges[1], edges[2], edges[3]);
+                    if (meshData) {
+                        ChunkMesher::generateSubChunk(sub, *meshData, sub.yBase);
                     }
                     sub.indexCount = static_cast<uint32_t>(sub.indices.size());
                     result.subs.push_back(std::move(sub));
@@ -744,37 +753,39 @@ namespace kc::engine {
                 //   NegX(5) -> -X neighbor          -> edgeNegX (dir 1)
                 //   PosZ(2) -> +Z neighbor          -> edgePosZ (dir 2)
                 //   NegZ(3) -> -Z neighbor          -> edgeNegZ (dir 3)
+                std::vector<const Block*> gateStrips[4];
+                const std::vector<const Block*>* gateEdges[4] = {};
+                if (blockData && mask != 0) {
+                    constexpr int edx[4] = {1, -1, 0, 0};
+                    constexpr int edz[4] = {0, 0, 1, -1};
+                    BlockGridPtr gateNeighbors[4];
+                    {
+                        std::lock_guard<std::mutex> lock(cacheMutex_);
+                        for (int edge = 0; edge < 4; ++edge) {
+                            auto it = blockCache_.find(makeChunkKey(gx + edx[edge], gz + edz[edge]));
+                            if (it != blockCache_.end()) gateNeighbors[edge] = it->second;
+                        }
+                    }
+                    for (int edge = 0; edge < 4; ++edge) {
+                        if (gateNeighbors[edge]) {
+                            gateStrips[edge] = extractEdgeStrip(*gateNeighbors[edge], N, h, edge);
+                            gateEdges[edge] = &gateStrips[edge];
+                        }
+                    }
+                }
+                std::unique_ptr<MeshChunkData> meshData;
+                if (blockData && mask != 0) {
+                    meshData = std::make_unique<MeshChunkData>(
+                        *blockData, N, h, gateEdges[0], gateEdges[1], gateEdges[2], gateEdges[3]);
+                }
                 for (int si = 0; si < subCount; ++si) {
                     SubChunk slab{};
                     slab.yBase = si * static_cast<int>(SUBCHUNK_H);
                     for (int gate = 2; gate <= 5; ++gate) {
                         if (!(mask & (static_cast<uint8_t>(1) << gate))) continue;
 
-                        constexpr int gateStripDir[6] = {-1, -1, 2, 3, 0, 1};
-                        int sdir = gateStripDir[gate];
-                        int nbx = gx;
-                        int nbz = gz;
-                        if (sdir == 0) nbx += 1;
-                        else if (sdir == 1) nbx -= 1;
-                        else if (sdir == 2) nbz += 1;
-                        else nbz -= 1;
-
-                        std::vector<const Block*> strip;
-                        const std::vector<const Block*>* pStrip = nullptr;
-                        {
-                            std::lock_guard<std::mutex> lock(cacheMutex_);
-                            auto it = blockCache_.find(makeChunkKey(nbx, nbz));
-                            if (it != blockCache_.end() && it->second) {
-                                strip = extractEdgeStrip(*it->second, N, h, sdir);
-                                pStrip = &strip;
-                            }
-                        }
-
-                        const std::vector<const Block*>* edges[4] = {};
-                        edges[sdir] = pStrip;
-                        if (blockData) {
-                            ChunkMesher::emitGateFaces(slab, *blockData, N, h, slab.yBase, gate,
-                                                       edges[0], edges[1], edges[2], edges[3]);
+                        if (meshData) {
+                            ChunkMesher::emitGateFaces(slab, *meshData, slab.yBase, gate);
                         }
                     }
                     slab.indexCount = static_cast<uint32_t>(slab.indices.size());
@@ -796,7 +807,6 @@ namespace kc::engine {
                 if (it == blockCache_.end() || !it->second) continue;   // unloaded before meshing — drop
                 blockData = it->second;
             }
-
             std::vector<const Block*> strip[4];
             const std::vector<const Block*>* edges[4] = {};
             {
@@ -811,15 +821,19 @@ namespace kc::engine {
                     }
                 }
             }
-
             auto tempChunk = std::make_unique<Chunk>(glm::ivec2(gx, gz), N, 1.0f, h);
             tempChunk->setBlockData(blockData, N, h);   // shares the cache grid, no copy
-            if (tempChunk->getBlockGrid()) {
+
+            if (auto grid = tempChunk->getBlockGrid()) {
+                std::unique_ptr<MeshChunkData> meshData;
                 for (size_t i = 0; i < tempChunk->getSubChunks().size(); ++i) {
                     if (!tempChunk->isSubChunkOccupied(i)) continue;
                     auto& sub = tempChunk->getSubChunks()[i];
-                    ChunkMesher::generateSubChunk(sub, *tempChunk->getBlockGrid(), N, h, sub.yBase,
-                                                  edges[0], edges[1], edges[2], edges[3]);
+                    if (!meshData) {
+                        meshData = std::make_unique<MeshChunkData>(
+                            *grid, N, h, edges[0], edges[1], edges[2], edges[3]);
+                    }
+                    ChunkMesher::generateSubChunk(sub, *meshData, sub.yBase);
                 }
             }
 
@@ -859,7 +873,6 @@ namespace kc::engine {
             const int gx = task.first;
             const int gz = task.second;
             const uint64_t key = makeChunkKey(gx, gz);
-
             // TODO: Using IO Sequentially isn't a great idea
             auto blockIds = IO::Get().getBuiltinTemplates().getRegionTemplate().load(gx, gz);
             BlockGridPtr grid;

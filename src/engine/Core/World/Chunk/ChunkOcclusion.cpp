@@ -22,17 +22,17 @@ namespace kc::engine {
         if (i.v1 < src.v1) out.push_back({i.u0, i.v1, i.u1, src.v1});
     }
 
-    std::vector<FaceRect> subtractRects(const FaceRect& src, const std::vector<FaceRect>& occluders) {
-        std::vector<FaceRect> cur;
-        if (src.valid()) cur.push_back(src);
+    void subtractRects(const FaceRect& src, const std::vector<FaceRect>& occluders,
+                       std::vector<FaceRect>& result, std::vector<FaceRect>& scratch) {
+        result.clear();
+        scratch.clear();
+        if (src.valid()) result.push_back(src);
         for (const auto& occ : occluders) {
-            if (cur.empty()) break;
-            std::vector<FaceRect> next;
-            next.reserve(cur.size() + 4);
-            for (const auto& r : cur) subtractOneRect(r, occ, next);
-            cur.swap(next);
+            if (result.empty()) break;
+            scratch.clear();
+            for (const auto& r : result) subtractOneRect(r, occ, scratch);
+            result.swap(scratch);
         }
-        return cur;
     }
 
     FaceRect elementFaceRect(const Element& el, FaceDir dir) {
@@ -54,14 +54,16 @@ namespace kc::engine {
         return false;
     }
 
-    std::vector<FaceRect> collectNeighborOccluders(const MeshContext& ctx, const Block* neighbor, FaceDir incomingDir) {
-        std::vector<FaceRect> out;
-        if (!neighbor) return out;
-        if (ctx.info.isFullCube(neighbor)) {
-            if (!ctx.info.isTransparent(neighbor)) out.push_back({0, 0, 16, 16});
-            return out;
+    void collectNeighborOccluders(const MeshBlockCell& neighbor, FaceDir incomingDir,
+                                  std::vector<FaceRect>& out) {
+        out.clear();
+        const Block* block = neighbor.block();
+        if (!block) return;
+        if (neighbor.isFullCube()) {
+            if (!neighbor.isTransparent()) out.push_back({0, 0, 16, 16});
+            return;
         }
-        if (neighbor->isTransparent()) return out;
+        if (neighbor.isTransparent()) return;
 
         // Opposite face on the neighbor that touches us.
         FaceDir opp = incomingDir;
@@ -74,7 +76,7 @@ namespace kc::engine {
             case FaceDir::NegZ: opp = FaceDir::PosZ; break;
         }
 
-        for (const auto& el : neighbor->getModel().getElements()) {
+        for (const auto& el : block->getModel().getElements()) {
             bool onBoundary = false;
             switch (opp) {
                 case FaceDir::PosX: onBoundary = (el.to.x == 16); break;
@@ -88,15 +90,15 @@ namespace kc::engine {
             if (!elementHasFace(el, opp)) continue;
             out.push_back(elementFaceRect(el, opp));
         }
-        return out;
     }
 
-    std::vector<FaceRect> collectSameBlockOccluders(const Element& el, const Quad& q, const BlockModel& model) {
-        std::vector<FaceRect> occluders;
+    void collectSameBlockOccluders(const Element& el, const Quad& q, const BlockModel& model,
+                                   std::vector<FaceRect>& occluders) {
+        occluders.clear();
+        const glm::ivec3 a = glm::min(el.from, el.to);
+        const glm::ivec3 b = glm::max(el.from, el.to);
         for (const auto& other : model.getElements()) {
             if (&other == &el) continue;
-            glm::ivec3 a = glm::min(el.from, el.to);
-            glm::ivec3 b = glm::max(el.from, el.to);
             glm::ivec3 oa = glm::min(other.from, other.to);
             glm::ivec3 ob = glm::max(other.from, other.to);
             bool touches = false;
@@ -113,7 +115,6 @@ namespace kc::engine {
                 occluders.push_back(elementFaceRect(other, opp));
             }
         }
-        return occluders;
     }
 
     void getFaceAxes(FaceDir dir, glm::ivec3& base, glm::ivec3& duAxis, glm::ivec3& dvAxis,

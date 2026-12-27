@@ -7,17 +7,14 @@
 
 namespace kc::engine {
 
+    struct MeshChunkData;
+
     class ChunkMesher {
     public:
         static void generateSubChunk(
             SubChunk& subChunk,
-            const BlockGrid& blockGrid,
-            int N, int height,
-            int yBase,
-            const std::vector<const Block*>* edgePosX = nullptr,
-            const std::vector<const Block*>* edgeNegX = nullptr,
-            const std::vector<const Block*>* edgePosZ = nullptr,
-            const std::vector<const Block*>* edgeNegZ = nullptr);
+            const MeshChunkData& meshData,
+            int yBase);
 
         // Emits ONLY the faces of subChunk pointing in the given gate direction
         // (2=PosZ, 3=NegZ, 4=PosX, 5=NegX). Used for border re-culling: when a
@@ -26,14 +23,9 @@ namespace kc::engine {
         // of rebuilding all 25 sub-chunks. Appends to subChunk.vertices/indices.
         static void emitGateFaces(
             SubChunk& subChunk,
-            const BlockGrid& blockGrid,
-            int N, int height,
+            const MeshChunkData& meshData,
             int yBase,
-            int gate,
-            const std::vector<const Block*>* edgePosX = nullptr,
-            const std::vector<const Block*>* edgeNegX = nullptr,
-            const std::vector<const Block*>* edgePosZ = nullptr,
-            const std::vector<const Block*>* edgeNegZ = nullptr);
+            int gate);
     };
 
 } // namespace kc::engine

@@ -90,11 +90,15 @@ namespace {
     void ChunkMeshEmitter::elementQuadClipped(SubChunk& subChunk, bool isTransparent,
                                               const glm::vec3& blockLocal, const Element& el, const Quad& q,
                                               const BlockModel& model, uint32_t textureBaseOffset,
-                                              const std::vector<FaceRect>& occluders) {
+                                              const std::vector<FaceRect>& occluders,
+                                              std::vector<FaceRect>& visibleScratch,
+                                              std::vector<FaceRect>& subtractScratch) {
         FaceRect full = elementFaceRect(el, q.face);
         if (!full.valid()) return;
-        std::vector<FaceRect> visible = occluders.empty() ? std::vector<FaceRect>{full} : subtractRects(full, occluders);
-        if (visible.empty()) return;
+        visibleScratch.clear();
+        if (occluders.empty()) visibleScratch.push_back(full);
+        else subtractRects(full, occluders, visibleScratch, subtractScratch);
+        if (visibleScratch.empty()) return;
 
         const auto& textures = model.getTextures();
         int texIdxLocal = q.tileIndex;
@@ -113,7 +117,7 @@ namespace {
         const float fullU = static_cast<float>(std::max(1, full.u1 - full.u0));
         const float fullV = static_cast<float>(std::max(1, full.v1 - full.v0));
 
-        for (const auto& r : visible) {
+        for (const auto& r : visibleScratch) {
             float t0u = (static_cast<float>(r.u0 - full.u0)) / fullU;
             float t1u = (static_cast<float>(r.u1 - full.u0)) / fullU;
             float t0v = (static_cast<float>(r.v0 - full.v0)) / fullV;

@@ -16,7 +16,9 @@ namespace kc::engine {
         static void elementQuadClipped(SubChunk& subChunk, bool isTransparent,
                                        const glm::vec3& blockLocal, const Element& el, const Quad& q,
                                        const BlockModel& model, uint32_t textureBaseOffset,
-                                       const std::vector<FaceRect>& occluders);
+                                       const std::vector<FaceRect>& occluders,
+                                       std::vector<FaceRect>& visibleScratch,
+                                       std::vector<FaceRect>& subtractScratch);
     };
 
 } // namespace kc::engine

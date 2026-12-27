@@ -24,17 +24,12 @@ namespace {
 
     void ChunkMesher::generateSubChunk(
         SubChunk& subChunk,
-        const BlockGrid& blockGrid,
-        int N, int height,
-        int yBase,
-        const std::vector<const Block*>* edgePosX,
-        const std::vector<const Block*>* edgeNegX,
-        const std::vector<const Block*>* edgePosZ,
-        const std::vector<const Block*>* edgeNegZ)
+        const MeshChunkData& meshData,
+        int yBase)
     {
         clearSubChunk(subChunk);
 
-        MeshContext ctx(blockGrid, N, height, yBase, edgePosX, edgeNegX, edgePosZ, edgeNegZ);
+        MeshContext ctx(meshData, yBase);
         if (!ctx.valid()) return;
 
         // Phase 1: full-cube greedy meshing (full/full culling, full/non-full deferred).
@@ -49,18 +44,13 @@ namespace {
 
     void ChunkMesher::emitGateFaces(
         SubChunk& subChunk,
-        const BlockGrid& blockGrid,
-        int N, int height,
+        const MeshChunkData& meshData,
         int yBase,
-        int gate,
-        const std::vector<const Block*>* edgePosX,
-        const std::vector<const Block*>* edgeNegX,
-        const std::vector<const Block*>* edgePosZ,
-        const std::vector<const Block*>* edgeNegZ)
+        int gate)
     {
         if (gate < 2 || gate > 5) return;
 
-        MeshContext ctx(blockGrid, N, height, yBase, edgePosX, edgeNegX, edgePosZ, edgeNegZ);
+        MeshContext ctx(meshData, yBase);
         if (!ctx.valid()) return;
 
         GreedyMesher::meshFullCubes(ctx, subChunk, gate);

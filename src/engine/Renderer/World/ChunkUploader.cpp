@@ -257,4 +257,5 @@ namespace kc::engine {
 
         ++frameCount_;
     }
+
 }

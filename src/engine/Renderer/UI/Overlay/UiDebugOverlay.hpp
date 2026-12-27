@@ -5,7 +5,6 @@
 #include "engine/Renderer/UI/Elements/UiTextBlock.hpp"
 #include "engine/Renderer/UI/Elements/UiGroup.hpp"
 #include "engine/Util/TimeUtil.hpp"
-#include "engine/Core/Observability/Metrics/MetricsTypes.hpp"
 
 #include <cmath>
 

@@ -43,7 +43,6 @@ namespace kc::engine {
         void flushPendingCleanup();
         void processCompletedChunks();
         void processGateRemeshResults();
-
         std::vector<Chunk*> getLoadedChunks() const;
 
         int getChunkSize() const { return chunkSize_; }

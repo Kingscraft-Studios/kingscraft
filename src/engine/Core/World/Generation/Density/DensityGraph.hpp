@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -28,57 +29,89 @@ namespace kc::engine {
     class DensityGraph {
     public:
 
-        // Per-sample memoisation. The Homelands graph is a DAG in which the same
+        // Memoisation state. The Homelands graph is a DAG in which the same
         // spline/noise sub-expression is reachable by many paths from the root,
-        // so a plain recursive walk re-evaluates it exponentially often (measurably
-        // ~58us per density sample, ~5.7s per 16x16x384 chunk). Vanilla has the
-        // same DAG and the same fix: DensityGraph.sampleWithCache keeps a
-        // float-per-node scratch array valid for one (x,y,z) sample.
+        // so a plain recursive walk re-evaluates it exponentially often. Two
+        // coordinate-keyed caches are kept because the graph mixes two node kinds:
         //
-        // The cache is thread_local and sized to nodes_.size(), because several
-        // chunk threads may evaluate the same graph concurrently.
-        // Memoisation state. Two caches are kept because the Homelands graph
-        // mixes two very different kinds of node:
+        //  * "pure 2D" nodes (climate noises, shift noises, splines, and the
+        //    findTopSurface scan) ignore y. They depend only on (x, z), so they
+        //    are cached per column across the whole chunk -- including the corner
+        //    columns of interpolated cells, which neighbouring columns share.
+        //  * everything else is keyed on the full (x, y, z) sample point, so
+        //    corners shared between adjacent 8-block cells and neighbouring chunk
+        //    columns are evaluated once instead of once per probe.
         //
-        //  * "pure 2D" nodes (climate noises, shift noises, and every spline
-        //    built from them) do not read y at all. Their value depends only on
-        //    (x, z), so keying them on x,y,z would recompute the whole spline
-        //    tree for every one of the 384 y values in a column. Keying them on
-        //    (x, z) makes them evaluate once per column instead.
-        //  * everything else is keyed on the full (x, y, z) sample point.
-        //
-        // The coordinate check is what makes the whole thing correct:
-        // interpolated() deliberately samples its inner function at four
-        // different columns, so any coordinate change retires that cache.
-        //
-        // Vanilla has the same DAG and the same problem, and solves it the same
-        // way in DensityGraph.sampleWithCache (a float-per-node scratch array
-        // valid for one sample). Without this a chunk costs ~5.7s.
-        // The eight corner samples of a single interpolated() cell. Cached per
-        // cell so the eight samples that share a cell evaluate the expensive
-        // inner function once, not eight times.
-        struct Cell {
-            int x = 0, y = 0, z = 0;
-            float v[8] = {};
-            bool valid = false;
-        };
-
+        // Each slot stores the values of every node evaluated at that coordinate
+        // plus a bitmask of which nodes are filled, so child evals at the same
+        // coordinate are a single array index. The tables are only flushed
+        // between top-level eval() calls (never during recursion) by bumping an
+        // epoch. This is pure memoisation: every cached value is the exact float
+        // the graph computed for that coordinate, so terrain is bit-identical.
         struct SampleCache {
-            // The cache is a function-local thread_local, i.e. one per thread for
-            // the whole process, so it outlives any individual graph. Two graphs
-            // (e.g. two HomelandsNoise built with different seeds) can hold the
-            // same node count and be sampled at the same coordinates, and the
-            // coordinate/epoch check alone would then happily return the *other*
-            // graph's values. `owner` is each graph's address, so a mismatch
-            // invalidates everything.
+            // One slot per coordinate holds the values of ALL nodes evaluated at
+            // that coordinate, plus a bitmask of which nodes are filled. Sizes
+            // cover a whole 16x16 chunk (~285 (x,z) columns, ~1500 (x,y,z)
+            // corner/probe points) with headroom, so a chunk never evicts
+            // mid-generation. Both tables are fixed-size, no heap work on the
+            // hot path; arrays are sized once per graph.
+            static constexpr size_t CAP2 = 2048;
+            static constexpr size_t CAP3 = 16384;
+            static constexpr size_t MASK2 = CAP2 - 1;
+            static constexpr size_t MASK3 = CAP3 - 1;
+
+            struct Entry2 {
+                int x = 0, z = 0;
+                uint32_t epoch = 0;
+            };
+            struct Entry3 {
+                int x = 0, y = 0, z = 0;
+                uint32_t epoch = 0;
+            };
+
+            // thread_local, so it outlives individual graphs. `owner` is the
+            // graph's address: a mismatch (e.g. a reseed with a new seed)
+            // invalidates every cached value even if node counts match.
             const void* owner = nullptr;
-            std::vector<float> values2d, values3d;
-            std::vector<uint32_t> stamps2d, stamps3d;
-            uint32_t epoch2d = 0, epoch3d = 0; // 0 == "no sample in progress"
-            int x2 = 0, z2 = 0;
-            int x3 = 0, y3 = 0, z3 = 0;
-            // CacheAllInCell: the 8 corners of one interpolated() cell.
-            std::vector<Cell> cells;
+            int depth = 0; // guards against flushing during nested evaluation
+            size_t nodes = 0, words = 0;
+            uint32_t epoch2 = 1, epoch3 = 1;
+            size_t count2 = 0, count3 = 0;
+            size_t last2 = SIZE_MAX, last3 = SIZE_MAX;
+            std::vector<Entry2> entries2;
+            std::vector<Entry3> entries3;
+            // Uninitialised: epoch checks guard validity and each slot's bitmask
+            // is cleared when the slot is claimed, so no zero-fill is needed.
+            std::unique_ptr<float[]> values2, values3;
+            std::unique_ptr<uint64_t[]> bits2, bits3;
+
+            void bind(const void* graph, size_t nodeCount) {
+                owner = graph;
+                if (nodes != nodeCount) {
+                    nodes = nodeCount;
+                    words = (nodeCount + 63) / 64;
+                    entries2.assign(CAP2, {});
+                    entries3.assign(CAP3, {});
+                    values2 = std::make_unique<float[]>(CAP2 * nodeCount);
+                    values3 = std::make_unique<float[]>(CAP3 * nodeCount);
+                    bits2 = std::make_unique<uint64_t[]>(CAP2 * words);
+                    bits3 = std::make_unique<uint64_t[]>(CAP3 * words);
+                }
+                flush();
+            }
+
+            void flush() {
+                if (++epoch2 == 0) {
+                    for (auto& e : entries2) e.epoch = 0;
+                    epoch2 = 1;
+                }
+                if (++epoch3 == 0) {
+                    for (auto& e : entries3) e.epoch = 0;
+                    epoch3 = 1;
+                }
+                count2 = count3 = 0;
+                last2 = last3 = SIZE_MAX;
+            }
         };
 
         enum class Kind {
@@ -311,10 +344,7 @@ namespace kc::engine {
         // previous graph. Cheap: a single pointer compare in the steady state.
         SampleCache& claimCache() const {
             SampleCache& c = sampleCache();
-            if (c.owner != this) {
-                c = SampleCache{};
-                c.owner = this;
-            }
+            if (c.owner != this) c.bind(this, nodes_.size());
             return c;
         }
         const std::vector<Node>& nodes() const { return nodes_; }
@@ -338,48 +368,101 @@ namespace kc::engine {
             return static_cast<double>(coordinate) * scale + shift;
         }
 
+        static uint64_t mix64(uint64_t h) {
+            h ^= h >> 33;
+            h *= 0xff51afd7ed558ccdULL;
+            h ^= h >> 33;
+            h *= 0xc4ceb9fe1a85ec53ULL;
+            h ^= h >> 33;
+            return h;
+        }
+        static size_t hash2(int x, int z) {
+            const uint64_t h = static_cast<uint64_t>(static_cast<uint32_t>(x)) * 0xbf58476d1ce4e5b9ULL ^
+                               static_cast<uint64_t>(static_cast<uint32_t>(z)) * 0x94d049bb133111ebULL;
+            return static_cast<size_t>(mix64(h)) & SampleCache::MASK2;
+        }
+        static size_t hash3(int x, int y, int z) {
+            const uint64_t h = static_cast<uint64_t>(static_cast<uint32_t>(x)) * 0xbf58476d1ce4e5b9ULL ^
+                               static_cast<uint64_t>(static_cast<uint32_t>(y)) * 0x94d049bb133111ebULL ^
+                               static_cast<uint64_t>(static_cast<uint32_t>(z)) * 0xd6e8feb86659fd93ULL;
+            return static_cast<size_t>(mix64(h)) & SampleCache::MASK3;
+        }
+
         float eval(int index, int x, int y, int z) const {
             SampleCache& c = claimCache();
-            const std::size_t i = static_cast<std::size_t>(index);
-            const bool p2 = isPure2D(static_cast<int>(i));
+            // Flush only between top-level calls, never while a parent eval is
+            // in flight on the stack. Epoch bump is O(1) and never invalidates
+            // an active value.
+            if (c.depth == 0 && (c.count2 > SampleCache::CAP2 * 3 / 4 ||
+                                 c.count3 > SampleCache::CAP3 * 3 / 4)) {
+                c.flush();
+            }
+            ++c.depth;
+            const float r = evalCached(index, x, y, z, c);
+            --c.depth;
+            return r;
+        }
 
-            if (p2) {
-                if (c.epoch2d == 0 || c.x2 != x || c.z2 != z) {
-                    if (c.stamps2d.size() != nodes_.size()) {
-                        c.stamps2d.assign(nodes_.size(), 0);
-                        c.values2d.resize(nodes_.size());
+        float evalCached(int index, int x, int y, int z, SampleCache& c) const {
+            const size_t i = static_cast<size_t>(index);
+            const uint64_t bit = uint64_t{1} << (i & 63);
+            const size_t word = i >> 6;
+
+            if (isPure2D(index)) {
+                size_t slot = c.last2;
+                if (slot == SIZE_MAX || c.entries2[slot].epoch != c.epoch2 ||
+                    c.entries2[slot].x != x || c.entries2[slot].z != z) {
+                    slot = hash2(x, z);
+                    for (;;) {
+                        SampleCache::Entry2& e = c.entries2[slot];
+                        if (e.epoch != c.epoch2) {
+                            e.x = x;
+                            e.z = z;
+                            e.epoch = c.epoch2;
+                            uint64_t* slotBits = &c.bits2[slot * c.words];
+                            for (size_t w = 0; w < c.words; ++w) slotBits[w] = 0;
+                            ++c.count2;
+                            break;
+                        }
+                        if (e.x == x && e.z == z) break;
+                        slot = (slot + 1) & SampleCache::MASK2;
                     }
-                    if (++c.epoch2d == 0) {
-                        std::fill(c.stamps2d.begin(), c.stamps2d.end(), 0u);
-                        c.epoch2d = 1;
-                    }
-                    c.x2 = x;
-                    c.z2 = z;
+                    c.last2 = slot;
                 }
-                if (c.stamps2d[i] == c.epoch2d) return c.values2d[i];
+                uint64_t* bits = &c.bits2[slot * c.words];
+                if (bits[word] & bit) return c.values2[slot * c.nodes + i];
                 const float r = evalUncached(index, x, y, z);
-                c.stamps2d[i] = c.epoch2d;
-                c.values2d[i] = r;
+                bits[word] |= bit;
+                c.values2[slot * c.nodes + i] = r;
                 return r;
             }
 
-            if (c.epoch3d == 0 || c.x3 != x || c.y3 != y || c.z3 != z) {
-                if (c.stamps3d.size() != nodes_.size()) {
-                    c.stamps3d.assign(nodes_.size(), 0);
-                    c.values3d.resize(nodes_.size());
+            size_t slot = c.last3;
+            if (slot == SIZE_MAX || c.entries3[slot].epoch != c.epoch3 ||
+                c.entries3[slot].x != x || c.entries3[slot].y != y || c.entries3[slot].z != z) {
+                slot = hash3(x, y, z);
+                for (;;) {
+                    SampleCache::Entry3& e = c.entries3[slot];
+                    if (e.epoch != c.epoch3) {
+                        e.x = x;
+                        e.y = y;
+                        e.z = z;
+                        e.epoch = c.epoch3;
+                        uint64_t* slotBits = &c.bits3[slot * c.words];
+                        for (size_t w = 0; w < c.words; ++w) slotBits[w] = 0;
+                        ++c.count3;
+                        break;
+                    }
+                    if (e.x == x && e.y == y && e.z == z) break;
+                    slot = (slot + 1) & SampleCache::MASK3;
                 }
-                if (++c.epoch3d == 0) {
-                    std::fill(c.stamps3d.begin(), c.stamps3d.end(), 0u);
-                    c.epoch3d = 1;
-                }
-                c.x3 = x;
-                c.y3 = y;
-                c.z3 = z;
+                c.last3 = slot;
             }
-            if (c.stamps3d[i] == c.epoch3d) return c.values3d[i];
+            uint64_t* bits = &c.bits3[slot * c.words];
+            if (bits[word] & bit) return c.values3[slot * c.nodes + i];
             const float r = evalUncached(index, x, y, z);
-            c.stamps3d[i] = c.epoch3d;
-            c.values3d[i] = r;
+            bits[word] |= bit;
+            c.values3[slot * c.nodes + i] = r;
             return r;
         }
 
@@ -429,6 +512,11 @@ namespace kc::engine {
                             // treated as y-independent and returns a stale value for
                             // every y in the column.
                             pure = splineIsPure2D(splines()[static_cast<std::size_t>(n.spline)]);
+                            break;
+                        case Kind::FindTopSurface:
+                            // Scans downward at fixed probe Ys derived from n.b
+                            // (upperBound), so the result depends only on (x, z).
+                            pure = (n.b < 0 || pure2d_[static_cast<std::size_t>(n.b)] != 0);
                             break;
                         default:
                             // Noise3d, Blended and Interpolated read y explicitly.
@@ -603,37 +691,30 @@ namespace kc::engine {
             const int minCellY = floorDiv(y, cellY);
             const int minCellZ = floorDiv(z, cellXz);
 
-            SampleCache& c = claimCache();
-            if (c.cells.size() != nodes_.size()) c.cells.resize(nodes_.size());
-            Cell& cell = c.cells[static_cast<std::size_t>(index)];
-
-            if (!cell.valid || cell.x != minCellX || cell.y != minCellY || cell.z != minCellZ) {
-                const int x0 = minCellX * cellXz;
-                const int y0 = minCellY * cellY;
-                const int z0 = minCellZ * cellXz;
-                cell.v[0] = eval(n.a, x0,           y0,           z0);
-                cell.v[1] = eval(n.a, x0 + cellXz,  y0,           z0);
-                cell.v[2] = eval(n.a, x0,           y0 + cellY,   z0);
-                cell.v[3] = eval(n.a, x0 + cellXz,  y0 + cellY,   z0);
-                cell.v[4] = eval(n.a, x0,           y0,           z0 + cellXz);
-                cell.v[5] = eval(n.a, x0 + cellXz,  y0,           z0 + cellXz);
-                cell.v[6] = eval(n.a, x0,           y0 + cellY,   z0 + cellXz);
-                cell.v[7] = eval(n.a, x0 + cellXz,  y0 + cellY,   z0 + cellXz);
-                cell.x = minCellX;
-                cell.y = minCellY;
-                cell.z = minCellZ;
-                cell.valid = true;
-            }
+            const int x0 = minCellX * cellXz;
+            const int y0 = minCellY * cellY;
+            const int z0 = minCellZ * cellXz;
+            // Every corner goes through the coordinate-keyed cache, so corners
+            // are shared across adjacent cells, neighbouring columns and
+            // successive probes -- not just the single last cell of one node.
+            const float v0 = eval(n.a, x0,           y0,           z0);
+            const float v1 = eval(n.a, x0 + cellXz,  y0,           z0);
+            const float v2 = eval(n.a, x0,           y0 + cellY,   z0);
+            const float v3 = eval(n.a, x0 + cellXz,  y0 + cellY,   z0);
+            const float v4 = eval(n.a, x0,           y0,           z0 + cellXz);
+            const float v5 = eval(n.a, x0 + cellXz,  y0,           z0 + cellXz);
+            const float v6 = eval(n.a, x0,           y0 + cellY,   z0 + cellXz);
+            const float v7 = eval(n.a, x0 + cellXz,  y0 + cellY,   z0 + cellXz);
 
             // InterpolatedFunction precomputes 1.0F / cellSize and multiplies.
             const float invXz = 1.0f / static_cast<float>(cellXz);
             const float invY = 1.0f / static_cast<float>(cellY);
-            const float alphaX = static_cast<float>(x - minCellX * cellXz) * invXz;
-            const float alphaY = static_cast<float>(y - minCellY * cellY) * invY;
-            const float alphaZ = static_cast<float>(z - minCellZ * cellXz) * invXz;
+            const float alphaX = static_cast<float>(x - x0) * invXz;
+            const float alphaY = static_cast<float>(y - y0) * invY;
+            const float alphaZ = static_cast<float>(z - z0) * invXz;
 
-            return lerp(alphaZ, lerp2(alphaX, alphaY, cell.v[0], cell.v[1], cell.v[2], cell.v[3]),
-                        lerp2(alphaX, alphaY, cell.v[4], cell.v[5], cell.v[6], cell.v[7]));
+            return lerp(alphaZ, lerp2(alphaX, alphaY, v0, v1, v2, v3),
+                        lerp2(alphaX, alphaY, v4, v5, v6, v7));
         }
 
         // Scans downward from the rounded-down upper bound in cellHeight steps for the
