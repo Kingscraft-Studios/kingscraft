@@ -17,6 +17,7 @@
 #include <mutex>
 #include <shared_mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kc::engine {
@@ -42,11 +43,10 @@ namespace kc::engine {
     //     aquifer. Caves and the real Aquifer (lava below y -54/drowned caves) are
     //     deferred.
     //
-    // Rivers are the one place terrain and water are both shaped here: a column
-    // inside a river corridor is carved down towards a floor just below sea
-    // level (HomelandsNoise::carveRiverTop), and then rule 2 fills it. Nothing
-    // about the fill changes -- which is why a river and the ocean it runs into
-    // always share a waterline.
+    // Rivers are part of the density field: folded ridges lower the terrain
+    // through the same spline that forms the coast and ocean floor. Water is
+    // still one global fill below sea level, so channels join oceans without a
+    // separate water height or a post-density trench.
     //
     // Surface blocks follow material_rule/overworld.json, restricted to the
     // biomes this project ships. See the .cpp comments for the rule names.
@@ -54,9 +54,14 @@ namespace kc::engine {
     public:
         DefaultTerrainGenerator() = default;
 
+        static std::pair<int, int> waterFillRange(int topLocal, int seaLocal, int height) {
+            return {std::max(0, topLocal + 1), std::clamp(seaLocal, 0, height)};
+        }
+
         void initialize(const WorldMetadata& metadata) override {
-            // Terrain shape, sea level and solid threshold stay code constants;
-            // only the seed is world-specific.
+            // Start from the default terrain settings (including sea level 63)
+            // and take the world-specific seed from metadata. applySettings()
+            // can override the exposed shape and water-level settings later.
             TerrainGenSettings settings;
             settings.seed = metadata.seed;
 
@@ -86,9 +91,8 @@ namespace kc::engine {
         // climate-only answer. Costs one density scan (~10-20 samples), the same
         // one generateBlocks() already does per column.
         //
-        // This is the CARVED height -- what the world actually has -- so a
-        // river's answer is its bed, not the hillside the density graph drew
-        // before the channel was cut into it.
+        // This includes optional lake shaping; rivers are already represented in
+        // the density graph's surface.
         int getSurfaceY(int worldX, int worldZ) const {
             std::shared_lock<std::shared_mutex> lock(mutex_);
             const int topLimit = HomelandsNoise::height - 1;
@@ -107,8 +111,7 @@ namespace kc::engine {
             const int sea = seaWorldY();
             if (local < 0) {
                 // Open water with no solid cell anywhere in the column: no height
-                // to offer, so biomeFor falls back to the climate-only answer,
-                // exactly as it did before rivers existed.
+                // to offer, so biomeFor uses the climate-only answer.
                 return biomes_->biomeFor(biomes_->climateAt(worldX, worldZ),
                                          unknownSurfaceY, unknownSurfaceY, sea);
             }
@@ -116,7 +119,7 @@ namespace kc::engine {
             const int seaLocal = sea - HomelandsNoise::minY;
             const int carved = noise_->carveWaterTop(worldX, worldZ, local, seaLocal);
             const int surfaceY = carved + HomelandsNoise::minY;
-            const bool lakeWater = carved < seaLocal && noise_->lakeMask(worldX, worldZ) > 0.0f;
+            const bool lakeWater = noise_->isCarvedLakeWater(local, carved, seaLocal);
             return biomes_->biomeFor(biomes_->climateAt(worldX, worldZ, naturalY), naturalY,
                                      surfaceY, sea, lakeWater);
         }
@@ -201,40 +204,23 @@ namespace kc::engine {
                 for (int z = 0; z < chunkSize; ++z) {
                     const int wz = gridZ * chunkSize + z;
 
-                    // Two tops per column, and everything downstream has to know
-                    // which one it wants:
+                    // The density graph already includes the river valley. Keep
+                    // the natural top separate from the optional lake carve:
                     //
-                    //   naturalTop  what the density graph drew. Only biome
-                    //               selection sees it, and only for the OCEAN
-                    //               test ("is the ground itself below sea").
-                    //   top         what the column is BUILT at after the river
-                    //               carve. The surface material, the stone
-                    //               filler and the water fill all see this one.
+                    //   naturalTop  what the density graph drew, including the
+                    //               shared folded-ridge river and ocean shapes.
+                    //   top         what the column is BUILT at after optional
+                    //               lake shaping. Surface materials and fill use it.
                     //
-                    // Both come from carveRiverTop(), which is also what
-                    // getSurfaceY/getBiomeAt/spawnSurfaceY call, so a query
-                    // made before generation and the chunk that generation
-                    // produces cannot disagree about a column.
                     const int naturalTop = columnTop(wx, wz, topLimit, solid);
                     const int top = noise_->carveWaterTop(wx, wz, naturalTop, seaLocal);
                     if (top >= 0) {
                         const float surfaceNoise = noise_->sampleSurfaceNoise(wx, wz);
-                        // Biome selection needs the height we just measured: it is
-                        // what decides "mountains", and "below sea level" is what
-                        // decides "ocean". Passing unknownSurfaceY here would
-                        // quietly fall back to the climate-only answer and
-                        // reintroduce the mislabelling this fixes.
-                        //
-                        // Natural for the ocean test, carved for the river test --
-                        // see ClimateBiomeProvider::biomeFor. Passing only `top`
-                        // would name every river ocean; passing only naturalTop
-                        // would let the land biome underneath paint a carved
-                        // riverbed.
                         const int surfaceY = top + HomelandsNoise::minY;
                         const int naturalY = naturalTop + HomelandsNoise::minY;
                         const kc::engine::Climate climate = biomes_->climateAt(wx, wz, naturalY);
                         const bool lakeWater =
-                            top < seaLocal && noise_->lakeMask(wx, wz) > 0.0f;
+                            noise_->isCarvedLakeWater(naturalTop, top, seaLocal);
                         const auto biomeKey =
                             biomes_->biomeFor(climate, naturalY, surfaceY, sea, lakeWater);
                         if (const Biome* biome = resolveBiome(biomeKey)) {
@@ -244,45 +230,23 @@ namespace kc::engine {
                         }
                     }
 
-                    // Aquifer fill: air BELOW sea level is water, so the topmost
-                    // water block is sea - 1 and the water surface plane is sea
-                    // itself (vanilla: air at Y62 and below floods). This is also
-                    // what fills a carved river -- the carve only digs the trench,
-                    // the fill is the same unconditional sub-sea-level table the
-                    // ocean gets, so a river surface cannot end up at a different
-                    // Y from the sea it eventually runs into. It runs from the
-                    // CARVED top, which is the whole reason the carve happens
-                    // above this line.
-                    // Aquifer: only WET columns get water. A column is wet when
-                    // the carve acted (river or lake), when its ground really is
-                    // deep enough below sea to be ocean, or when it lies inside
-                    // a lake footprint (so a natural dip in the shallows still
-                    // joins the pond). A bare one-block dip in the near-sea
-                    // inland floor is none of those and stays dry -- which is
-                    // what stops every dither across the waterline from becoming
-                    // a puddle. The depth test shares oceanMinDepth with the
-                    // ocean label, so fill and label cannot disagree.
-                    const bool carvedActed = top < naturalTop;
-                    const bool deepEnough =
-                        (seaLocal - naturalTop) >= HomelandsNoise::oceanMinDepth;
-                    const bool inLake = noise_->lakeMask(wx, wz) > 0.0f;
-                    if (carvedActed || deepEnough || inLake) {
-                        for (int y = std::max(0, top + 1); y < seaLocal && y < height; ++y) {
-                            blocks[(static_cast<size_t>(y) * chunkSize + z) * chunkSize + x] = waterId;
-                        }
+                    // Every empty voxel below the global sea plane is water.
+                    // This is the same fill for rivers, lakes, and oceans; the
+                    // top water block is sea - 1, so the visible plane is sea.
+                    const auto [waterBegin, waterEnd] = waterFillRange(top, seaLocal, height);
+                    for (int y = waterBegin; y < waterEnd; ++y) {
+                        blocks[(static_cast<size_t>(y) * chunkSize + z) * chunkSize + x] = waterId;
                     }
                 }
             }
             return blocks;
         }
 
-        // World Y of the carved surface (top solid block) at a column, or a
+        // World Y of the top solid block at a column, or a
         // value below the world when the column is open water all the way down.
         //
-        // Carved: a river's bed is what stands here, not the hillside the
-        // density graph drew before the channel was cut in. SpawnFinder owns
-        // the search policy; this exposes only the terrain answer so the noise
-        // graph and settings stay private.
+        // Rivers already shape the density field; optional lake shaping is
+        // reflected in this result. SpawnFinder owns the search policy.
         int spawnSurfaceY(int worldX, int worldZ) const override {
             std::shared_lock<std::shared_mutex> lock(mutex_);
             const int topLimit = HomelandsNoise::height - 1;
@@ -378,11 +342,10 @@ namespace kc::engine {
             return lo;
         }
 
-        // Visual surface decisions moved to Biome::postGenerateColumn.
-        // The ocean label moved too: a submerged column is now Biome::OCEAN via
-        // ClimateBiomeProvider::biomeFor, which picks ocean on depth before any
-        // climate term is consulted, and OceanBiome::resolveSurface owns the
-        // seabed material.
+        // Visual surface decisions moved to Biome::postGenerateColumn. Water
+        // biome identity and its surface material also resolve there through the
+        // shared climate classifier: submerged continental coasts use ocean,
+        // while enclosed lakes and wet ridge channels use river.
         //
         // What stays here is the water *fill* above, because it is a density
         // property rather than a surface one. It deliberately does not consult

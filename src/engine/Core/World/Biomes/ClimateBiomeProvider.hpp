@@ -21,16 +21,9 @@ namespace kc::engine {
     //   forest     wet
     //   grasslands everything else
     //
-    // RIVER is the one label that is not a weight in that contest: it is the
-    // corridor around a river centreline (HomelandsNoise::sampleRiverMask), and
-    // it overrides whichever land biome won, because the ground there was carved
-    // rather than chosen. OCEAN likewise overrides on height, full stop: any
-    // column whose natural ground sits below the waterline is ocean, whether or
-    // not the river trench kept carving out under the sea. That carve still
-    // happens -- it is what smooths the junction relief -- but the sea owns the
-    // label, so a river keeps the river label only where it cut through LAND
-    // (built height below sea while the natural height stayed at or above it).
-    // See biomeFor for the exact ordering.
+    // RIVER membership comes from water cut by an enclosed lake or the same ridge
+    // field that shapes terrain. OCEAN uses the broad continentalness band, and
+    // dry columns in the coast climate slice can resolve to BEACH.
     //
     // Membership is continuous (smoothstep ramps) so callers can cross-fade, but
     // getBiome() resolves it to the argmax. That argmax is authoritative: it
@@ -54,79 +47,34 @@ namespace kc::engine {
     public:
         explicit ClimateBiomeProvider(const HomelandsNoise& noise) : noise_(noise) {}
 
-        // Climate-only resolution. Cannot return OCEAN and cannot use the height
-        // term, so it is only correct for queries that have no column to measure.
+        // Climate-only resolution. It can classify broad ocean and river bands,
+        // but cannot use the height term for mountains.
         RegistryKey<Biome> biomeFor(const kc::engine::Climate& c) const {
             return biomeFor(c, unknownSurfaceY, unknownSurfaceY, 0);
         }
 
         // Authoritative resolution.
         //
-        // `seaLevel` is only compared when the height is known; passing
-        // unknownSurfaceY for both gives the climate-only answer.
-        //
-        // TWO heights are required, and the difference between them is the whole
-        // point:
-        //
-        //   naturalSurfaceY  what the density graph produced, before the river
-        //                    carve. OCEAN is a statement about it: "underwater
-        //                    because the ground really is down there" is one no
-        //                    climate weight can express -- and it settles it
-        //                    unconditionally, carved or not (see the ordering
-        //                    below).
-        //   surfaceY         what the column was actually BUILT at, i.e. after
-        //                    HomelandsNoise::carveRiverTop. A river is carved
-        //                    down below sea level, so feeding this single number
-        //                    into a height-only rule would name every river
-        //                    ocean.
-        //
-        // Ordering:
-        //
-        //   OCEAN  natural height below sea, whether or not the carve acted.
-        //          Water belongs to the ocean: a column is underwater because the
-        //          ground really is down there, and nothing a river carved into
-        //          that ground changes it. The trench still digs for relief in the
-        //          estuary -- the carve is left untouched -- only the label flips,
-        //          so the shallow shelf around a river's mouth stays ocean instead
-        //          of trailing the river label (and its dirt/gravel bed) across a
-        //          few-block-deep sea.
-        //   RIVER  built height below sea while the natural height sits at or
-        //          above it: a column the carve ACTED on over land that now
-        //          stands under water (surface < sea <= natural). By construction
-        //          the river label -- and it guarantees the bed is the profile,
-        //          because natural >= sea sits above the carved floor, which is
-        //          what keeps the centreline depth contract in chunk_probe true:
-        //          only these columns wear the label, at any riverDepth setting.
-        //   RIVER  mask > riverBiomeMask(): the dry part of the corridor, so the
-        //          bank is called river too. Cosmetic only -- the rules above
-        //          have already caught everything that is wet.
-        //   then   the climate argmax.
         RegistryKey<Biome> biomeFor(const kc::engine::Climate& c, int naturalSurfaceY, int surfaceY,
                                     int seaLevel, bool lakeWater = false) const {
-            // A lake floor reads ocean: standing water over ground below the
-            // waterline, wanting the same clean sand the sea floor gets. Checked
-            // first because a lake is CARVED into land, so the natural-height
-            // river test below would otherwise claim it.
-            if (lakeWater) return Biomes::OCEAN;
-            // OCEAN only when the ground itself sits DEEP enough below sea.
-            // oceanMinDepth stops a terrain that dithers across the waterline
-            // from turning every one-block dip into a puddle: the shallow dips
-            // that fail this test fall through to the climate argmax and are
-            // built as dry land. The same constant gates the water fill, so the
-            // label and the water can never disagree.
-            if (naturalSurfaceY != unknownSurfaceY &&
-                naturalSurfaceY <= seaLevel - HomelandsNoise::oceanMinDepth) {
+            // Explicit inland lakes and ridge-cut channels use river identity and
+            // rules. This takes precedence over continentalness so a small pond
+            // cannot be mislabeled as ocean just because of its underlying field.
+            if (lakeWater) return Biomes::RIVER;
+
+            const int groundY = surfaceY != unknownSurfaceY ? surfaceY : naturalSurfaceY;
+            const bool submerged = groundY == unknownSurfaceY || groundY < seaLevel;
+            if (submerged && c.continentalness < oceanCoastThreshold) {
                 return Biomes::OCEAN;
             }
-            // RIVER when the carve ACTED -- it pushed a column that stood at or
-            // above sea down under it. The naturalSurfaceY guard is load-bearing
-            // now that the ocean test lets shallow natural dips through: without
-            // it, a one-block natural dip would be mislabelled river.
-            if (surfaceY != unknownSurfaceY && surfaceY < seaLevel &&
-                naturalSurfaceY != unknownSurfaceY && naturalSurfaceY >= seaLevel) {
+            if (submerged && c.continentalness >= oceanCoastThreshold && c.river > 0.0f) {
                 return Biomes::RIVER;
             }
-            if (c.river > riverBiomeMask()) return Biomes::RIVER;
+            if (!submerged && c.continentalness >= beachContinentalnessMin &&
+                c.continentalness < oceanCoastThreshold && c.erosion >= beachErosionMin &&
+                c.erosion <= beachErosionMax && c.ridges < 0.0f) {
+                return Biomes::BEACH;
+            }
             if (c.mountain >= std::max({c.desert, c.grassland, c.forest})) return Biomes::MOUNTAINS;
             if (c.forest >= c.grassland && c.forest >= c.desert) return Biomes::FOREST;
             if (c.grassland >= c.desert) return Biomes::GRASSLANDS;
@@ -137,10 +85,9 @@ namespace kc::engine {
             return biomeFor(climateAt(worldX, worldZ));
         }
 
-        // `surfaceY` is the column's NATURAL height (pre-carve). The carve is
-        // re-applied here through the same HomelandsNoise method the generator
-        // uses, so a caller that has only measured the density graph still gets
-        // the label the built terrain will actually carry.
+        // `surfaceY` is the column's natural height. The shared climate fields
+        // already contain the river valley, so only optional lake shaping needs
+        // to be reapplied for this query.
         RegistryKey<Biome> getBiomeForColumn(int worldX, int worldZ, int surfaceY,
                                              int seaLevel) const override {
             if (surfaceY == unknownSurfaceY) {
@@ -149,7 +96,8 @@ namespace kc::engine {
             const int seaLocal = seaLevel - HomelandsNoise::minY;
             const int carved = noise_.carveWaterTop(worldX, worldZ, surfaceY - HomelandsNoise::minY,
                                                     seaLocal);
-            const bool lakeWater = carved < seaLocal && noise_.lakeMask(worldX, worldZ) > 0.0f;
+            const bool lakeWater =
+                noise_.isCarvedLakeWater(surfaceY - HomelandsNoise::minY, carved, seaLocal);
             return biomeFor(climateAt(worldX, worldZ, surfaceY), surfaceY,
                             carved + HomelandsNoise::minY, seaLevel, lakeWater);
         }
@@ -209,6 +157,16 @@ namespace kc::engine {
         // changing which columns are tall, which is the opposite of what is wanted.
         static constexpr float inlandLo = -0.10f; // continentalness -> mountains
         static constexpr float inlandHi = 0.45f;
+        // The coast band runs from -0.19 to -0.11. Its submerged shelf belongs
+        // to the ocean floor, even before the continentalness reaches the open-
+        // ocean band, so the seabed material and F3 label change together.
+        static constexpr float oceanCoastThreshold = -0.11f;
+        // Minecraft assigns beaches to selected coast climate slices. Use the
+        // coast continentalness band, its negative-weirdness side, and the
+        // ordinary low-to-mid erosion range for the available single BEACH biome.
+        static constexpr float beachContinentalnessMin = -0.19f;
+        static constexpr float beachErosionMin = 0.05f;
+        static constexpr float beachErosionMax = 0.45f;
         static constexpr float ruggedLo = -0.15f; // erosion: high = flat, low = rugged
         static constexpr float ruggedHi = 0.40f;
         static constexpr float mountainBias = 1.25f;
@@ -244,24 +202,6 @@ namespace kc::engine {
         // across slopes that are only partly mountainous.
         static constexpr float treelineBiome = 0.30f;
 
-        // River mask at which a column stops being the land biome underneath and
-        // becomes RIVER. Computed by HomelandsNoise: it is the mask that lands a
-        // few blocks past the channel edge (riverBiomeShore), measured in blocks
-        // so it does not swell now that the corridor is sized to the widest
-        // adaptive valley. Exposed so TerrainGenerator's direct biomeFor calls
-        // pass the same cutoff. Always 0 when rivers are off, so the test below
-        // never fires then.
-        //
-        // This rule is the COSMETIC half of the label: the wetted channel
-        // (the parts the trench cut through land) is named by the carve
-        // itself -- built below natural and under water -- so nothing here
-        // has to be tuned to stay in sync with riverDepth. What it does
-        // decide is how much dry bank is called river:
-        // set too high and the F3 label reverts to grasslands while you are
-        // still standing on the bank, too low and the corridor claims a band of
-        // ordinary grassland as river.
-        float riverBiomeMask() const { return noise_.riverBiomeMask(); }
-
         static float ramp(float v, float lo, float hi) {
             float t = (v - lo) / (hi - lo);
             t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
@@ -275,11 +215,8 @@ namespace kc::engine {
             c.continentalness = noise_.sampleContinentalness(worldX, worldZ);
             c.erosion = noise_.sampleErosion(worldX, worldZ);
             c.ridges = noise_.sampleRidges(worldX, worldZ);
-            // Distance to the nearest river centreline, 0..1 across the corridor
-            // (see HomelandsNoise::sampleRiverMask). Sampled here, with the
-            // other climate fields, so the mask costs one extra pure-2D eval
-            // against a column the memo has already warmed rather than a second
-            // pass over it.
+            // Membership in the folded-ridge valley band used by the terrain
+            // offset spline.
             c.river = noise_.sampleRiverMask(worldX, worldZ);
 
             const float wet = ramp(c.humidity, wetLo, wetHi);

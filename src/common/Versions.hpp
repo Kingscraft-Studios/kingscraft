@@ -11,8 +11,8 @@ namespace kc::common {
 
         // World metadata file (world.kcw)
         static constexpr std::uint16_t WORLD_FORMAT_VERSION = 2;
-        static constexpr std::uint32_t GENERATOR_VERSION = 4;
-        static constexpr std::uint32_t REGISTRY_VERSION = 1;
+        static constexpr std::uint32_t GENERATOR_VERSION = 8;
+        static constexpr std::uint32_t REGISTRY_VERSION = 2;
 
         // Region/chunk container (KCR/KCH)
         static constexpr std::uint16_t REGION_FORMAT_VERSION = 1;

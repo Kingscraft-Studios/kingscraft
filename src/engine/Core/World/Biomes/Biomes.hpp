@@ -13,6 +13,7 @@ namespace kc::engine {
         inline static const RegistryKey<Biome> MOUNTAINS = Registry<Biome>::getRegistry().createKey(ResourceLocation::withDefaultNamespace("mountains"));
         inline static const RegistryKey<Biome> OCEAN = Registry<Biome>::getRegistry().createKey(ResourceLocation::withDefaultNamespace("ocean"));
         inline static const RegistryKey<Biome> RIVER = Registry<Biome>::getRegistry().createKey(ResourceLocation::withDefaultNamespace("river"));
+        inline static const RegistryKey<Biome> BEACH = Registry<Biome>::getRegistry().createKey(ResourceLocation::withDefaultNamespace("beach"));
 
         static void registerBiomes();
     };

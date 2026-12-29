@@ -10,31 +10,18 @@ namespace kc::engine {
     // arrives as the BUILT (carved) top, so comparing it against seaLevel says
     // everything.
     //
-    //   above sea + shoreBand  the bank -> the same grass over dirt the
-    //                           surrounding land biome would have painted, so a
-    //                           river through a meadow keeps the meadow right up
-    //                           to the water
-    //   sea - 1 .. sea + 1     the lip and the shallows -> one clean sand beach,
-    //                           matching the ocean's sand at the waterline
-    //   below that             the bed -> sand / gravel / dirt patches keyed on
-    //                           the surface noise (see RiverBiome.cpp), the way
-    //                           a real river sorts its bottom
-    //
-    // The soil depth is a fixed 2 rather than the noise-driven 1/2/3 the land
-    // biomes use: river bed material is deposited, not weathered, and a noisy
-    // DEPTH under a 1-block water column would show as height stripes through
-    // the shallows. (The patch choice above is noisy in X/Z instead -- blobs,
-    // not layers.)
+    // Minecraft's default underwater floor rule uses gravel over the default
+    // underwater dirt layer. Dry banks keep their surrounding land biome's
+    // surface blocks.
     class RiverBiome : public Biome {
     public:
+        enum class SurfaceMaterial { Gravel };
+
         explicit RiverBiome(const std::string& name);
 
-        // How far above the waterline the sand shore still reaches. One block:
-        // the column whose top sits at the water surface (sea - 1, the topmost
-        // water block) is the waterline and the one above it (seaLevel) is the
-        // step out of the water, so both are shore; anything wider starts
-        // eating into the bank's grass.
-        static constexpr int shoreBand = 1;
+        static constexpr SurfaceMaterial surfaceMaterial(float) {
+            return SurfaceMaterial::Gravel;
+        }
 
         SurfaceLayers resolveSurface(
             const BiomeChunkContext& chunk,

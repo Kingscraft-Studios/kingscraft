@@ -10,24 +10,19 @@ namespace kc::engine {
     // grasslands. Vanilla settles it the same way -- ocean is chosen on depth
     // before any climate parameter is consulted.
     //
-    // The surface rule needs an override rather than a `layers` config: this is
-    // the one biome whose material is not "topsoil over stone filler". The
-    // seabed is sand over sand, two deep, and Biome::resolveSurface only honours
-    // layers[1].depth as a soil depth -- layers[0].depth is ignored -- so a
-    // {SAND, 2}, {SANDSTONE, 0} config could not have expressed this even if the
-    // generic path had reached it. It never did: a global `worldTopY < seaLevel`
-    // branch in Biome::resolveSurface shadowed it, which left this biome
-    // contributing nothing but a name.
-    //
-    // The seabed is sand over sand and stays that everywhere a column's
-    // natural ground sits below the waterline. The trench a river keeps
-    // carving out under the sea is still dug -- that relief is the smooth
-    // junction -- but the label there belongs to the ocean, so the estuary
-    // trough's floor is sand too; this biome owns every sea-covered column,
-    // corridor or not.
+    // Minecraft uses sand for warm/lukewarm ocean floors and gravel for other
+    // ocean floors, with the biome's default material below the exposed layer.
+    // This engine has one ocean biome, so its shared temperature field selects
+    // between those surface outcomes.
     class OceanBiome : public Biome {
     public:
+        enum class FloorMaterial { Gravel, Sand };
+
         explicit OceanBiome(const std::string& name);
+
+        static constexpr FloorMaterial floorMaterial(float temperature) {
+            return temperature >= 0.2f ? FloorMaterial::Sand : FloorMaterial::Gravel;
+        }
 
         SurfaceLayers resolveSurface(
             const BiomeChunkContext& chunk,

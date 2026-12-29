@@ -6,6 +6,7 @@
 #include "engine/Core/World/Biomes/MountainsBiome.hpp"
 #include "engine/Core/World/Biomes/OceanBiome.hpp"
 #include "engine/Core/World/Biomes/RiverBiome.hpp"
+#include "engine/Core/World/Biomes/BeachBiome.hpp"
 #include "engine/Core/Registry/RegistryCatalog.hpp"
 
 namespace kc::engine {
@@ -23,5 +24,6 @@ namespace kc::engine {
         registry.add(MOUNTAINS, std::make_unique<MountainsBiome>("mountains"));
         registry.add(OCEAN, std::make_unique<OceanBiome>("ocean"));
         registry.add(RIVER, std::make_unique<RiverBiome>("river"));
+        registry.add(BEACH, std::make_unique<BeachBiome>("beach"));
     }
 }
