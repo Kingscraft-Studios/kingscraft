@@ -23,6 +23,7 @@
 namespace kc::engine {
 
     class Block;
+    class Biome;
 
     // How a new World should begin. Metadata is either restored from disk or
     // the world starts fresh; terrain initialisation happens in both cases.
@@ -67,14 +68,13 @@ namespace kc::engine {
         bool setBlock(int worldX, int worldY, int worldZ, const Block& block);
         const Block* getBlock(int worldX, int worldY, int worldZ) const;
         int getSurfaceHeight(int worldX, int worldZ) const;
+        const Biome* getBiomeAt(int worldX, int worldZ) const;
         void remeshDirtyChunks();
 
         static int worldToGrid(float worldCoord, int chunkSize);
 
         Player& getPlayer() { return player_; }
         const Player& getPlayer() const { return player_; }
-
-        ITerrainGenerator& getTerrainGenerator() { return terrainGen_; }
 
         // Debug switch: when false only edited chunks are saved to regions;
         // when true every loaded chunk is recorded -- immediately on enable and

@@ -2,10 +2,10 @@
 #include <vector>
 
 #include "engine/IO/Cache/Constants/PipelineCacheConstants.hpp"
-#include "engine/IO/Cache/Validators/PipelineCacheValidator.hpp"
+#include "engine/IO/Validators/Cache/PipelineCacheValidator.hpp"
 
 namespace kc::engine {
-    class PipelineCacheStorage {
+    class PipelineCache {
     public:
         // Reads + validates the header, then reads the payload. Keeps both on success.
         bool load();

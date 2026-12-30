@@ -32,7 +32,11 @@ Rules:
 - `engine/Serializer/` owns format encoding/decoding only. The matching
   `engine/IO/Templates/` classes own paths, staging and disk reads/writes, and
   delegate the bytes they store to a serializer.
-- `RegistryKey<T>` and raw `uint64_t` encoded IDs are only for `Registry`
-  internals and world save/loading code. Everywhere else, refer to registered
-  objects with `T*` or `T&`; gameplay/UI code must not thread keys or encoded
-  IDs through its APIs.
+- Persistent formats support only their latest version. Do not add backward
+  compatibility or migration logic when changing a format; this policy changes
+  only after a DFU library (`libDFU.so` / `libDFU.dll`) is developed under
+  `libs/DFU/`.
+- Resource and registry identities are canonical strings such as
+  `kingscraft:stone`; do not encode them into numeric IDs. Runtime gameplay uses
+  `T*` or `T&`, while chunk payloads store names once in a palette and refer to
+  them by compact indices.

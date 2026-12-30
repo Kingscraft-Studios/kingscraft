@@ -34,7 +34,7 @@ SurfaceLayers Biome::resolveSurface(
 }
 
 void Biome::postGenerateColumn(const BiomeChunkContext& chunk, int localX, int localZ, int worldX, int worldZ, int topLocalY, int worldTopY, float dither,
-                                const Climate& climate, const ClimateWeights& weights, std::vector<uint64_t>& blocks) const {
+                                const Climate& climate, const ClimateWeights& weights, std::vector<const Block*>& blocks) const {
 
     const int chunkSize = chunk.chunkSize;
 
@@ -43,16 +43,13 @@ void Biome::postGenerateColumn(const BiomeChunkContext& chunk, int localX, int l
     }
 
     const SurfaceLayers surf = resolveSurface(chunk, worldX, worldZ, worldTopY, dither, climate, weights);
-    // The one place a block becomes a cell value. Everything above this line
-    // deals in `const Block*`, and the encoding is a field read, not a scan.
-    const uint64_t topBlock = surf.topBlock ? surf.topBlock->getEncodedId() : 0;
-    const uint64_t soilBlock = surf.soilBlock ? surf.soilBlock->getEncodedId() : 0;
+    const Block* topBlock = surf.topBlock;
+    const Block* soilBlock = surf.soilBlock;
     const int soil = surf.soilDepth;
     const Block* stoneBlock = Blocks::STONE;
-    const uint64_t stone = stoneBlock ? stoneBlock->getEncodedId() : 0;
 
     for (int y = 0; y <= topLocalY; ++y) {
-        uint64_t block = stone;
+        const Block* block = stoneBlock;
         if (y == topLocalY) {
             block = topBlock;
         } else if (y > topLocalY - 1 - soil) {

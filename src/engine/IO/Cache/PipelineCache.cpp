@@ -1,4 +1,4 @@
-#include "engine/IO/Cache/Storage/PipelineCacheStorage.hpp"
+#include "engine/IO/Cache/PipelineCache.hpp"
 
 #include "engine/IO/Cache/Constants/PipelineCacheConstants.hpp"
 #include "engine/Core/Threading/Threads/IO.hpp"
@@ -6,7 +6,7 @@
 
 namespace kc::engine {
 
-    bool PipelineCacheStorage::load() {
+    bool PipelineCache::load() {
         if (!IO::Get().getBuiltinTemplates().getCacheTemplate().readHeader(PIPELINE_CACHE_FILENAME, header_)) {
             LogUtils::info(ThreadName::Engine, "Cache", "No cache found, starting fresh.");
             return false;
@@ -28,12 +28,12 @@ namespace kc::engine {
         return true;
     }
 
-    void PipelineCacheStorage::setDeviceInfo(const PipelineCacheValidationInfo& info) {
+    void PipelineCache::setDeviceInfo(const PipelineCacheValidationInfo& info) {
         deviceInfo_ = info;
         deviceValidated_ = false;
     }
 
-    const std::vector<char>& PipelineCacheStorage::getPipelineCache() {
+    const std::vector<char>& PipelineCache::getPipelineCache() {
         if (!deviceValidated_ && !payload_.empty()) {
             deviceValidated_ = true;
             if (!validator_.validateVulkan(deviceInfo_, header_)) {
@@ -43,7 +43,7 @@ namespace kc::engine {
         return payload_;
     }
 
-    void PipelineCacheStorage::save(const PipelineCacheHeader& header, const std::vector<char>& blob) {
+    void PipelineCache::save(const PipelineCacheHeader& header, const std::vector<char>& blob) {
         IO::Get().getBuiltinTemplates().getCacheTemplate().write(PIPELINE_CACHE_FILENAME, header, blob);
     }
 }

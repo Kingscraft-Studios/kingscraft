@@ -24,14 +24,14 @@ namespace kc::engine {
     // Stores 32x32 chunks in one binary file. Chunk identity lives in the
     // region directory (index = localX + localZ * 32) plus a per-chunk "KCH"
     // header, replacing the old "#R"/"#C" tag lines of the text format. The
-    // chunk payload itself is unchanged: it is exactly the bytes produced by
-    // ChunkSerializer::serialize.
+    // chunk payload is the sectioned format produced by ChunkSerializer, with
+    // required sparse block data and packed biome palette sections.
     //
     //   world/regions/r.<regX>.<regZ>.kcr:
     //     KcrHeader
     //     DirEntry[1024]        (one per chunk slot, FLAG_PRESENT when used,
     //                            reserved bytes carry a per-entry CRC32)
-    //     <KCH header + text payload> records...
+    //     <KCH header + chunk payload> records...
     //
     // regionX/Z use flooring division so negative chunk coords land right.
     //
@@ -55,8 +55,8 @@ namespace kc::engine {
     // byte-identical and stay valid) rather than trusted. This is not a full
     // durability guarantee: there is no fsync and no journal, so a power loss
     // can still lose the most recent save.
-    // The on-disk layout does not change, so Phase-1 files stay readable and
-    // tools/terrain_analyzer.py needs no change.
+    // The outer region layout remains unchanged; chunk payloads carry their
+    // own version, and only the latest payload version is supported.
     class RegionTemplate final : public IOTemplateBase {
     public:
         static constexpr int REGION_SIZE = kcr::REGION_SIZE;      // 32 x 32 chunks per region
@@ -71,7 +71,7 @@ namespace kc::engine {
         uint64_t getLoadCalls() const { return loadCalls_.load(std::memory_order_relaxed); }
         uint64_t getLoadLockWaitNs() const { return loadLockWaitNs_.load(std::memory_order_relaxed); }
 
-        std::vector<uint64_t> load(int gridX, int gridZ) {
+        ChunkData load(int gridX, int gridZ) {
             loadCalls_.fetch_add(1, std::memory_order_relaxed);
 
             const auto waitStart = std::chrono::steady_clock::now();
@@ -120,7 +120,7 @@ namespace kc::engine {
 
             // Read and decode outside the template mutex so a load no longer
             // blocks another region's load (or the prefetch worker) for the
-            // whole file read + text decode. The file only grows in-process, so
+            // whole file read + payload decode. The file only grows in-process, so
             // the resolved offset/size stay valid. The decode only touches
             // stateless codec code, so it is safe to run unlocked too.
             const std::size_t fsize = fileSize(path);
@@ -135,10 +135,11 @@ namespace kc::engine {
         }
 
         // Immediate write (rarely needed; most callers prefer queueSave + flush).
-        void save(int gridX, int gridZ, const std::vector<uint64_t>& data) {
+        void save(int gridX, int gridZ, const std::vector<const Block*>& data,
+                  const std::vector<std::string>& biomeIdentifiers) {
             std::lock_guard<std::mutex> lock(mutex_);
             uint64_t k = regionKeyOfChunk(gridX, gridZ);
-            pending_[k][localIndex(gridX, gridZ)] = makeRecord(gridX, gridZ, data);
+            pending_[k][localIndex(gridX, gridZ)] = makeRecord(gridX, gridZ, data, biomeIdentifiers);
             stateFor(k);      // pulls the edit into the region state
             if (!flushRegion(k))
                 LogUtils::error(ThreadName::Engine,
@@ -146,10 +147,11 @@ namespace kc::engine {
                                         regionZOfKey(k)));
         }
 
-        void queueSave(int gridX, int gridZ, const std::vector<uint64_t>& data) {
+        void queueSave(int gridX, int gridZ, const std::vector<const Block*>& data,
+                       const std::vector<std::string>& biomeIdentifiers) {
             std::lock_guard<std::mutex> lock(mutex_);
             uint64_t k = regionKeyOfChunk(gridX, gridZ);
-            pending_[k][localIndex(gridX, gridZ)] = makeRecord(gridX, gridZ, data);
+            pending_[k][localIndex(gridX, gridZ)] = makeRecord(gridX, gridZ, data, biomeIdentifiers);
         }
 
         // Append every dirty region's staged records. Idempotent: clean regions
@@ -190,18 +192,17 @@ namespace kc::engine {
         std::atomic<uint64_t> loadCalls_{0};
         std::atomic<uint64_t> loadLockWaitNs_{0};
 
-        // Encode a chunk's block grid through the (unchanged) chunk codec and
-        // wrap it in a KCH record.
-        std::vector<char> makeRecord(int gridX, int gridZ, const std::vector<uint64_t>& data) {
-            std::string text = ChunkSerializer::serialize(data);
-            std::vector<char> payload(text.begin(), text.end());
+        // Encode the chunk sections and wrap them in a KCH record.
+        std::vector<char> makeRecord(int gridX, int gridZ, const std::vector<const Block*>& data,
+                                     const std::vector<std::string>& biomeIdentifiers) {
+            std::string serialized = ChunkSerializer::serialize(data, biomeIdentifiers);
+            std::vector<char> payload(serialized.begin(), serialized.end());
             return kcr::buildChunkRecord(gridX, gridZ, kcr::CHUNK_STATE_MODIFIED,
-                                         common::Versions::CHUNK_BINARY_SPARSE_VERSION,
+                                         common::Versions::CHUNK_FORMAT_VERSION,
                                          payload);
         }
 
-        std::vector<uint64_t> decodeRecord(const char* record, std::size_t recordSize,
-                                           int gridX, int gridZ) {
+        ChunkData decodeRecord(const char* record, std::size_t recordSize, int gridX, int gridZ) {
             std::vector<char> payload;
             if (!kcr::extractChunkPayload(record, recordSize, gridX, gridZ, payload)) {
                 LogUtils::warn(ThreadName::Engine,

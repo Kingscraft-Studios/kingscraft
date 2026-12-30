@@ -3,10 +3,11 @@
 #include "common/IO/BinaryReader.hpp"
 #include "common/IO/BinaryWriter.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <string>
+#include <string_view>
 
 #include "vulkan/vulkan_core.h"
 
@@ -15,9 +16,8 @@ namespace kc::engine {
     constexpr const char* PIPELINE_CACHE_FILENAME = "pipeline.cache";
 
     struct PipelineCacheHeader {
-        // Explicit on-disk size: 5×u32 + 16-byte UUID + u64. This deliberately
-        // excludes the host struct's alignment padding (sizeof is 48).
-        static constexpr std::size_t kSerializedSize = 5 * 4 + VK_UUID_SIZE + 8;
+        static constexpr std::size_t ENGINE_VERSION_SIZE = 64;
+        static constexpr std::size_t kSerializedSize = 5 * 4 + VK_UUID_SIZE + ENGINE_VERSION_SIZE;
 
         uint32_t magic = 0;
         uint32_t version = 0;
@@ -29,7 +29,14 @@ namespace kc::engine {
 
         std::array<uint8_t, VK_UUID_SIZE> pipelineCacheUUID{};
 
-        uint64_t engineVersion = 0;
+        std::array<char, ENGINE_VERSION_SIZE> engineVersion{};
+
+        bool setEngineVersion(std::string_view value) {
+            if (value.empty() || value.size() >= engineVersion.size()) return false;
+            engineVersion.fill('\0');
+            std::copy(value.begin(), value.end(), engineVersion.begin());
+            return true;
+        }
 
         void encode(common::BinaryWriter& writer) const {
             writer.u32(magic);
@@ -38,7 +45,7 @@ namespace kc::engine {
             writer.u32(deviceID);
             writer.u32(driverVersion);
             writer.bytes(pipelineCacheUUID.data(), pipelineCacheUUID.size());
-            writer.u64(engineVersion);
+            writer.bytes(engineVersion.data(), engineVersion.size());
         }
 
         static bool decode(common::BinaryReader& reader, PipelineCacheHeader& header) {
@@ -48,10 +55,12 @@ namespace kc::engine {
                    reader.u32(header.deviceID) &&
                    reader.u32(header.driverVersion) &&
                    reader.bytes(header.pipelineCacheUUID.data(), header.pipelineCacheUUID.size()) &&
-                   reader.u64(header.engineVersion);
+                   reader.bytes(header.engineVersion.data(), header.engineVersion.size()) &&
+                   std::find(header.engineVersion.begin(), header.engineVersion.end(), '\0') !=
+                       header.engineVersion.end();
         }
     };
-    static_assert(PipelineCacheHeader::kSerializedSize == 44,
+    static_assert(PipelineCacheHeader::kSerializedSize == 100,
                   "PipelineCacheHeader serialized layout must be stable");
 
     struct PipelineCacheValidationInfo {

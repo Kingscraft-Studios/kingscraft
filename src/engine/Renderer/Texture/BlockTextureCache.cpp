@@ -18,7 +18,7 @@ namespace kc::engine {
         // neighbour's texture.
         std::vector<TextureLayer> source;
 
-        registry.forEach([&source](uint64_t, Block& block) {
+        registry.forEach([&source](const std::string&, Block& block) {
             const auto& model = block.getModel();
             for (const auto& texData : model.getTextures()) {
                 TextureLayer layer;
@@ -48,7 +48,7 @@ namespace kc::engine {
         // global layer. Layer i is now exactly the i-th slot collected above.
         {
             int globalIdx = 0;
-            registry.forEach([&globalIdx](uint64_t, Block& b) {
+            registry.forEach([&globalIdx](const std::string&, Block& b) {
                 b.setTextureBaseOffset(globalIdx);
                 globalIdx += static_cast<int>(b.getModel().getTextures().size());
             });

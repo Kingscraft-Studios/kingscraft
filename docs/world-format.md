@@ -442,8 +442,8 @@ KCH record (after decompression):
 ```text
 Offset  Size  Field              Notes
 ──────  ────  ─────────────────  ─────────────────────────────────────────
-0       4     magic              "KCH\x01"
-4       2     chunkFormatVersion uint16, currently 1
+0       4     magic              "KCH\x02"
+4       2     chunkFormatVersion uint16, currently 2
 6       4     chunkX             int32
 10      4     chunkZ             int32
 14      1     state              uint8: 0=GENERATED, 1=MODIFIED

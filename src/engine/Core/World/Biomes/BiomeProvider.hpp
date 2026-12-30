@@ -1,7 +1,5 @@
 #pragma once
 
-#include "engine/Core/Registry/RegistryKey.hpp"
-#include "engine/Core/World/Biomes/Biomes.hpp"
 #include "engine/Core/Config/TerrainGenSettings.hpp"
 #include "FastNoiseLite.h"
 #include <cmath>
@@ -58,7 +56,7 @@ namespace kc::engine {
     class BiomeProvider {
     public:
         virtual ~BiomeProvider() = default;
-        virtual RegistryKey<Biome> getBiome(int worldX, int worldZ) const = 0;
+        virtual const Biome* getBiome(int worldX, int worldZ) const = 0;
 
         // Height-aware form, for callers that have just measured (or are about to
         // measure) the column. `surfaceY` is the world Y of the column's top solid
@@ -67,8 +65,8 @@ namespace kc::engine {
         // Providers that have a height model must override this; the default just
         // forwards to the climate-only answer so a provider without one keeps its
         // previous behaviour instead of silently claiming labels it cannot justify.
-        virtual RegistryKey<Biome> getBiomeForColumn(int worldX, int worldZ, int surfaceY,
-                                                     int seaLevel) const {
+        virtual const Biome* getBiomeForColumn(int worldX, int worldZ, int surfaceY,
+                                               int seaLevel) const {
             (void)surfaceY;
             (void)seaLevel;
             return getBiome(worldX, worldZ);

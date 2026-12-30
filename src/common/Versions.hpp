@@ -16,15 +16,11 @@ namespace kc::common {
 
         // Region/chunk container (KCR/KCH)
         static constexpr std::uint16_t REGION_FORMAT_VERSION = 1;
-        static constexpr std::uint16_t CHUNK_FORMAT_VERSION = 1;
-
-        // Chunk sparse payload (KCSB)
-        static constexpr std::uint16_t CHUNK_BINARY_SPARSE_VERSION = 2;
+        static constexpr std::uint16_t CHUNK_FORMAT_VERSION = 2;
 
         // Caches
         static constexpr std::uint32_t SHADER_CACHE_VERSION = 1;
-        static constexpr std::uint32_t PIPELINE_CACHE_VERSION = 1;
-        static constexpr std::uint64_t ENGINE_CACHE_VERSION = 1;
+        static constexpr std::uint32_t PIPELINE_CACHE_VERSION = 2;
     };
 
     class Magics {
@@ -36,7 +32,7 @@ namespace kc::common {
         static constexpr char REGION_MAGIC[4] = {'K', 'C', 'R', 0x01};
 
         // Chunk record inside a region container: "KCH" plus one format byte.
-        static constexpr char CHUNK_MAGIC[4] = {'K', 'C', 'H', 0x01};
+        static constexpr char CHUNK_MAGIC[4] = {'K', 'C', 'H', 0x02};
 
         // Serialized chunk payload on disk ("KCSB").
         static constexpr char CHUNK_BINARY_MAGIC[4] = {'K', 'C', 'S', 'B'};

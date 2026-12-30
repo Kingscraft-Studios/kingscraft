@@ -11,9 +11,10 @@
 
 namespace kc::engine {
 
-    Block::Block(uint64_t encodedId, std::string name) {
+    Block::Block(std::string name, std::string modelName)
+        : name_(std::move(name)) {
         std::string path = "resources/models/block/";
-        path += name;
+        path += modelName;
         path += ".json";
 
         // Start the load before doing anything else so the Engine thread can
@@ -22,8 +23,6 @@ namespace kc::engine {
             [path]() {
                 return IO::Get().getBuiltinTemplates().getModelTemplate().load(path);
             });
-
-        encodedId_ = encodedId;
 
         // Bounded so a dead/blocked target cannot hang the registry build.
         // A failed load leaves the default (empty) model in place instead of

@@ -44,10 +44,7 @@ namespace kc::engine {
 
     // One column's surface result.
     //
-    // Gameplay carries `const Block*` rather than a RegistryKey or a bare
-    // uint64. The block owns its cell encoding (set once during the registry
-    // identity pass), so the single conversion happens in
-    // Biome::postGenerateColumn when the value is written into the chunk grid.
+    // Gameplay and chunk cells carry const Block pointers directly.
     struct SurfaceLayers {
         const Block* topBlock = nullptr;
         const Block* soilBlock = nullptr;
@@ -100,7 +97,7 @@ namespace kc::engine {
             float dither,
             const Climate& climate,
             const ClimateWeights& weights,
-            std::vector<uint64_t>& blocks
+            std::vector<const Block*>& blocks
         ) const;
     };
 

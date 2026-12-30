@@ -5,8 +5,10 @@
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
+#include "engine/Core/Resources/ResourceKey.hpp"
 #include "engine/Core/World/Generation/Noise/PerlinNoise.hpp"
 #include "engine/Core/World/Generation/Random/RandomSource.hpp"
 
@@ -181,7 +183,7 @@ namespace kc::engine {
         static constexpr double mainFactor = 12.75;
         static constexpr int limitFirstOctave = -15;
         static constexpr int mainFirstOctave = -7;
-        static constexpr const char* noiseSeed = "minecraft:terrain";
+        inline static const std::string noiseSeed = ResourceKey::of("minecraft", "terrain").getIdentifier();
 
         BlendedNoise(double xzScale, double yScale, double xzFactor, double yFactor,
                      double smearScaleMultiplier)

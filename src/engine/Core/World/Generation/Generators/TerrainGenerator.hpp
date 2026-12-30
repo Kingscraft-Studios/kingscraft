@@ -1,7 +1,6 @@
 #pragma once
 
 #include "engine/Core/Blocks/Blocks.hpp"
-#include "engine/Core/Registry/Registry.hpp"
 #include "engine/Core/World/Biomes/Biome.hpp"
 #include "engine/Core/World/Biomes/Biomes.hpp"
 #include "engine/Core/World/Generation/Generators/HomelandsNoise.hpp"
@@ -12,10 +11,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -38,7 +37,7 @@ namespace kc::engine {
     //  2. That makes water a fill rather than a feature: air above the terrain
     //     height and below sea level becomes water (the top water block is
     //     sea - 1, so the visible surface sits at sea level). This is exactly
-    //     vanilla's behaviour for the overworld, because overworld.json declares
+    //     vanilla's behavior for the overworld, because overworld.json declares
     //     no aquifer_density_functions and so relies on the sea-level fallback
     //     aquifer. Caves and the real Aquifer (lava below y -54/drowned caves) are
     //     deferred.
@@ -87,7 +86,7 @@ namespace kc::engine {
         // a column with no solid cell at all.
         //
         // Exposed because biome selection is height-aware, so any caller asking
-        // "which biome is here?" has to offer a height or it gets the weaker
+        // "which biome is here?" has to offer a height, or it gets the weaker
         // climate-only answer. Costs one density scan (~10-20 samples), the same
         // one generateBlocks() already does per column.
         //
@@ -104,7 +103,7 @@ namespace kc::engine {
         // The biome the terrain at this column was actually built with. Preferred
         // over BiomeProvider::getBiomeForColumn directly so the caller cannot
         // pair a height from one moment with settings from another.
-        RegistryKey<Biome> getBiomeAt(int worldX, int worldZ) const {
+        const Biome* getBiomeAt(int worldX, int worldZ) const override {
             std::shared_lock<std::shared_mutex> lock(mutex_);
             const int topLimit = HomelandsNoise::height - 1;
             const int local = columnTop(worldX, worldZ, topLimit, settings_.solidThreshold);
@@ -125,11 +124,14 @@ namespace kc::engine {
         }
 
         std::shared_ptr<BlockGrid> generateBlocksGrid(int gridX, int gridZ, int chunkSize, int height) override {
-            auto v = generateBlocks(gridX, gridZ, chunkSize, height);
-            return BlockGrid::fromVector(v, chunkSize, height);
+            return generateChunkGrid(gridX, gridZ, chunkSize, height);
         }
 
-        std::vector<uint64_t> generateBlocks(int gridX, int gridZ, int chunkSize, int height) override {
+        std::vector<const Block*> generateBlocks(int gridX, int gridZ, int chunkSize, int height) override {
+            return generateChunkGrid(gridX, gridZ, chunkSize, height)->toVector();
+        }
+
+        std::shared_ptr<BlockGrid> generateChunkGrid(int gridX, int gridZ, int chunkSize, int height) {
             // Shared, not exclusive. Several chunk-generation threads call this
             // at once, and the whole reason this lock exists is to stop
             // applySettings() from swapping the noise out from under a
@@ -151,18 +153,15 @@ namespace kc::engine {
 
             // Layout must match Chunk::getBlock:
             //   blocks[(y * chunkSize + z) * chunkSize + x]
-            std::vector<uint64_t> blocks(
-                static_cast<size_t>(chunkSize) * height * chunkSize, 0);
+            std::vector<const Block*> blocks(
+                static_cast<size_t>(chunkSize) * height * chunkSize, nullptr);
+            std::vector<std::string> biomeIdentifiers(
+                static_cast<size_t>(chunkSize) * chunkSize);
 
-            // Cell encodings for the two blocks this function writes outside the
-            // biome path. Blocks carry their encoding as a field assigned during
-            // the registry identity pass, so this is an O(1) read with no
-            // getShared() round trip, reverse scan, or "not registered yet"
-            // collapse to 0 (air).
-            const Block* stoneBlock = Blocks::STONE;
+            // Block pointers for the water fill outside the biome surface pass.
             const Block* waterBlock = Blocks::WATER;
-            const uint64_t stoneId = stoneBlock ? stoneBlock->getEncodedId() : 0;
-            const uint64_t waterId = waterBlock ? waterBlock->getEncodedId() : 0;
+            if (!waterBlock || waterBlock->isAir())
+                throw std::runtime_error("Terrain generation has no registered water block");
             const float solid = settings_.solidThreshold;
 
             BiomeChunkContext ctx;
@@ -171,38 +170,12 @@ namespace kc::engine {
             ctx.seaLevel = sea;
             ctx.minWorldY = HomelandsNoise::minY;
 
-            // Biome cache to avoid repeated getShared calls
-            struct BiomeSlot {
-                uint64_t encoded = 0;
-                std::shared_ptr<Biome> ref;
-            };
-            BiomeSlot biomeSlots[8];
-            int biomeSlotCount = 0;
-            const auto resolveBiome = [&](const RegistryKey<Biome>& key) -> const Biome* {
-                for (int i = 0; i < biomeSlotCount; ++i) {
-                    if (biomeSlots[i].encoded == key.getEncoded()) {
-                        return biomeSlots[i].ref.get();
-                    }
-                }
-                auto ref = Registry<Biome>::getRegistry().getShared(key.getEncoded());
-                if (!ref) return nullptr;
-                if (biomeSlotCount < 8) {
-                    biomeSlots[biomeSlotCount++] = BiomeSlot{key.getEncoded(), ref};
-                    return ref.get();
-                }
-                return ref.get();
-            };
-            const auto fillPlainStone = [&](int x, int z, int top, uint64_t stoneId) {
-                for (int y = 0; y <= top; ++y) {
-                    blocks[(static_cast<size_t>(y) * chunkSize + z) * chunkSize + x] = stoneId;
-                }
-            };
-
             // Column-major on purpose
             for (int x = 0; x < chunkSize; ++x) {
                 const int wx = gridX * chunkSize + x;
                 for (int z = 0; z < chunkSize; ++z) {
                     const int wz = gridZ * chunkSize + z;
+                    const Biome* biome;
 
                     // The density graph already includes the river valley. Keep
                     // the natural top separate from the optional lake carve:
@@ -221,25 +194,31 @@ namespace kc::engine {
                         const kc::engine::Climate climate = biomes_->climateAt(wx, wz, naturalY);
                         const bool lakeWater =
                             noise_->isCarvedLakeWater(naturalTop, top, seaLocal);
-                        const auto biomeKey =
-                            biomes_->biomeFor(climate, naturalY, surfaceY, sea, lakeWater);
-                        if (const Biome* biome = resolveBiome(biomeKey)) {
-                            biome->postGenerateColumn(ctx, x, z, wx, wz, top, top + HomelandsNoise::minY, surfaceNoise, climate, ClimateWeights{climate.desert, climate.grassland, climate.forest, climate.mountain}, blocks);
-                        } else {
-                            fillPlainStone(x, z, top, stoneId);
-                        }
+                        biome = biomes_->biomeFor(climate, naturalY, surfaceY, sea, lakeWater);
+                        if (!biome)
+                            throw std::runtime_error("Terrain generation did not resolve a biome for a chunk column");
+                        biome->postGenerateColumn(ctx, x, z, wx, wz, top, top + HomelandsNoise::minY, surfaceNoise, climate, ClimateWeights{climate.desert, climate.grassland, climate.forest, climate.mountain}, blocks);
+                    } else {
+                        const Climate climate = biomes_->climateAt(wx, wz);
+                        biome = biomes_->biomeFor(climate, unknownSurfaceY, unknownSurfaceY, sea);
+                        if (!biome)
+                            throw std::runtime_error("Terrain generation did not resolve a biome for a chunk column");
                     }
+                    const std::string& biomeName = biome->getName();
+                    if (biomeName.empty())
+                        throw std::runtime_error("Terrain generation produced a column without a biome name");
+                    biomeIdentifiers[static_cast<size_t>(z) * chunkSize + x] = biomeName;
 
-                    // Every empty voxel below the global sea plane is water.
+                    // Every empty voxel below the global seaplane is water.
                     // This is the same fill for rivers, lakes, and oceans; the
                     // top water block is sea - 1, so the visible plane is sea.
                     const auto [waterBegin, waterEnd] = waterFillRange(top, seaLocal, height);
                     for (int y = waterBegin; y < waterEnd; ++y) {
-                        blocks[(static_cast<size_t>(y) * chunkSize + z) * chunkSize + x] = waterId;
+                        blocks[(static_cast<size_t>(y) * chunkSize + z) * chunkSize + x] = waterBlock;
                     }
                 }
             }
-            return blocks;
+            return BlockGrid::fromVector(blocks, chunkSize, height, biomeIdentifiers);
         }
 
         // World Y of the top solid block at a column, or a
@@ -262,7 +241,7 @@ namespace kc::engine {
 
 
     private:
-        // The water table, clamped into the world. Both forms live here so the
+        // The water table, clamped into the world. Both forms live here so to
         // carve, the fill and the biome queries cannot end up comparing against
         // two different sea levels after a settings load clamps one of them.
         int seaWorldY() const {
@@ -282,7 +261,7 @@ namespace kc::engine {
         // with no solid cell at all (open ocean).
         //
         // Fast path: walk DOWN from the router's own chunk_surface_level. Walking
-        // consecutive y matters a lot -- DensityGraph memoises y-invariant nodes
+        // consecutive y matters a lot -- DensityGraph memoires y-invariant nodes
         // per column, so a downward walk computes the whole 3D chain once per
         // block and reuses every 2D node, whereas any scheme that samples y out of
         // order pays full price for every sample. Bisecting instead is ~7x slower
@@ -292,7 +271,7 @@ namespace kc::engine {
         // walks in 8-block steps and interpolated() then spreads it over a 16x1
         // cell, so it is not an upper bound. Measured against a brute-force
         // crossing of final_density over 6241 columns it sat below the true
-        // surface by a p99 of +30 blocks and a worst case of +79. A pure scan
+        // surface by a p99 of +30 blocks and the worst case of +79. A pure scan
         // therefore silently flattened ~25% of all columns down to wherever it
         // started, and because the estimate is smooth those errors are spatially
         // correlated, so it shaved broad plateaus off hillsides instead of

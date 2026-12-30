@@ -1,14 +1,14 @@
 #pragma once
-#include "engine/IO/Cache/Storage/PipelineCacheStorage.hpp"
-#include "engine/IO/Cache/Storage/ShaderCacheStorage.hpp"
+#include "engine/IO/Cache/PipelineCache.hpp"
+#include "engine/IO/Cache/ShaderCache.hpp"
 
 namespace kc::engine {
     class CacheManager {
     public:
-        PipelineCacheStorage& getPipelineCache() { return pipelineCacheStorage; }
-        ShaderCacheStorage& getShaderCache() { return shaderCacheStorage; }
+        PipelineCache& getPipelineCache() { return pipelineCacheStorage; }
+        ShaderCache& getShaderCache() { return shaderCacheStorage; }
     private:
-        PipelineCacheStorage pipelineCacheStorage;
-        ShaderCacheStorage shaderCacheStorage;
+        PipelineCache pipelineCacheStorage;
+        ShaderCache shaderCacheStorage;
     };
 }

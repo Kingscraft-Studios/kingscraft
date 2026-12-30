@@ -7,7 +7,7 @@ exposed surface material composition, cliff detector, ASCII heightmap/material
 maps and cross-section strips. No image output, and no third-party packages --
 this only uses the Python standard library, so it runs anywhere the game runs.
 
-FILE FORMAT (KCR-1, see src/engine/Serializer/KcrFormat.hpp)
+FILE FORMAT (KCR-1, see src/engine/IO/Serializer/KcrFormat.hpp)
     r.<regX>.<regZ>.kcr =
         KcrHeader (32 bytes: magic "KCR\\x01", u16 version, i32 regionX,
                    i32 regionZ, u32 chunkCount, reserved[3], u16 pad)
@@ -16,26 +16,26 @@ FILE FORMAT (KCR-1, see src/engine/Serializer/KcrFormat.hpp)
         chunk records, each = KCH header (22 bytes: magic "KCH\\x01",
                    u16 version, i32 chunkX, i32 chunkZ, u8 state, u8 flags,
                    u16 payloadVersion, u32 payloadSize) + payload bytes.
-    All fields little-endian. The payload is still the ChunkTemplate text grid
-    (the "@F1" RLE rows), byte-identical to the old .txt chunk body.
+    All fields little-endian. Each payload is the current sectioned KCSB v2
+    format: a sparse block section with a string palette and packed positions,
+    plus the required biome palette section.
 
 Run after exploring with the F5 save-all toggle ON:
 
     python3 tools/terrain_analyzer.py --world cmake-build-release
 
 WHAT THIS TOOL CANNOT DO
-    It reports SURFACE MATERIAL, not biome identity. A region dump stores only
-    the encoded block id per cell (ChunkTemplate::serialize takes a
-    std::vector<uint64_t>); no biome id is written, and Chunk does not keep one
-    either -- biome is resolved on demand from the climate noises via
-    BiomeProvider::getBiome(x, z).
+    It reports SURFACE MATERIAL, not biome identity. The current chunk payload
+    also stores biome identifiers, but this analyzer intentionally ignores that
+    section. Use tools/kcr_to_text.py --biome to inspect persisted biome columns
+    or the in-game F3 overlay to check runtime biome lookup.
 
     So do not read the material breakdown as a biome map, and do not use it to
     validate a change to biome classification. Since the surface material is now
     derived FROM the biome (Biome::resolveSurface), inferring biome back out of
     the material would be circular: it would rubber-stamp whatever the surface
     rules just decided. For the real biome at a position, use the in-game F3
-    overlay ("Biome: <name>"), which reads the authoritative argmax.
+    overlay ("Biome: <name>"), which queries the world's biome lookup.
 
     An earlier version of this script guessed a biome from the top two blocks
     (grass over stone -> "Mountains", sand -> "Desert"). That mapping is gone;
@@ -44,7 +44,7 @@ WHAT THIS TOOL CANNOT DO
 
 IMPORTANT: --miny
     A chunk's block grid is indexed by LOCAL Y, where local 0 is the world's
-    minY (RendererSettings::minY, -64 by default). Rows in the dump are local,
+    minY (RendererSettings::minY, -64 by default). Rows decoded here are local,
     so the topmost non-air row has to have minY added to it before it means
     anything as a world height. Get this wrong and every height reads 64 too
     high -- which is the same class of mistake as World::getBlock() passing a
@@ -57,10 +57,10 @@ import os
 import struct
 import sys
 
-# KCR-1 container layout (must match src/engine/Serializer/KcrFormat.hpp).
+# KCR-1 container layout (must match src/engine/IO/Serializer/KcrFormat.hpp).
 # Magics mirror kc::common::Magics in src/common/Versions.hpp.
 KCR_MAGIC = b"KCR\x01"
-KCH_MAGIC = b"KCH\x01"
+KCH_MAGIC = b"KCH\x02"
 REGION_HEADER_SIZE = 32
 DIR_ENTRY_SIZE = 24
 CHUNK_HEADER_SIZE = 22
@@ -68,24 +68,10 @@ CHUNK_STRIDE = 32 * 32
 DIRECTORY_SIZE = CHUNK_STRIDE * DIR_ENTRY_SIZE
 REGION_DATA_OFFSET = REGION_HEADER_SIZE + DIRECTORY_SIZE
 FLAG_PRESENT = 0x01
-
-FNV_OFFSET = 1469598103934665603
-FNV_PRIME = 1099511628211
-MASK64 = (1 << 64) - 1
-
-
-def fnv1a(s):
-    h = FNV_OFFSET
-    for c in s.encode("utf-8"):
-        h ^= c
-        h = (h * FNV_PRIME) & MASK64
-    return h
-
-
-BLOCK_NAMES = [
-    "air", "grass_block", "forest_grass", "stone", "dirt", "sand", "sandstone", "gravel", "water",
-]
-HASH_TO_NAME = {fnv1a("kingscraft:" + n): n for n in BLOCK_NAMES}
+REGION_FORMAT_VERSION = 1
+CHUNK_RECORD_VERSION = 2
+CHUNK_PAYLOAD_MAGIC = b"KCSB"
+CHUNK_PAYLOAD_VERSION = 2
 
 RAMP = ".:-=+*#%@"
 
@@ -103,21 +89,30 @@ SURFACE_LEGEND = {
     "?": "unknown",
 }
 SURFACE_ORDER = [".", "g", "f", "s", "S", "d", "#", "r", "?"]
-_LETTER_BY_NAME = {name: letter for letter, name in SURFACE_LEGEND.items()}
+SURFACE_BY_IDENTIFIER = {
+    "kingscraft:water": ".",
+    "kingscraft:grass_block": "g",
+    "kingscraft:forest_grass": "f",
+    "kingscraft:sand": "s",
+    "kingscraft:sandstone": "S",
+    "kingscraft:dirt": "d",
+    "kingscraft:stone": "#",
+    "kingscraft:gravel": "r",
+}
 
 # Blocks that count as a soil layer under the surface block. Biome::resolveSurface
 # always writes one unless the column is bare rock, so "no soil here" is a real
 # signal about which columns took the bare-rock path.
-SOIL_BLOCKS = ("dirt", "sand", "sandstone")
+SOIL_BLOCKS = ("kingscraft:dirt", "kingscraft:sand", "kingscraft:sandstone")
 
 
-def surface_code(top_id):
+def surface_code(identifier):
     """Exposed top block -> legend letter. Pure lookup, no guessing."""
-    return _LETTER_BY_NAME.get(HASH_TO_NAME.get(int(top_id)), "?")
+    return SURFACE_BY_IDENTIFIER.get(identifier, "?")
 
 
-def has_soil(below_id):
-    return HASH_TO_NAME.get(int(below_id), "?") in SOIL_BLOCKS
+def has_soil(identifier):
+    return identifier in SOIL_BLOCKS
 
 
 def parse_command_line():
@@ -129,7 +124,7 @@ def parse_command_line():
                    help="world height in blocks (must match RendererSettings::worldHeight)")
     p.add_argument("--miny", type=int, default=-64,
                    help="lowest world Y (must match RendererSettings::minY; the dump's "
-                        "row 0 is this Y)")
+                        "decoded chunk row 0 is this Y)")
     p.add_argument("--sea", type=int, default=63, help="sea level in world Y")
     p.add_argument("--dump", action="store_true", help="write heights.csv (wx,wz,height,surface,soil)")
     p.add_argument("--maxchars", type=int, default=180, help="max ASCII map width in characters")
@@ -150,57 +145,151 @@ def find_region_files(world_dir):
     return files
 
 
-def decode_row(tokens, chunk_size, rle):
-    """One grid row of chunk_size cells -> list of uint64, or None if malformed.
-
-    A row is either 16 flat hex tokens (the original encoding) or a list of
-    "<count>x<hex>" run tokens, selected by the "@F1" marker line at the top of
-    the payload. (Chunk identity now comes from the KCH record header, not from
-    a "#C" line, so the payload has no tag lines to carry it.)
-
-    Every well-formed row is returned, INCLUDING all-air ones: rows have to keep
-    their slot in the list or the row index stops lining up with local Y.
-    """
-    cells = []
-    if rle:
-        for tok in tokens:
-            count_hex, sep, value = tok.partition("x")
-            if not sep:
-                # Not a run token: the row is in the flat encoding after all.
-                break
-            v = int(value, 16)
-            cells.extend([v] * int(count_hex))
-    else:
-        cells = [int(t, 16) for t in tokens]
-    if len(cells) != chunk_size:
+def decode_block_section(section, chunk_size, world_height):
+    """Decode the current block-name palette and sparse packed positions."""
+    if len(section) < 6 or not 0 < chunk_size <= 16 or not 0 < world_height <= 512:
         return None
-    return cells
 
+    offset = 0
+    palette_count, = struct.unpack_from("<H", section, offset)
+    offset += 2
+    palette = []
+    for _ in range(palette_count):
+        if offset + 2 > len(section):
+            return None
+        name_length, = struct.unpack_from("<H", section, offset)
+        offset += 2
+        if name_length == 0 or offset + name_length > len(section):
+            return None
+        try:
+            identifier = section[offset:offset + name_length].decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+        offset += name_length
+        separator = identifier.find(":")
+        if (separator <= 0 or separator + 1 >= len(identifier) or
+                identifier.find(":", separator + 1) != -1 or identifier in palette):
+            return None
+        palette.append(identifier)
 
-def decode_payload(text, chunk_size):
-    """ChunkTemplate payload text -> [row or None, ...] in local-Y order.
+    if offset + 4 > len(section):
+        return None
+    entry_count, = struct.unpack_from("<I", section, offset)
+    offset += 4
+    cells = world_height * chunk_size * chunk_size
+    if entry_count > cells or len(section) - offset != entry_count * 6:
+        return None
 
-    Mirrors ChunkTemplate::deserialize: '#' lines are ignored, a '@F<n>' line
-    selects the cell encoding, and every other line is one grid row. Rows keep
-    their slot in order so the row index still lines up with local Y.
-    """
-    rows = []
-    rle = False
-    for line in text.split("\n"):
-        if not line:
-            continue
-        if line[0] == "#":
-            continue
-        if line[0] == "@":
-            rle = len(line) >= 3 and line[1] == "F" and line[2] == "1"
-            continue
-        row = decode_row(line.split(), chunk_size, rle)
-        if row is not None:
-            rows.append(row)
+    rows = [[None] * chunk_size for _ in range(world_height * chunk_size)]
+    for _ in range(entry_count):
+        packed_position, palette_index = struct.unpack_from("<IH", section, offset)
+        offset += 6
+        if palette_index >= len(palette):
+            return None
+        x = packed_position & 0xF
+        z = (packed_position >> 4) & 0xF
+        y = (packed_position >> 8) & 0x1FF
+        if x >= chunk_size or z >= chunk_size or y >= world_height:
+            return None
+        row = rows[y * chunk_size + z]
+        if row[x] is not None:
+            return None
+        row[x] = palette[palette_index]
     return rows
 
 
-def parse_region_file(path, chunk_size):
+def validate_biome_section(section, chunk_size):
+    """Check the required biome palette/map section structure."""
+    if len(section) < 7 or chunk_size <= 0:
+        return False
+    offset = 0
+    palette_count, = struct.unpack_from("<H", section, offset)
+    offset += 2
+    if palette_count == 0:
+        return False
+    for _ in range(palette_count):
+        if offset + 2 > len(section):
+            return False
+        name_length, = struct.unpack_from("<H", section, offset)
+        offset += 2
+        if name_length == 0 or offset + name_length > len(section):
+            return False
+        try:
+            identifier = section[offset:offset + name_length].decode("utf-8")
+        except UnicodeDecodeError:
+            return False
+        offset += name_length
+        separator = identifier.find(":")
+        if separator <= 0 or separator + 1 >= len(identifier) or identifier.find(":", separator + 1) != -1:
+            return False
+    if offset + 5 > len(section):
+        return False
+    column_count, = struct.unpack_from("<I", section, offset)
+    offset += 4
+    bits = section[offset]
+    offset += 1
+    expected_columns = chunk_size * chunk_size
+    expected_bits = (palette_count - 1).bit_length()
+    if column_count != expected_columns or bits != expected_bits:
+        return False
+    packed_size = (column_count * bits + 7) // 8
+    if len(section) - offset != packed_size:
+        return False
+    packed = section[offset:]
+    for column in range(column_count):
+        index = 0
+        for bit in range(bits):
+            bit_index = column * bits + bit
+            if packed[bit_index // 8] & (1 << (bit_index % 8)):
+                index |= 1 << bit
+        if index >= palette_count:
+            return False
+    return True
+
+
+def decode_payload(data, chunk_size, world_height):
+    """Decode a strict v2 KCSB payload into sparse block-name rows."""
+    if len(data) < 8 or data[:4] != CHUNK_PAYLOAD_MAGIC:
+        return None
+    version, section_count = struct.unpack_from("<HH", data, 4)
+    if version != CHUNK_PAYLOAD_VERSION:
+        return None
+
+    offset = 8
+    rows = None
+    saw_blocks = False
+    saw_biomes = False
+    for _ in range(section_count):
+        if offset + 5 > len(data):
+            return None
+        section_type = data[offset]
+        section_length, = struct.unpack_from("<I", data, offset + 1)
+        offset += 5
+        end = offset + section_length
+        if end > len(data):
+            return None
+        section = data[offset:end]
+        if section_type == 1:
+            if saw_blocks:
+                return None
+            rows = decode_block_section(section, chunk_size, world_height)
+            if rows is None:
+                return None
+            saw_blocks = True
+        elif section_type == 2:
+            if saw_biomes:
+                return None
+            if not validate_biome_section(section, chunk_size):
+                return None
+            saw_biomes = True
+        offset = end
+
+    if offset != len(data) or not saw_blocks or not saw_biomes:
+        return None
+    return rows
+
+
+def parse_region_file(path, chunk_size, world_height):
     """Read one .kcr file -> [(chunkX, chunkZ, rows), ...].
 
     Corrupt regions or directory entries are skipped individually rather than
@@ -208,7 +297,8 @@ def parse_region_file(path, chunk_size):
     """
     with open(path, "rb") as fh:
         data = fh.read()
-    if len(data) < REGION_DATA_OFFSET or data[0:4] != KCR_MAGIC:
+    if (len(data) < REGION_DATA_OFFSET or data[0:4] != KCR_MAGIC or
+            struct.unpack_from("<H", data, 4)[0] != REGION_FORMAT_VERSION):
         return []
 
     out = []
@@ -220,14 +310,18 @@ def parse_region_file(path, chunk_size):
         if e_off < REGION_DATA_OFFSET or e_off + e_size > len(data):
             continue
         rec = data[e_off:e_off + e_size]
-        if len(rec) < CHUNK_HEADER_SIZE or rec[0:4] != KCH_MAGIC:
+        if (len(rec) < CHUNK_HEADER_SIZE or rec[0:4] != KCH_MAGIC or
+                struct.unpack_from("<H", rec, 4)[0] != CHUNK_RECORD_VERSION or
+                struct.unpack_from("<H", rec, 16)[0] != CHUNK_PAYLOAD_VERSION):
             continue
         gx, gz = struct.unpack_from("<ii", rec, 6)
         payload_size, = struct.unpack_from("<I", rec, 18)
         if CHUNK_HEADER_SIZE + payload_size > len(rec):
             continue
         payload = rec[CHUNK_HEADER_SIZE:CHUNK_HEADER_SIZE + payload_size]
-        rows = decode_payload(payload.decode("utf-8", "replace"), chunk_size)
+        rows = decode_payload(payload, chunk_size, world_height)
+        if rows is None:
+            continue
         out.append((gx, gz, rows))
     return out
 
@@ -236,7 +330,7 @@ def parse_regions(files, chunk_size, world_height):
     """-> {(gridX, gridZ): (heights, surface, soil, valid)} across all files."""
     chunks = {}
     for path in files:
-        for gx, gz, rows in parse_region_file(path, chunk_size):
+        for gx, gz, rows in parse_region_file(path, chunk_size, world_height):
             store_chunk(chunks, gx, gz, rows, chunk_size, world_height)
     return chunks
 
@@ -260,9 +354,9 @@ def store_chunk(chunks, gx, gz, rows, chunk_size, world_height):
             if not pending:
                 continue
             row = rows[base + z]
-            if row is None or not any(row):
+            if row is None or not any(cell is not None for cell in row):
                 continue
-            for x in [c for c in pending if row[c] != 0]:
+            for x in [c for c in pending if row[c] is not None]:
                 tops[z][x] = y
                 pending.discard(x)
 
@@ -279,7 +373,7 @@ def store_chunk(chunks, gx, gz, rows, chunk_size, world_height):
             y = tops[z][x]
             if y < 0:
                 continue
-            while y > 0 and HASH_TO_NAME.get(int(rows[y * chunk_size + z][x])) == "water":
+            while y > 0 and rows[y * chunk_size + z][x] == "kingscraft:water":
                 y -= 1
             ground[z][x] = y
 
@@ -300,7 +394,7 @@ def store_chunk(chunks, gx, gz, rows, chunk_size, world_height):
             valid[z][x] = True
             src = rows[top * chunk_size + z][x]
             below_row = rows[(top - 1) * chunk_size + z] if top > 0 else None
-            below = below_row[x] if below_row is not None else 0
+            below = below_row[x] if below_row is not None else None
             surface[z][x] = surface_code(src)
             soil[z][x] = has_soil(below)
 
@@ -543,8 +637,8 @@ def print_report(height, surface, soil, valid, origin_x, origin_z, chunks, n_fil
                              f"{int(soil[y][x])}\n")
         print("Wrote " + outp)
     print("=" * 60)
-    print("NOTE: 'surface' is the exposed block, not a biome. Biome ids are not")
-    print("      stored in region dumps; use the in-game F3 overlay for those.")
+    print("NOTE: 'surface' is the exposed block, not a biome. The current payload")
+    print("      stores biome names separately; use kcr_to_text.py --biome or F3.")
     print("=" * 60)
 
 

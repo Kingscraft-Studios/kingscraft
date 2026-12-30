@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdint>
 #include <string>
 #include <utility>
 
@@ -13,30 +12,26 @@ class Block {
 protected:
     BlockModel model_;
     int textureBaseOffset_ = 0;
-    uint64_t encodedId_ = 0;
+    std::string name_;
     mutable AABB collisionBox_{glm::vec3(0.0f), glm::vec3(1.0f)};
     mutable bool collisionBoxReady_ = false;
 
     // Blocks without a model (air) use this.
-    Block() = default;
+    explicit Block(std::string name) : name_(std::move(name)) {}
 
     virtual AABB setCollisionBox() const = 0;
 public:
-    // Registers the block's identity and loads its model. The model path is
-    // derived from `name`: resources/models/block/<name>.json.
-    Block(uint64_t encodedId, std::string name);
+    // Registers the block's identity and loads its model from the separate
+    // model name: resources/models/block/<modelName>.json.
+    Block(std::string name, std::string modelName);
     virtual ~Block() = default;
 
     const BlockModel& getModel() const { return model_; }
+    const std::string& getName() const { return name_; }
 
     // Post-registration mutation only; initialization goes through the ctor.
     void setModel(BlockModel model) { model_ = std::move(model); }
-    void setEncodedId(uint64_t encoded) { encodedId_ = encoded; }
-
-    // Encoded uint64 identifier used as the persisted/cell value. Air overrides
-    // this to 0 (the "empty cell" encoding) so heightmaps, collision and the
-    // mesher keep treating 0 as "nothing".
-    virtual uint64_t getEncodedId() const { return encodedId_; }
+    virtual bool isAir() const { return false; }
 
     int getTextureBaseOffset() const { return textureBaseOffset_; }
     void setTextureBaseOffset(int offset) { textureBaseOffset_ = offset; }

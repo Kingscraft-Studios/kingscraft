@@ -4,9 +4,11 @@
 #include "common/IO/BinaryWriter.hpp"
 #include "common/Versions.hpp"
 #include "engine/Core/World/WorldMetadata.hpp"
+#include "engine/IO/Validators/WorldMetadataValidator.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -42,9 +44,12 @@ namespace kc::engine {
             WorldMetadata metadata;
         };
 
-        static constexpr std::uint16_t HEADER_SIZE = 8;
+        static constexpr std::uint16_t HEADER_SIZE = WorldMetadataValidator::HEADER_SIZE;
 
         static std::vector<char> serialize(const WorldMetadata& metadata) {
+            if (!WorldMetadataValidator::hasCurrentVersionStamps(metadata))
+                throw std::invalid_argument("Cannot serialize world metadata with unsupported version stamps");
+
             std::vector<char> out;
             common::BinaryWriter writer(out);
 
@@ -81,16 +86,12 @@ namespace kc::engine {
             common::BinaryReader reader(data.data(), data.size());
 
             char magic[sizeof(common::Magics::WORLD_METADATA_MAGIC)]{};
-            if (!reader.bytes(magic, sizeof(magic))) return fail();
-            for (std::size_t i = 0; i < sizeof(magic); ++i) {
-                if (magic[i] != common::Magics::WORLD_METADATA_MAGIC[i]) return fail();
-            }
-
             std::uint16_t version = 0;
-            if (!reader.u16(version) || version != common::Versions::WORLD_FORMAT_VERSION) return fail();
-
             std::uint16_t headerSize = 0;
-            if (!reader.u16(headerSize) || headerSize != HEADER_SIZE) return fail();
+            if (!reader.bytes(magic, sizeof(magic)) || !reader.u16(version) ||
+                !reader.u16(headerSize) ||
+                !WorldMetadataValidator::isHeaderValid(magic, sizeof(magic), version, headerSize))
+                return fail();
 
             WorldMetadata metadata;
 
@@ -106,6 +107,7 @@ namespace kc::engine {
                 return fail();
             }
             if (!reader.f32(metadata.yaw) || !reader.f32(metadata.pitch)) return fail();
+            if (!WorldMetadataValidator::hasCurrentVersionStamps(metadata)) return fail();
 
             outcome.metadata = std::move(metadata);
             outcome.result = LoadResult::Ok;

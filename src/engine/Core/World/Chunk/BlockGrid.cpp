@@ -1,7 +1,6 @@
 #include "engine/Core/World/Chunk/BlockGrid.hpp"
 
 #include "engine/Core/Blocks/Block.hpp"
-#include "engine/Core/Registry/Registry.hpp"
 
 #include <algorithm>
 
@@ -10,7 +9,7 @@ namespace kc::engine {
     BlockGrid::BlockGrid(int chunkSize, int height)
         : chunkSize(chunkSize), height(height) {
         if (chunkSize > 0 && height > 0) {
-            dense_.assign(static_cast<size_t>(chunkSize) * static_cast<size_t>(height) * static_cast<size_t>(chunkSize), 0ULL);
+            dense_.assign(static_cast<size_t>(chunkSize) * static_cast<size_t>(height) * static_cast<size_t>(chunkSize), nullptr);
         } else {
             dense_.clear();
         }
@@ -22,17 +21,11 @@ namespace kc::engine {
     }
 
     const Block* BlockGrid::get(const Location& loc) const {
-        const uint64_t encoded = getEncodedId(loc);
-        if (encoded == 0) return nullptr;
-        return Registry<Block>::getRegistry().get(encoded);
-    }
-
-    uint64_t BlockGrid::getEncodedId(const Location& loc) const {
-        if (!inBounds(loc)) return 0;
+        if (!inBounds(loc)) return nullptr;
         const size_t idx = static_cast<size_t>(loc.y) * static_cast<size_t>(chunkSize) * static_cast<size_t>(chunkSize) +
                            static_cast<size_t>(loc.z) * static_cast<size_t>(chunkSize) +
                            static_cast<size_t>(loc.x);
-        if (idx >= dense_.size()) return 0;
+        if (idx >= dense_.size()) return nullptr;
         return dense_[idx];
     }
 
@@ -42,7 +35,7 @@ namespace kc::engine {
                            static_cast<size_t>(loc.z) * static_cast<size_t>(chunkSize) +
                            static_cast<size_t>(loc.x);
         if (idx >= dense_.size()) return;
-        dense_[idx] = block.getEncodedId();
+        dense_[idx] = block.isAir() ? nullptr : &block;
     }
 
     size_t BlockGrid::getVolume() const {
@@ -55,13 +48,16 @@ namespace kc::engine {
         cloned->chunkSize = chunkSize;
         cloned->height = height;
         cloned->dense_ = dense_;
+        cloned->biomeIdentifiers_ = biomeIdentifiers_;
         return cloned;
     }
 
-    std::shared_ptr<BlockGrid> BlockGrid::fromVector(const std::vector<uint64_t>& data, int chunkSize, int height) {
+    std::shared_ptr<BlockGrid> BlockGrid::fromVector(const std::vector<const Block*>& data, int chunkSize, int height,
+                                                     const std::vector<std::string>& biomeIdentifiers) {
         auto grid = std::make_shared<BlockGrid>();
         grid->chunkSize = chunkSize;
         grid->height = height;
+        grid->biomeIdentifiers_ = biomeIdentifiers;
         const size_t expected = (chunkSize > 0 && height > 0) ? (static_cast<size_t>(chunkSize) * static_cast<size_t>(height) * static_cast<size_t>(chunkSize)) : 0;
         if (expected == 0) {
             grid->dense_.clear();
@@ -71,22 +67,25 @@ namespace kc::engine {
             grid->dense_ = data;
         } else if (data.size() < expected) {
             grid->dense_ = data;
-            grid->dense_.resize(expected, 0ULL);
+            grid->dense_.resize(expected, nullptr);
         } else {
             grid->dense_.assign(data.begin(), data.begin() + expected);
+        }
+        for (const Block*& block : grid->dense_) {
+            if (block && block->isAir()) block = nullptr;
         }
         return grid;
     }
 
-    std::vector<uint64_t> BlockGrid::toVector() const {
+    std::vector<const Block*> BlockGrid::toVector() const {
         return dense_;
     }
 
     void BlockGrid::fillAir() {
         if (!dense_.empty()) {
-            std::fill(dense_.begin(), dense_.end(), 0ULL);
+            std::fill(dense_.begin(), dense_.end(), nullptr);
         } else if (chunkSize > 0 && height > 0) {
-            dense_.assign(static_cast<size_t>(chunkSize) * static_cast<size_t>(height) * static_cast<size_t>(chunkSize), 0ULL);
+            dense_.assign(static_cast<size_t>(chunkSize) * static_cast<size_t>(height) * static_cast<size_t>(chunkSize), nullptr);
         }
     }
 

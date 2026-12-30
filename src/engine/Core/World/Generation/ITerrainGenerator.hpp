@@ -9,6 +9,8 @@
 
 namespace kc::engine {
 
+class Biome;
+
 class ITerrainGenerator {
 public:
     virtual ~ITerrainGenerator() = default;
@@ -17,8 +19,10 @@ public:
     // after construction and before any chunk generation is queued.
     virtual void initialize(const WorldMetadata& metadata) = 0;
 
-    virtual std::vector<uint64_t> generateBlocks(
+    virtual std::vector<const Block*> generateBlocks(
         int gridX, int gridZ, int chunkSize, int height) = 0;
+    // A materialized grid must carry the biome identifier selected for every
+    // X/Z column in the same generation pass as its terrain.
     virtual std::shared_ptr<BlockGrid> generateBlocksGrid(
         int gridX, int gridZ, int chunkSize, int height) { return nullptr; }
 
@@ -26,6 +30,11 @@ public:
     // the terrain answer at a column without leaking the noise graph.
     virtual int spawnSurfaceY(int worldX, int worldZ) const = 0;
     virtual int spawnSeaLevel() const = 0;
+    virtual const Biome* getBiomeAt(int worldX, int worldZ) const {
+        (void)worldX;
+        (void)worldZ;
+        return nullptr;
+    }
 
     // Re-seed/re-tune from an updated settings struct. Default no-op for
     // generators that read settings once.

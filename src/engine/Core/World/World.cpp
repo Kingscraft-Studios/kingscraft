@@ -6,10 +6,14 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <stdexcept>
+#include <string>
 
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Blocks/Block.hpp"
+#include "engine/Core/World/Biomes/Biome.hpp"
+#include "engine/Core/World/Biomes/Biomes.hpp"
 #include "engine/Core/World/Physics/Gravity.hpp"
 #include "engine/Event/Core/EventManager.hpp"
 #include "engine/Event/Events/BlockChangedEvent.hpp"
@@ -140,6 +144,31 @@ namespace {
         dst.transparentIndexCount = static_cast<uint32_t>(dst.transparentIndices.size());
     }
 
+    void populateBiomeIdentifiers(kc::engine::BlockGrid& grid, kc::engine::ITerrainGenerator& terrainGen, int gridX, int gridZ, int chunkSize) {
+        const size_t columnCount = static_cast<size_t>(chunkSize) * chunkSize;
+        const auto& existing = grid.getBiomeIdentifiers();
+        if (existing.size() == columnCount && std::all_of(existing.begin(), existing.end(), [](const std::string& id) { return !id.empty(); }))
+            return;
+
+        std::vector<std::string> identifiers;
+        identifiers.reserve(columnCount);
+        for (int z = 0; z < chunkSize; ++z) {
+            for (int x = 0; x < chunkSize; ++x) {
+                const int worldX = gridX * chunkSize + x;
+                const int worldZ = gridZ * chunkSize + z;
+                const kc::engine::Biome* biome = terrainGen.getBiomeAt(worldX, worldZ);
+                if (!biome)
+                    throw std::runtime_error("Terrain generator returned no biome for a chunk column");
+                const std::string& name = biome->getName();
+
+                if (name.empty())
+                    throw std::runtime_error("Terrain generator did not provide a biome name for a chunk column");
+                identifiers.push_back(name);
+            }
+        }
+        grid.setBiomeIdentifiers(std::move(identifiers));
+    }
+
 } // namespace
 
 namespace kc::engine {
@@ -213,7 +242,7 @@ namespace kc::engine {
                 if (!data) continue;
                 int gx = chunkKeyX(key);
                 int gz = chunkKeyZ(key);
-                regions.queueSave(gx, gz, data->toVector());
+                regions.queueSave(gx, gz, data->toVector(), data->getBiomeIdentifiers());
             }
         }
 
@@ -348,6 +377,46 @@ namespace kc::engine {
         return chunk->localToWorldY(chunk->getOceanFloorTopY(lx, lz));
     }
 
+    const Biome* World::getBiomeAt(int worldX, int worldZ) const {
+        const int gx = worldToGrid(static_cast<float>(worldX), chunkSize_);
+        const int gz = worldToGrid(static_cast<float>(worldZ), chunkSize_);
+        const int lx = worldX - gx * chunkSize_;
+        const int lz = worldZ - gz * chunkSize_;
+        std::string identifier;
+
+        if (const Chunk* chunk = getChunk(gx, gz)) {
+            const auto grid = chunk->getBlockGrid();
+            if (grid) {
+                const auto& biomes = grid->getBiomeIdentifiers();
+                const std::size_t index = static_cast<std::size_t>(lz) * chunkSize_ + lx;
+                if (index < biomes.size()) identifier = biomes[index];
+            }
+        } else {
+            const ChunkData data = IO::Get().getBuiltinTemplates().getRegionTemplate().load(gx, gz);
+            const std::size_t index = static_cast<std::size_t>(lz) * chunkSize_ + lx;
+            if (index < data.biomeIdentifiers.size()) identifier = data.biomeIdentifiers[index];
+        }
+
+        if (!identifier.empty()) {
+            const Biome* biome = Biomes::GRASSLANDS;
+            if (biome && identifier == biome->getName()) return biome;
+            biome = Biomes::FOREST;
+            if (biome && identifier == biome->getName()) return biome;
+            biome = Biomes::DESERT;
+            if (biome && identifier == biome->getName()) return biome;
+            biome = Biomes::MOUNTAINS;
+            if (biome && identifier == biome->getName()) return biome;
+            biome = Biomes::OCEAN;
+            if (biome && identifier == biome->getName()) return biome;
+            biome = Biomes::RIVER;
+            if (biome && identifier == biome->getName()) return biome;
+            biome = Biomes::BEACH;
+            if (biome && identifier == biome->getName()) return biome;
+            throw std::runtime_error("Chunk data references an unknown biome name: " + identifier);
+        }
+        return terrainGen_.getBiomeAt(worldX, worldZ);
+    }
+
     void World::remeshDirtyChunks() {
         // Block edits are now rebuilt on the mesher thread: collect the
         // affected subchunks per dirty chunk and hand the mesher a task. The
@@ -382,14 +451,17 @@ namespace kc::engine {
         int N = chunkSize_;
         int h = height_;
 
-        auto blockIds = IO::Get().getBuiltinTemplates().getRegionTemplate().load(gridX, gridZ);
-        if (blockIds.empty()) {
+        ChunkData chunkData = IO::Get().getBuiltinTemplates().getRegionTemplate().load(gridX, gridZ);
+        BlockGridPtr handle;
+        if (chunkData.blocks.empty()) {
             auto g3 = terrainGen_.generateBlocksGrid(gridX, gridZ, N, h);
-            if (g3) blockIds = g3->toVector();
-            else blockIds = terrainGen_.generateBlocks(gridX, gridZ, N, h);
+            if (g3) handle = std::move(g3);
+            else handle = BlockGrid::fromVector(
+                terrainGen_.generateBlocks(gridX, gridZ, N, h), N, h);
+        } else {
+            handle = BlockGrid::fromVector(chunkData.blocks, N, h, chunkData.biomeIdentifiers);
         }
-
-        BlockGridPtr handle = BlockGrid::fromVector(blockIds, N, h);
+        if (chunkData.blocks.empty()) populateBiomeIdentifiers(*handle, terrainGen_, gridX, gridZ, N);
         {
             std::lock_guard<std::mutex> lock(cacheMutex_);
             blockCache_[makeChunkKey(gridX, gridZ)] = handle;
@@ -452,7 +524,8 @@ namespace kc::engine {
             auto cacheIt = blockCache_.find(key);
             bool saveAll = saveAllChunks_.load(std::memory_order_relaxed);
             if (cacheIt != blockCache_.end() && cacheIt->second && (saveAll || unsavedChunks_.count(key))) {
-                IO::Get().getBuiltinTemplates().getRegionTemplate().queueSave(gridX, gridZ, cacheIt->second->toVector());
+                IO::Get().getBuiltinTemplates().getRegionTemplate().queueSave(
+                    gridX, gridZ, cacheIt->second->toVector(), cacheIt->second->getBiomeIdentifiers());
             }
             unsavedChunks_.erase(key);
         }
@@ -494,7 +567,7 @@ namespace kc::engine {
             if (!data) continue;
             int gx = chunkKeyX(key);
             int gz = chunkKeyZ(key);
-            regions.queueSave(gx, gz, data->toVector());
+            regions.queueSave(gx, gz, data->toVector(), data->getBiomeIdentifiers());
         }
     }
 
@@ -534,8 +607,8 @@ namespace kc::engine {
                 blockCache_[makeChunkKey(gx, gz)] = prefetched;
             } else {
                 // TODO: Using IO Sequentially isn't a great idea
-                auto blockIds = IO::Get().getBuiltinTemplates().getRegionTemplate().load(gx, gz);
-                if (blockIds.empty()) {
+                ChunkData chunkData = IO::Get().getBuiltinTemplates().getRegionTemplate().load(gx, gz);
+                if (chunkData.blocks.empty()) {
                     // Deterministic regeneration from the hardcoded seed. Not
                     // written back to disk — a chunk on disk means it was edited.
                     auto genGrid = terrainGen_.generateBlocksGrid(gx, gz, chunkSize_, height_);
@@ -543,6 +616,7 @@ namespace kc::engine {
                         auto genVec = terrainGen_.generateBlocks(gx, gz, chunkSize_, height_);
                         genGrid = BlockGrid::fromVector(genVec, chunkSize_, height_);
                     }
+                    populateBiomeIdentifiers(*genGrid, terrainGen_, gx, gz, chunkSize_);
                     std::lock_guard<std::mutex> lock(cacheMutex_);
                     blockCache_[makeChunkKey(gx, gz)] = genGrid;
                     {
@@ -555,8 +629,10 @@ namespace kc::engine {
                     continue;
                 }
 
+                auto loadedGrid = BlockGrid::fromVector(
+                    chunkData.blocks, chunkSize_, height_, chunkData.biomeIdentifiers);
                 std::lock_guard<std::mutex> lock(cacheMutex_);
-                blockCache_[makeChunkKey(gx, gz)] = BlockGrid::fromVector(blockIds, chunkSize_, height_);
+                blockCache_[makeChunkKey(gx, gz)] = std::move(loadedGrid);
             }
 
             {
@@ -874,18 +950,20 @@ namespace kc::engine {
             const int gz = task.second;
             const uint64_t key = makeChunkKey(gx, gz);
             // TODO: Using IO Sequentially isn't a great idea
-            auto blockIds = IO::Get().getBuiltinTemplates().getRegionTemplate().load(gx, gz);
+            ChunkData chunkData = IO::Get().getBuiltinTemplates().getRegionTemplate().load(gx, gz);
             BlockGridPtr grid;
-            if (!blockIds.empty()) {
-                grid = BlockGrid::fromVector(blockIds, chunkSize_, height_);
+            if (!chunkData.blocks.empty()) {
+                grid = BlockGrid::fromVector(
+                    chunkData.blocks, chunkSize_, height_, chunkData.biomeIdentifiers);
             } else {
                 auto g2 = terrainGen_.generateBlocksGrid(gx, gz, chunkSize_, height_);
                 if (g2) {
                     grid = g2;
                 } else {
-                    blockIds = terrainGen_.generateBlocks(gx, gz, chunkSize_, height_);
+                    auto blockIds = terrainGen_.generateBlocks(gx, gz, chunkSize_, height_);
                     grid = BlockGrid::fromVector(blockIds, chunkSize_, height_);
                 }
+                populateBiomeIdentifiers(*grid, terrainGen_, gx, gz, chunkSize_);
             }
 
             std::lock_guard<std::mutex> lock(prefetchMutex_);

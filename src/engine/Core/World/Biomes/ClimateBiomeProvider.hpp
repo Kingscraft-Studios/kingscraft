@@ -49,14 +49,14 @@ namespace kc::engine {
 
         // Climate-only resolution. It can classify broad ocean and river bands,
         // but cannot use the height term for mountains.
-        RegistryKey<Biome> biomeFor(const kc::engine::Climate& c) const {
+        const Biome* biomeFor(const kc::engine::Climate& c) const {
             return biomeFor(c, unknownSurfaceY, unknownSurfaceY, 0);
         }
 
         // Authoritative resolution.
         //
-        RegistryKey<Biome> biomeFor(const kc::engine::Climate& c, int naturalSurfaceY, int surfaceY,
-                                    int seaLevel, bool lakeWater = false) const {
+        const Biome* biomeFor(const Climate& c, int naturalSurfaceY, int surfaceY,
+                              int seaLevel, bool lakeWater = false) const {
             // Explicit inland lakes and ridge-cut channels use river identity and
             // rules. This takes precedence over continentalness so a small pond
             // cannot be mislabeled as ocean just because of its underlying field.
@@ -81,15 +81,15 @@ namespace kc::engine {
             return Biomes::DESERT;
         }
 
-        RegistryKey<Biome> getBiome(int worldX, int worldZ) const override {
+        const Biome* getBiome(int worldX, int worldZ) const override {
             return biomeFor(climateAt(worldX, worldZ));
         }
 
         // `surfaceY` is the column's natural height. The shared climate fields
         // already contain the river valley, so only optional lake shaping needs
         // to be reapplied for this query.
-        RegistryKey<Biome> getBiomeForColumn(int worldX, int worldZ, int surfaceY,
-                                             int seaLevel) const override {
+        const Biome* getBiomeForColumn(int worldX, int worldZ, int surfaceY,
+                                       int seaLevel) const override {
             if (surfaceY == unknownSurfaceY) {
                 return biomeFor(climateAt(worldX, worldZ), unknownSurfaceY, unknownSurfaceY, seaLevel);
             }

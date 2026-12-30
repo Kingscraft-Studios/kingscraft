@@ -1,4 +1,4 @@
-#include "engine/IO/Cache/Storage/ShaderCacheStorage.hpp"
+#include "engine/IO/Cache/ShaderCache.hpp"
 
 #include "common/Versions.hpp"
 #include "engine/IO/Cache/Constants/ShaderCacheConstants.hpp"
@@ -17,7 +17,7 @@ namespace kc::engine {
 
     }
 
-    void ShaderCacheStorage::load() {
+    void ShaderCache::load() {
         auto& shaderTemplate = IO::Get().getBuiltinTemplates().getShaderTemplate();
 
         const auto sources = shaderTemplate.listSources(SHADER_SOURCE_DIR, true);
@@ -92,11 +92,11 @@ namespace kc::engine {
                                  compiled, cached, failed));
     }
 
-    bool ShaderCacheStorage::has(const std::string& name, ShaderStage stage) const {
+    bool ShaderCache::has(const std::string& name, ShaderStage stage) const {
         return shaders.find(makeKey(name, stage)) != shaders.end();
     }
 
-    const std::vector<char>& ShaderCacheStorage::get(const std::string& name, ShaderStage stage) const {
+    const std::vector<char>& ShaderCache::get(const std::string& name, ShaderStage stage) const {
         const std::string key = makeKey(name, stage);
         const auto it = shaders.find(key);
         if (it == shaders.end()) {
@@ -107,7 +107,7 @@ namespace kc::engine {
         return it->second;
     }
 
-    bool ShaderCacheStorage::loadCached(const std::string& cacheName,
+    bool ShaderCache::loadCached(const std::string& cacheName,
                                         const std::array<uint8_t, 16>& hash,
                                         std::vector<char>& out) {
         auto& cacheTemplate = IO::Get().getBuiltinTemplates().getCacheTemplate();

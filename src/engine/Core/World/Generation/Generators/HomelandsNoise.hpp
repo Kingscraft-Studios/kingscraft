@@ -1,13 +1,13 @@
 #pragma once
 
 #include <algorithm>
-#include "engine/Util/StringUtils.hpp"
 #include <array>
 #include <cmath>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "engine/Core/Resources/ResourceKey.hpp"
 #include "engine/Core/World/Generation/Noise/BlendedNoise.hpp"
 #include "engine/Core/World/Generation/Density/DensityGraph.hpp"
 #include "engine/Core/World/Generation/Random/RandomSource.hpp"
@@ -518,7 +518,8 @@ namespace kc::engine {
         static constexpr float lakeGateHi = 0.44f;  // gate reaches 1 here
 
         int addNoise(const PositionalRandomFactory& rootFactory, const std::string& id) {
-            const std::unique_ptr<RandomSource> seeded = rootFactory.fromHashOf(StringUtils::build("minecraft:{}", id));
+            const std::string noiseIdentifier = ResourceKey::of("minecraft", id).getIdentifier();
+            const std::unique_ptr<RandomSource> seeded = rootFactory.fromHashOf(noiseIdentifier);
             NormalNoise noise(parameters(id));
             noise.create(*seeded);
             return graph.addNoise(std::move(noise));

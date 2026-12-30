@@ -3,19 +3,20 @@
 #include "common/IO/BinaryReader.hpp"
 #include "common/IO/BinaryWriter.hpp"
 #include "common/Versions.hpp"
+#include "engine/IO/Validators/ChunkValidator.hpp"
+#include "engine/IO/Validators/RegionValidator.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace kc::engine::kcr {
-    // KCF-1 style container for phase 1: a binary region file that wraps the
-    // existing text chunk codec. Chunk identity lives in the region directory
-    // plus a per-chunk KCH header, replacing the old "#R"/"#C" tag lines. The
-    // chunk payload itself is still ChunkTemplate::serialize output byte for
-    // byte — no codec change here.
+    // KCF-1 style binary region container. Chunk identity lives in the region
+    // directory plus a per-chunk KCH header, replacing the old "#R"/"#C" tag
+    // lines. The chunk payload is an independently versioned sectioned codec.
     //
     //   r.<regX>.<regZ>.kcr
     //     KcrHeader  (32 bytes)
@@ -65,6 +66,8 @@ namespace kc::engine::kcr {
     };
 
     inline void writeRegionHeader(common::BinaryWriter& w, const KcrHeader& h) {
+        if (h.version != common::Versions::REGION_FORMAT_VERSION)
+            throw std::invalid_argument("Cannot write a region header with an unsupported version");
         w.magic(common::Magics::REGION_MAGIC, 4);
         w.u16(h.version);
         w.i32(h.regionX);
@@ -77,8 +80,8 @@ namespace kc::engine::kcr {
     inline bool readRegionHeader(common::BinaryReader& r, KcrHeader& h) {
         char magic[4];
         if (!r.bytes(magic, 4)) return false;
-        if (std::memcmp(magic, common::Magics::REGION_MAGIC, 4) != 0) return false;
-        if (!r.u16(h.version) || h.version != common::Versions::REGION_FORMAT_VERSION) return false;
+        if (!r.u16(h.version) ||
+            !RegionValidator::isHeaderValid(magic, sizeof(magic), h.version)) return false;
         if (!r.i32(h.regionX)) return false;
         if (!r.i32(h.regionZ)) return false;
         if (!r.u32(h.chunkCount)) return false;
@@ -160,6 +163,8 @@ namespace kc::engine::kcr {
     inline std::vector<char> buildChunkRecord(int32_t gx, int32_t gz, uint8_t state,
                                               uint16_t payloadVersion,
                                               const std::vector<char>& payload) {
+        if (payloadVersion != common::Versions::CHUNK_FORMAT_VERSION)
+            throw std::invalid_argument("Cannot write a chunk record with an unsupported payload version");
         std::vector<char> out;
         out.reserve(CHUNK_HEADER_SIZE + payload.size());
         common::BinaryWriter w(out);
@@ -187,12 +192,13 @@ namespace kc::engine::kcr {
         char magic[4];
         KchHeader h;
         if (!r.bytes(magic, 4)) return false;
-        if (std::memcmp(magic, common::Magics::CHUNK_MAGIC, 4) != 0) return false;
-        if (!r.u16(h.version) || h.version != common::Versions::CHUNK_FORMAT_VERSION) return false;
+        if (!r.u16(h.version)) return false;
         if (!r.i32(h.chunkX) || !r.i32(h.chunkZ)) return false;
         if (!r.u8(h.state)) return false;
         if (!r.u8(h.flags)) return false;
-        if (!r.u16(h.payloadVersion)) return false;
+        if (!r.u16(h.payloadVersion) ||
+            !ChunkValidator::isRecordHeaderValid(magic, sizeof(magic), h.version, h.payloadVersion))
+            return false;
         if (!r.u32(h.payloadSize)) return false;
 
         if (h.chunkX != expectX || h.chunkZ != expectZ) return false;

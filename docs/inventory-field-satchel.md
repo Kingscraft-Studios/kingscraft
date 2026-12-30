@@ -539,8 +539,9 @@ These are the inputs that cannot be inferred from code.
       player control is disabled and the cursor is freed. Single-player only.
 - [ ] **Player data location:** recommend a separate `world/players/player.kcp`
       rather than growing `world.kcw`. See §7.
-- [ ] **Persistence identity:** recommend storing the FNV-1a encoded item id
-      (u64), matching how blocks are stored, plus a format version.
+- [ ] **Persistence identity:** store canonical item names such as
+      `kingscraft:stone` in a file-local palette and refer to them by compact
+      slot indices; include a format version.
 - [ ] **Cinzel licence:** confirm the bundled font may ship in your distribution
       (Cinzel is generally OFL; verify the exact file/licence before release).
 
@@ -585,8 +586,7 @@ If you want the painted version later, provide:
 
 ```text
 Item
-  encodedId : u64          stable FNV-1a of "kingscraft:<path>"
-  identifier : string      "kingscraft:stone" (debug/UI only)
+  identifier : string      canonical name, e.g. "kingscraft:stone"
   displayName : string
   description : string     one ASCII line
   maxStack : u16           v1: 64 for all block items
@@ -595,7 +595,7 @@ Item
   collectable : bool
 
 ItemStack
-  itemId : u64             0 = empty
+  itemIdentifier : string  empty = no item; canonical registered name otherwise
   count : u16              0 = empty, 1..maxStack otherwise
 
 Inventory
@@ -607,13 +607,15 @@ Inventory
 
 Rules:
 
-- An empty slot is `itemId == 0` or `count == 0`; normalize both to empty.
+- An empty slot is `itemIdentifier.empty()` or `count == 0`; normalize both to
+  empty.
 - Never store a count above `maxStack`; overflow must go to another slot or be
   rejected with a visible message.
 - Item registry is derived from the block registry in v1. Items that are not
   blocks (tools, food) are out of scope.
-- Do not store pointers to registry entries in saved data or long-lived state.
-  Store `encodedId`; resolve through the registry when needed.
+- Do not store pointers to registry entries in saved data. Persist distinct
+  canonical item identifiers in a file-local palette, refer to those names by
+  compact slot indices, and resolve names through the registry when needed.
 - The block registry may reload (F10). Item icons and names must refresh without
   losing inventory contents. Rebuild icon styles in the same place
   `UiHotbarOverlay::refresh` is triggered.
@@ -755,8 +757,12 @@ headerSize     u16
 selectedBelt   u8
 reserved       u8[3]
 slotCount      u16       36
+itemNameCount  u16
+for each distinct item name:
+  nameLength   u16
+  name         bytes     canonical registered identifier, e.g. "kingscraft:stone"
 for 36 slots:
-  itemId       u64       0 = empty
+  itemNameIndex u16      0xffff = empty; otherwise index into item-name palette
   count        u16       0 = empty
 ```
 
@@ -781,11 +787,11 @@ world metadata and makes future multiplayer harder.
 | `player.kcp` missing | Empty inventory, no error spam |
 | Bad magic/version/size | Empty inventory + warning |
 | Count > maxStack | Clamp and log |
-| Unknown encoded item id | Drop that slot to empty + log (registry changed) |
+| Unknown item name | Drop that slot to empty + log (registry changed) |
 | Duplicate/over-cap stack | Normalize on load |
 | Inventory full on break | Do not break; `Pack is full` |
 | Inventory full on close with held stack | Keep satchel open; `Pack is full` |
-| Registry reload changes icon layers | Refresh icons, keep item ids |
+| Registry reload changes icon layers | Refresh icons, keep canonical item names |
 | Window resize | Rescale all metrics; clamp scale |
 | Death while open | Return held, close, then death screen |
 | Debug mode + inventory | Inventory closes first on Esc; do not fight over cursor |
@@ -957,7 +963,7 @@ Goal: see the real screen and iterate on look **before** data exists.
 - [ ] Load on world load; missing file → empty inventory
 - [ ] Corrupt file → empty inventory + warning, world untouched
 - [ ] Save on satchel close and world save/shutdown
-- [ ] Unknown item ids dropped safely on load
+- [ ] Unknown item names dropped safely on load
 - [ ] Quit/reload round-trip verified
 - [ ] `docs/world-format.md` updated with the player data format
 

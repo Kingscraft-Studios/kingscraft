@@ -4,11 +4,13 @@
 namespace kc::engine {
     class AirBlock : public Block {
     public:
+        explicit AirBlock(const std::string& name) : Block(name) {}
+
         AABB setCollisionBox() const override {
             return AABB(glm::vec3(0.0f), glm::vec3(0.0f));
         }
 
-        uint64_t getEncodedId() const override { return 0; }
+        bool isAir() const override { return true; }
         bool isSolid() const override { return false; }
         bool isReplaceable() const override { return true; }
         int getLightAbsorption() const override { return 0; }

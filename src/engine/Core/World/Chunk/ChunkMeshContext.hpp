@@ -69,8 +69,9 @@ namespace kc::engine {
     class BlockInfoTable {
     public:
         void build() {
-            blocksById_.clear();
-            Registry<Block>::getRegistry().forEach([this](uint64_t encodedId, const Block& block) {
+            blocksByPointer_.clear();
+            Registry<Block>::getRegistry().forEach([this](const std::string&, const Block& block) {
+                if (block.isAir()) return;
                 MeshBlockInfo blockInfo;
                 blockInfo.block = &block;
                 blockInfo.transparent = block.isTransparent();
@@ -83,16 +84,16 @@ namespace kc::engine {
                             block.getTextureBaseOffset() + quad->tileIndex);
                     }
                 }
-                blocksById_.emplace(encodedId, blockInfo);
+                blocksByPointer_.emplace(&block, blockInfo);
             });
         }
-        const MeshBlockInfo* get(uint64_t encodedId) const {
-            if (encodedId == 0) return nullptr;
-            auto it = blocksById_.find(encodedId);
-            return it != blocksById_.end() ? &it->second : nullptr;
+        const MeshBlockInfo* get(const Block* block) const {
+            if (!block || block->isAir()) return nullptr;
+            auto it = blocksByPointer_.find(block);
+            return it != blocksByPointer_.end() ? &it->second : nullptr;
         }
     private:
-        std::unordered_map<uint64_t, MeshBlockInfo> blocksById_;
+        std::unordered_map<const Block*, MeshBlockInfo> blocksByPointer_;
     };
 
     struct MeshChunkData {
@@ -149,7 +150,7 @@ namespace kc::engine {
                     const size_t iz = static_cast<size_t>(z + 1);
                     for (int x = -1; x <= N; ++x) {
                         const size_t ix = static_cast<size_t>(x + 1);
-                        const MeshBlockInfo* blockInfo = info.get(getEncodedId(x, y, z));
+                        const MeshBlockInfo* blockInfo = info.get(getBlockAt(x, y, z));
                         blockCells[iy * layer + iz * side + ix] = {blockInfo};
                         if (!blockInfo) continue;
                         if (!blockInfo->fullCube) {
@@ -187,34 +188,25 @@ namespace kc::engine {
             return fullCubeZRows[static_cast<size_t>(y + 1) * side + static_cast<size_t>(x + 1)];
         }
 
-        uint64_t getEncodedId(int x, int y, int z) const {
-            if (y < 0 || y >= height) return 0;
+        const Block* getBlockAt(int x, int y, int z) const {
+            if (y < 0 || y >= height) return nullptr;
             if (x < 0) {
-                if (!edgeNegX || z < 0 || z >= N) return 0;
-                const Block* block = (*edgeNegX)[static_cast<size_t>(y) * N + z];
-                return block ? block->getEncodedId() : 0;
+                if (!edgeNegX || z < 0 || z >= N) return nullptr;
+                return (*edgeNegX)[static_cast<size_t>(y) * N + z];
             }
             if (x >= N) {
-                if (!edgePosX || z < 0 || z >= N) return 0;
-                const Block* block = (*edgePosX)[static_cast<size_t>(y) * N + z];
-                return block ? block->getEncodedId() : 0;
+                if (!edgePosX || z < 0 || z >= N) return nullptr;
+                return (*edgePosX)[static_cast<size_t>(y) * N + z];
             }
             if (z < 0) {
-                if (!edgeNegZ) return 0;
-                const Block* block = (*edgeNegZ)[static_cast<size_t>(y) * N + x];
-                return block ? block->getEncodedId() : 0;
+                if (!edgeNegZ) return nullptr;
+                return (*edgeNegZ)[static_cast<size_t>(y) * N + x];
             }
             if (z >= N) {
-                if (!edgePosZ) return 0;
-                const Block* block = (*edgePosZ)[static_cast<size_t>(y) * N + x];
-                return block ? block->getEncodedId() : 0;
+                if (!edgePosZ) return nullptr;
+                return (*edgePosZ)[static_cast<size_t>(y) * N + x];
             }
-            return blockGrid.getEncodedId(Location(x, y, z));
-        }
-
-        const Block* getBlockByEncodedId(uint64_t encodedId) const {
-            const MeshBlockInfo* blockInfo = info.get(encodedId);
-            return blockInfo ? blockInfo->block : nullptr;
+            return blockGrid.get(Location(x, y, z));
         }
 
     };
@@ -259,13 +251,6 @@ namespace kc::engine {
             return chunk.getFullCubeZMask(x, y);
         }
 
-        uint64_t getEncodedId(int x, int y, int z) const {
-            return chunk.getEncodedId(x, y, z);
-        }
-
-        const Block* getBlockByEncodedId(uint64_t encodedId) const {
-            return chunk.getBlockByEncodedId(encodedId);
-        }
 
         const Block* getBlock(int x, int y, int z) const {
             return getCell(x, y, z).block();

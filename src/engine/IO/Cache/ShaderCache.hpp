@@ -6,11 +6,11 @@
 #include <vector>
 
 #include "engine/IO/Cache/Constants/ShaderCacheConstants.hpp"
-#include "engine/IO/Cache/Validators/ShaderCacheValidator.hpp"
+#include "engine/IO/Validators/Cache/ShaderCacheValidator.hpp"
 #include "engine/Renderer/Vulkan/Pipeline/ShaderCompiler.hpp"
 
 namespace kc::engine {
-    class ShaderCacheStorage {
+    class ShaderCache {
     public:
         void load();
 

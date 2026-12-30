@@ -138,7 +138,10 @@ namespace kc::engine {
 
         std::copy(properties.pipelineCacheUUID, properties.pipelineCacheUUID + VK_UUID_SIZE, header.pipelineCacheUUID.begin());
 
-        header.engineVersion = common::Versions::ENGINE_CACHE_VERSION;
+        if (!header.setEngineVersion(common::Versions::ENGINE_VERSION)) {
+            LogUtils::error(ThreadName::Renderer, "Cache", "Engine version string is too long for the pipeline cache header.");
+            return;
+        }
 
         MessageBus::Get().send(ThreadName::Engine, [header, blob = std::move(blob)]() {
                 Engine::Get().getCacheManager().getPipelineCache().save(header, blob);

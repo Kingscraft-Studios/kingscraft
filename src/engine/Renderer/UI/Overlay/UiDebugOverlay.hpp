@@ -8,7 +8,6 @@
 
 #include <cmath>
 
-#include "engine/Core/Registry/RegistryKey.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/World/Biomes/Biome.hpp"
 #include "engine/Core/Threading/Threads/Kingscraft.hpp"
@@ -29,18 +28,12 @@ namespace kc::engine {
             if (World* world = Runtime::get().kingscraft->getWorldManager().getWorld()) {
                 const glm::vec3 body = world->getPlayer().getBodyPosition();
 
-                if (const auto* terrainGenerator = dynamic_cast<const DefaultTerrainGenerator*>(&world->getTerrainGenerator())) {
-                    // getBiomeAt() returns a RegistryKey by value; resolve it into a
-                    // guarded Biome* instead of binding a reference to the temporary.
-                    const RegistryKey<Biome> key = terrainGenerator->getBiomeAt(
-                        static_cast<int>(std::floor(body.x)),
-                        static_cast<int>(std::floor(body.z)));
-
-                    if (const Biome* biome = key) {
-                        const std::string& name = biome->getName();
-                        if (!name.empty()) {
-                            return name;
-                        }
+                if (const Biome* biome = world->getBiomeAt(
+                    static_cast<int>(std::floor(body.x)),
+                    static_cast<int>(std::floor(body.z)))) {
+                    const std::string& name = biome->getName();
+                    if (!name.empty()) {
+                        return name;
                     }
                 }
             }

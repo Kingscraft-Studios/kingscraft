@@ -15,7 +15,7 @@ namespace kc::engine {
     public:
         explicit ChunkTemplate(DiskLayer& disk) : IOTemplateBase(disk) {}
 
-        std::vector<uint64_t> load(int gridX, int gridZ) {
+        ChunkData load(int gridX, int gridZ) {
             auto path = buildPath(gridX, gridZ);
             auto fileData = readBytes(path);
             if (!fileData) return {};
@@ -24,11 +24,12 @@ namespace kc::engine {
             return ChunkSerializer::deserialize(*fileData);
         }
 
-        void save(int gridX, int gridZ, const std::vector<uint64_t>& data) {
+        void save(int gridX, int gridZ, const std::vector<const Block*>& data,
+                  const std::vector<std::string>& biomeIdentifiers) {
             auto path = buildPath(gridX, gridZ);
 
-            // Serialize the per-cell block ids
-            auto formatted = ChunkSerializer::serialize(data);
+            // Serialize the block-name palette and required per-column biome identifiers.
+            auto formatted = ChunkSerializer::serialize(data, biomeIdentifiers);
 
             // Save to Disk
             writeBytes(path, std::vector<char>(formatted.begin(), formatted.end()));

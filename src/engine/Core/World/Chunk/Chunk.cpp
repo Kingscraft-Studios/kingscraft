@@ -26,7 +26,7 @@ namespace kc::engine {
             void build() {
                 blocks_.clear();
                 flags_.clear();
-                Registry<Block>::getRegistry().forEach([this](uint64_t, const Block& block) {
+                Registry<Block>::getRegistry().forEach([this](const std::string&, const Block& block) {
                     BlockFlags f;
                     f.nonAir = true;
                     f.motionBlocks = block.isSolid();

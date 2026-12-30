@@ -7,6 +7,7 @@
 #include "engine/Core/World/Biomes/OceanBiome.hpp"
 #include "engine/Core/World/Biomes/RiverBiome.hpp"
 #include "engine/Core/World/Biomes/BeachBiome.hpp"
+#include "engine/Core/Registry/Registry.hpp"
 #include "engine/Core/Registry/RegistryCatalog.hpp"
 
 namespace kc::engine {
@@ -18,12 +19,12 @@ namespace kc::engine {
     void Biomes::registerBiomes() {
         auto& registry = Registry<Biome>::getRegistry();
 
-        registry.add(GRASSLANDS, std::make_unique<GrasslandsBiome>("grasslands"));
-        registry.add(FOREST, std::make_unique<ForestBiome>("forest"));
-        registry.add(DESERT, std::make_unique<DesertBiome>("desert"));
-        registry.add(MOUNTAINS, std::make_unique<MountainsBiome>("mountains"));
-        registry.add(OCEAN, std::make_unique<OceanBiome>("ocean"));
-        registry.add(RIVER, std::make_unique<RiverBiome>("river"));
-        registry.add(BEACH, std::make_unique<BeachBiome>("beach"));
+        registry.add(GRASSLANDS, std::make_unique<GrasslandsBiome>(GRASSLANDS.getIdentifier()));
+        registry.add(FOREST, std::make_unique<ForestBiome>(FOREST.getIdentifier()));
+        registry.add(DESERT, std::make_unique<DesertBiome>(DESERT.getIdentifier()));
+        registry.add(MOUNTAINS, std::make_unique<MountainsBiome>(MOUNTAINS.getIdentifier()));
+        registry.add(OCEAN, std::make_unique<OceanBiome>(OCEAN.getIdentifier()));
+        registry.add(RIVER, std::make_unique<RiverBiome>(RIVER.getIdentifier()));
+        registry.add(BEACH, std::make_unique<BeachBiome>(BEACH.getIdentifier()));
     }
 }

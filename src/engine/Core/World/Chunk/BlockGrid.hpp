@@ -1,6 +1,7 @@
 #pragma once
-#include <cstdint>
 #include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 #include "engine/Core/World/Chunk/Location.hpp"
 
@@ -9,8 +10,8 @@ namespace kc::engine {
     class Block;
 
     // Hybrid BlockGrid: dense array in memory for O(1) access + cache locality.
-    // Air (0) is the default and should NEVER be treated as a "special sparse entry".
-    // Serialization format remains unchanged in Phase 1.
+    // Air (nullptr) is the default and should NEVER be treated as a "special sparse entry".
+    // Biome identifiers accompany each materialized chunk once per X/Z column.
 
     class BlockGrid {
     public:
@@ -22,11 +23,8 @@ namespace kc::engine {
         BlockGrid& operator=(const BlockGrid&) = default;
         BlockGrid& operator=(BlockGrid&&) = default;
 
-        // Map Like API. Encoded ids are an internal storage detail: reads
-        // return the registered Block, and writes accept a Block directly.
+        // Map-like API: runtime cells hold registered block pointers directly.
         const Block* get(const Location& loc) const;
-        // Fast raw-cell access for meshing and other ID-oriented paths.
-        uint64_t getEncodedId(const Location& loc) const;
         void set(const Location& loc, const Block& block);
         bool inBounds(const Location& loc) const;
 
@@ -38,9 +36,15 @@ namespace kc::engine {
         // COW
         std::shared_ptr<BlockGrid> clone() const;
 
-        // Migration helpers (only for Phase 1 boundaries)
-        static std::shared_ptr<BlockGrid> fromVector(const std::vector<uint64_t>& data, int chunkSize, int height);
-        std::vector<uint64_t> toVector() const;
+        // Conversion between block vectors and the materialized grid.
+        static std::shared_ptr<BlockGrid> fromVector(const std::vector<const Block*>& data, int chunkSize, int height,
+                                                     const std::vector<std::string>& biomeIdentifiers = {});
+        std::vector<const Block*> toVector() const;
+
+        const std::vector<std::string>& getBiomeIdentifiers() const { return biomeIdentifiers_; }
+        void setBiomeIdentifiers(std::vector<std::string> identifiers) {
+            biomeIdentifiers_ = std::move(identifiers);
+        }
 
         void fillAir();
 
@@ -49,7 +53,9 @@ namespace kc::engine {
         int height = 0;
 
         // Row-major: index = y * chunkSize * chunkSize + z * chunkSize + x
-        std::vector<uint64_t> dense_;
+        std::vector<const Block*> dense_;
+        // Optional per-column biome names, indexed z * chunkSize + x.
+        std::vector<std::string> biomeIdentifiers_;
     };
 
     using BlockGridPtr = std::shared_ptr<BlockGrid>;

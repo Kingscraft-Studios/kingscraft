@@ -1,4 +1,4 @@
-#include "engine/IO/Cache/Validators/PipelineCacheValidator.hpp"
+#include "engine/IO/Validators/Cache/PipelineCacheValidator.hpp"
 
 #include "common/Versions.hpp"
 
@@ -21,8 +21,8 @@ namespace kc::engine {
             return false;
         }
 
-        if (header.engineVersion != common::Versions::ENGINE_CACHE_VERSION) {
-            LogUtils::error(ThreadName::Engine, "Cache", StringUtils::build("Failed: Engine Version Mismatch. Expected: {}", common::Versions::ENGINE_CACHE_VERSION));
+        if (std::string_view(header.engineVersion.data()) != common::Versions::ENGINE_VERSION) {
+            LogUtils::error(ThreadName::Engine, "Cache", StringUtils::build("Failed: Engine Version Mismatch. Expected: {}", common::Versions::ENGINE_VERSION));
             return false;
         }
 

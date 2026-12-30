@@ -47,6 +47,13 @@ namespace kc::engine {
 
             bool success = false;
 
+            if (outcome.result == WorldMetadataTemplate::LoadResult::Invalid) {
+                LogUtils::error(ThreadName::GameLogic, "World",
+                    "World metadata is invalid or incompatible; world creation aborted");
+                if (callback) callback(false);
+                return;
+            }
+
             try {
                 const bool loaded =
                     outcome.result == WorldMetadataTemplate::LoadResult::Ok;
