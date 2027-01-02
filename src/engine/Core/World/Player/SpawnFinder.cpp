@@ -53,9 +53,7 @@ namespace kc::engine {
         step_ = 0;
         inspected_ = 0;
         haveBest_ = false;
-        bestSurface_ = 0;
-        bestX_ = 0;
-        bestZ_ = 0;
+        bestColumn_ = Location{};
     }
 
     // Picks the closest patch of dry land to (originX, originZ) so a new world
@@ -128,7 +126,7 @@ namespace kc::engine {
 
                     // surfaceY is the top solid block; the caller stands the
                     // player one block above it.
-                    return Column{wx, centreY, wz, true};
+                    return Column{Location{wx, centreY, wz}, true};
                 }
             }
         }
@@ -202,11 +200,13 @@ namespace kc::engine {
             // Remember the highest ground anywhere seen. If the whole swept area
             // turns out to be water this is the shallowest point in it, which is
             // a far kinder outcome than the bottom of the sea.
-            if (!haveBest_ || surfaceY > bestSurface_) {
+            if (!haveBest_ || surfaceY > bestColumn_.y) {
                 haveBest_ = true;
-                bestSurface_ = surfaceY;
-                bestX_ = (originGx + ringDx) * cs + bestLocalX;
-                bestZ_ = (originGz + ringDz) * cs + bestLocalZ;
+                bestColumn_ = Location{
+                    (originGx + ringDx) * cs + bestLocalX,
+                    surfaceY,
+                    (originGz + ringDz) * cs + bestLocalZ
+                };
             }
 
             // Feet and head must both be clear of liquid, checked on the actual
@@ -230,7 +230,7 @@ namespace kc::engine {
 
             Result result;
             result.status = Status::Placed;
-            result.column = Column{wx, surfaceY, wz, true};
+            result.column = Column{Location{wx, surfaceY, wz}, true};
             return result;
         }
 
@@ -245,19 +245,17 @@ namespace kc::engine {
                 return {};
             }
             if (haveBest_) {
-                const int surfaceY = bestSurface_;
-                const int wx = bestX_;
-                const int wz = bestZ_;
+                const Location bestColumn = bestColumn_;
                 const int inspected = inspected_;
                 reset();
                 LogUtils::warn(ThreadName::GameLogic,
                     "World", StringUtils::build(
                         "No dry land within {} chunks ({} loaded chunks inspected); settling on the shallowest water at ({}, {}, {})",
-                        spawnSearchChunks, inspected, wx, surfaceY, wz));
+                        spawnSearchChunks, inspected, bestColumn.x, bestColumn.y, bestColumn.z));
 
                 Result result;
                 result.status = Status::Placed;
-                result.column = Column{wx, surfaceY, wz, false};
+                result.column = Column{bestColumn, false};
                 return result;
             }
         }

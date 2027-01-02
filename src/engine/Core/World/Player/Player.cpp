@@ -140,7 +140,7 @@ namespace kc::engine {
     }
 
     Player::Player(World& world, InputSystem& input, ActionRouter& actions)
-        : world_(world), input_(input), actions_(actions) {}
+        : world_(world), interactionManager_(*this, world), input_(input), actions_(actions) {}
 
     void Player::init() {
         inventory_.resetDefaults();
@@ -195,9 +195,9 @@ namespace kc::engine {
                 generator, originX, originZ, spawnSearchRadius)) {
             // surfaceY is the top solid block; the body starts one block above it.
             state_.spawnPos = glm::vec3(
-                centeredMin(column->x, Attributes::PLAYER_WIDTH),
-                static_cast<float>(column->surfaceY) + 1.0f,
-                centeredMin(column->z, Attributes::PLAYER_WIDTH));
+                centeredMin(column->location.x, Attributes::PLAYER_WIDTH),
+                static_cast<float>(column->location.y) + 1.0f,
+                centeredMin(column->location.z, Attributes::PLAYER_WIDTH));
 
         } else {
             LogUtils::warn(ThreadName::GameLogic, "World", StringUtils::build(
@@ -235,11 +235,11 @@ namespace kc::engine {
                 // The finder only picks where on the ground plane the spawn
                 // belongs; spawnPos keeps its Y and placeOnSurface resolves the
                 // body height from the column it reported.
-                state_.spawnPos = glm::vec3(centeredMin(found.column.x, Attributes::PLAYER_WIDTH),
+                state_.spawnPos = glm::vec3(centeredMin(found.column.location.x, Attributes::PLAYER_WIDTH),
                                             state_.spawnPos.y,
-                                            centeredMin(found.column.z, Attributes::PLAYER_WIDTH));
-                placeOnSurface(world_, found.column.x, found.column.surfaceY,
-                               found.column.z);
+                                            centeredMin(found.column.location.z, Attributes::PLAYER_WIDTH));
+                placeOnSurface(world_, found.column.location.x, found.column.location.y,
+                               found.column.location.z);
             }
 
             // A candidate column is not the same as a floor. Hold here until the

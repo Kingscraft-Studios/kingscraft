@@ -49,9 +49,7 @@ namespace kc::engine {
                 // so the highlight/break can never select water, letting it act
                 // as pure see-through scenery until physics arrives.
                 if (!block->isLiquid()) {
-                    result.x = curX;
-                    result.y = curY;
-                    result.z = curZ;
+                    result.location = Location{curX, curY, curZ};
                     result.face = face;
                     result.hit = true;
                     return result;

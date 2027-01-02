@@ -3,6 +3,7 @@
 #include "engine/Core/Math/Camera.hpp"
 #include "engine/Core/World/Physics/AABB.hpp"
 #include "engine/Core/World/Player/Inventory.hpp"
+#include "engine/Core/World/Player/PlayerInteractionManager.hpp"
 #include "engine/Core/World/Player/PlayerState.hpp"
 #include "engine/Core/World/Player/SpawnFinder.hpp"
 #include "engine/Input/ActionRouter.hpp"
@@ -60,6 +61,7 @@ namespace kc::engine {
         // Player owns Inventory; Inventory owns Hotbar. Callers reach the
         // hotbar through Inventory rather than through a Player member.
         Inventory& getInventory() { return inventory_; }
+        PlayerInteractionManager& getInteractionManager() { return interactionManager_; }
 
         // Derived from the authoritative CursorState published by InputThread.
         bool isCursorCaptured() const;
@@ -108,6 +110,7 @@ namespace kc::engine {
         Camera camera_;
         Inventory inventory_;
         World& world_;
+        PlayerInteractionManager interactionManager_;
         InputSystem& input_;
         ActionRouter& actions_;
         ContextHandle moveContext_;

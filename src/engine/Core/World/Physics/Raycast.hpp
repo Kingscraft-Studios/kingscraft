@@ -1,13 +1,14 @@
 #pragma once
 
 #include <glm/glm.hpp>
+#include "engine/Core/World/Chunk/Location.hpp"
 
 namespace kc::engine {
 
     class World;
 
     struct RaycastResult {
-        int x = 0, y = 0, z = 0;
+        Location location;
         int face = 0;
         bool hit = false;
     };

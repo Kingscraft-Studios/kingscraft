@@ -6,8 +6,6 @@
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/World/World.hpp"
 #include "engine/Event/Core/EventManager.hpp"
-#include "engine/Event/Events/BlockBreakEvent.hpp"
-#include "engine/Event/Events/BlockPlaceEvent.hpp"
 #include "engine/Renderer/UI/Debug/ProfilingCapture.hpp"
 #include "engine/Renderer/UI/UiWrapper.hpp"
 #include "engine/Renderer/UI/Engine/UiStyle.hpp"
@@ -16,8 +14,6 @@
 #include "engine/Input/Keys.hpp"
 #include "engine/Core/World/Physics/Raycast.hpp"
 #include "engine/Core/Threading/Runtime.hpp"
-#include "engine/Core/Blocks/Blocks.hpp"
-#include "engine/Core/Items/BlockItem.hpp"
 #include "engine/Core/Threading/Threads/Kingscraft.hpp"
 #include "engine/Core/Threading/Threads/InputThread.hpp"
 #include "engine/Core/Threading/Threads/RenderThread.hpp"
@@ -192,9 +188,7 @@ namespace kc::engine {
                                           world);
             if (hit.hit) {
                 scene.highlight.enabled = true;
-                scene.highlight.position = glm::vec3(static_cast<float>(hit.x),
-                                                     static_cast<float>(hit.y),
-                                                     static_cast<float>(hit.z));
+                scene.highlight.position = hit.location.toVec3();
             }
         }
 
@@ -251,7 +245,7 @@ namespace kc::engine {
         if (!hit.hit) return;
 
         if (button == GLFW_MOUSE_BUTTON_LEFT) {
-            EventManager::get().callEvent<BlockBreakEvent>(hit.x, hit.y, hit.z);
+            world.getPlayer().getInteractionManager().tryBreakBlock(hit.location);
             return;
         }
 
@@ -263,20 +257,13 @@ namespace kc::engine {
             {0, 0, 1},  {0, 0, -1},
         };
 
-        int placeX = hit.x + faceNormals[hit.face][0];
-        int placeY = hit.y + faceNormals[hit.face][1];
-        int placeZ = hit.z + faceNormals[hit.face][2];
+        Location placeLocation = hit.location;
+        placeLocation.x += faceNormals[hit.face][0];
+        placeLocation.y += faceNormals[hit.face][1];
+        placeLocation.z += faceNormals[hit.face][2];
 
-        // Public inventory reads expose Item, not ItemStack.
-        const Item* item = world.getPlayer().getInventory().getSelectedItem();
-        if (!item) return;
-        const auto* blockItem = dynamic_cast<const BlockItem*>(item);
-        if (!blockItem) return;
-        const Block* block = &blockItem->getBlock();
-
-        const Block* replaced = world.getBlock(placeX, placeY, placeZ);
-
-        EventManager::get().callEvent<BlockPlaceEvent>(placeX, placeY, placeZ, block, replaced, hit.face);
+        world.getPlayer().getInteractionManager().tryPlaceSelectedBlock(
+            placeLocation);
     }
 
 } // namespace kc::engine

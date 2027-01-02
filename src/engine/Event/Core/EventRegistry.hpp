@@ -4,9 +4,7 @@
 
 #include "engine/Event/Meta/TypeId.hpp"
 #include "engine/Event/Meta/TypeList.hpp"
-#include "engine/Event/Events/BlockBreakEvent.hpp"
 #include "engine/Event/Events/BlockChangedEvent.hpp"
-#include "engine/Event/Events/BlockPlaceEvent.hpp"
 #include "engine/Event/Events/ChunkLoadedEvent.hpp"
 #include "engine/Event/Events/ChunkUnloadedEvent.hpp"
 #include "engine/Event/Events/CursorTypeChangeEvent.hpp"
@@ -23,8 +21,6 @@ namespace kc::engine {
     // list registerListener<L>() folds over to discover L's handlers.
     using EventRegistryTypes = TypeList<
         RegistryBuildEvent,
-        BlockBreakEvent,
-        BlockPlaceEvent,
         BlockChangedEvent,
         PlayerDeathEvent,
         PlayerRespawnEvent,

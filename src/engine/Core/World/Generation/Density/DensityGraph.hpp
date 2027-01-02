@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "engine/Core/World/Chunk/Location.hpp"
 #include "engine/Core/World/Generation/Noise/BlendedNoise.hpp"
 #include "engine/Core/World/Generation/Density/CubicSpline.hpp"
 #include "engine/Core/World/Generation/Noise/NormalNoise.hpp"
@@ -61,11 +62,11 @@ namespace kc::engine {
             static constexpr size_t MASK3 = CAP3 - 1;
 
             struct Entry2 {
-                int x = 0, z = 0;
+                Location location;
                 uint32_t epoch = 0;
             };
             struct Entry3 {
-                int x = 0, y = 0, z = 0;
+                Location location;
                 uint32_t epoch = 0;
             };
 
@@ -411,20 +412,19 @@ namespace kc::engine {
             if (isPure2D(index)) {
                 size_t slot = c.last2;
                 if (slot == SIZE_MAX || c.entries2[slot].epoch != c.epoch2 ||
-                    c.entries2[slot].x != x || c.entries2[slot].z != z) {
+                    c.entries2[slot].location.x != x || c.entries2[slot].location.z != z) {
                     slot = hash2(x, z);
                     for (;;) {
                         SampleCache::Entry2& e = c.entries2[slot];
                         if (e.epoch != c.epoch2) {
-                            e.x = x;
-                            e.z = z;
+                            e.location = Location{x, z};
                             e.epoch = c.epoch2;
                             uint64_t* slotBits = &c.bits2[slot * c.words];
                             for (size_t w = 0; w < c.words; ++w) slotBits[w] = 0;
                             ++c.count2;
                             break;
                         }
-                        if (e.x == x && e.z == z) break;
+                        if (e.location.x == x && e.location.z == z) break;
                         slot = (slot + 1) & SampleCache::MASK2;
                     }
                     c.last2 = slot;
@@ -439,21 +439,20 @@ namespace kc::engine {
 
             size_t slot = c.last3;
             if (slot == SIZE_MAX || c.entries3[slot].epoch != c.epoch3 ||
-                c.entries3[slot].x != x || c.entries3[slot].y != y || c.entries3[slot].z != z) {
+                c.entries3[slot].location.x != x || c.entries3[slot].location.y != y ||
+                c.entries3[slot].location.z != z) {
                 slot = hash3(x, y, z);
                 for (;;) {
                     SampleCache::Entry3& e = c.entries3[slot];
                     if (e.epoch != c.epoch3) {
-                        e.x = x;
-                        e.y = y;
-                        e.z = z;
+                        e.location = Location{x, y, z};
                         e.epoch = c.epoch3;
                         uint64_t* slotBits = &c.bits3[slot * c.words];
                         for (size_t w = 0; w < c.words; ++w) slotBits[w] = 0;
                         ++c.count3;
                         break;
                     }
-                    if (e.x == x && e.y == y && e.z == z) break;
+                    if (e.location.x == x && e.location.y == y && e.location.z == z) break;
                     slot = (slot + 1) & SampleCache::MASK3;
                 }
                 c.last3 = slot;

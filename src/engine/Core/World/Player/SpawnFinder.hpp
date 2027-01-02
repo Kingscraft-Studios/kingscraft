@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include "engine/Core/World/Chunk/Location.hpp"
 
 namespace kc::engine {
 
@@ -21,9 +22,7 @@ namespace kc::engine {
     class SpawnFinder {
     public:
         struct Column {
-            int x = 0;          // world block coordinates
-            int surfaceY = 0;   // top solid block; feet go one block above it
-            int z = 0;
+            Location location;  // world block coordinates; Y is the top solid block
             // False when the sweep found no dry land and settled for the
             // shallowest water column instead.
             bool dry = false;
@@ -69,9 +68,7 @@ namespace kc::engine {
         int inspected_ = 0;
         // Shallowest column seen so far, used when the whole swept area turns out
         // to be water: better the top of a sandbar than the bottom of the sea.
-        int bestSurface_ = 0;
-        int bestX_ = 0;
-        int bestZ_ = 0;
+        Location bestColumn_;
         bool haveBest_ = false;
     };
 

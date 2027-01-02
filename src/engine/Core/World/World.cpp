@@ -263,10 +263,11 @@ namespace kc::engine {
             bucket.clear();
         }
 
-        // Release GPU residency and notify chunk listeners for every resident
-        // chunk before chunks_ is destroyed with the object. unloadChunk() is
-        // not used here: the metadata/region saves above already covered this
-        // session, and it would mutate the containers while iterating.
+        // Release GPU residency and publish an unload notification for every
+        // resident chunk before chunks_ is destroyed with the object.
+        // unloadChunk() is not used here: the metadata/region saves above
+        // already covered this session, and it would mutate containers while
+        // iterating.
         for (const auto& [key, chunk] : chunks_) {
             (void)chunk;
             const int gx = chunkKeyX(key);
@@ -276,7 +277,7 @@ namespace kc::engine {
                 Runtime::get().renderThread->getChunkUploader().unload(key);
             });
 
-            EventManager::get().callEvent<ChunkUnloadedEvent>(gx, gz);
+            EventManager::get().callEvent<ChunkUnloadedEvent>(Location{gx, gz});
         }
     }
 
@@ -332,7 +333,9 @@ namespace kc::engine {
         if (lz == 0) queueGateRemesh(gx, gz - 1, 2);                // -Z neighbor: re-cut its +Z face
         else if (lz == chunkSize_ - 1) queueGateRemesh(gx, gz + 1, 3); // +Z neighbor: re-cut its -Z face
 
-        EventManager::get().callEvent<BlockChangedEvent>(worldX, worldY, worldZ,
+        // Observers may react to the completed mutation; gameplay logic does
+        // not depend on event handlers for the world update above.
+        EventManager::get().callEvent<BlockChangedEvent>(Location{worldX, worldY, worldZ},
             previous, &block);
 
         mutationGen_.fetch_add(1, std::memory_order_relaxed);
@@ -504,7 +507,9 @@ namespace kc::engine {
         chunkCacheDirty_ = true;
         mutationGen_.fetch_add(1, std::memory_order_relaxed);
 
-        EventManager::get().callEvent<ChunkLoadedEvent>(gridX, gridZ);
+        // Notification only: installing the chunk and updating world state
+        // above is complete regardless of event listeners.
+        EventManager::get().callEvent<ChunkLoadedEvent>(Location{gridX, gridZ});
         // Synchronous spawn chunks are loaded one at a time. Re-cull already
         // loaded neighbors just as the async completion path does, or their
         // transparent boundary faces remain in the mesh from before this
@@ -549,7 +554,9 @@ namespace kc::engine {
         chunkCacheDirty_ = true;
         mutationGen_.fetch_add(1, std::memory_order_relaxed);
 
-        EventManager::get().callEvent<ChunkUnloadedEvent>(gridX, gridZ);
+        // Notification only: the chunk has already been removed from the live
+        // world; listeners are not responsible for lifecycle work.
+        EventManager::get().callEvent<ChunkUnloadedEvent>(Location{gridX, gridZ});
 
         // Neighbors lose this chunk's opaque border — mark them so their
         // faces toward it are re-emitted on the gen thread.
@@ -1030,7 +1037,8 @@ namespace kc::engine {
             chunks_[key] = std::move(r.chunk);
             chunkCacheDirty_ = true;
 
-            EventManager::get().callEvent<ChunkLoadedEvent>(r.gx, r.gz);
+            // Notify observers; neighbor culling remains direct World work.
+            EventManager::get().callEvent<ChunkLoadedEvent>(Location{r.gx, r.gz});
 
             // Border faces of already-loaded neighbors must be re-culled now
             // that this chunk exists. One-way only: we never mark during a

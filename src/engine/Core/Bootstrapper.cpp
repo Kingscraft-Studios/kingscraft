@@ -1,8 +1,5 @@
 #include "engine/Core/Bootstrapper.hpp"
 
-#include "engine/Event/Core/EventManager.hpp"
-#include "engine/Event/Listeners/ChunkLifecycleListener.hpp"
-#include "engine/Event/Listeners/PlayerBlockInteractionListener.hpp"
 #include "engine/Core/Threading/Threads/Engine.hpp"
 
 namespace kc::engine {
@@ -28,9 +25,5 @@ namespace kc::engine {
 
         // Pipeline cache
         Engine::Get().getCacheManager().getPipelineCache().load();
-
-        // Engine-wide event listeners ...
-        EventManager::get().registerListener<PlayerBlockInteractionListener>();
-        EventManager::get().registerListener<ChunkLifecycleListener>();
     }
 } // namespace kc::engine

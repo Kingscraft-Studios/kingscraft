@@ -1,5 +1,6 @@
 #pragma once
 #include "../Event.hpp"
+#include "engine/Core/World/Chunk/Location.hpp"
 
 namespace kc::engine {
 
@@ -8,10 +9,12 @@ namespace kc::engine {
     // 3x3 / boundary synchronous load).
     class ChunkLoadedEvent : public Event {
     public:
-        ChunkLoadedEvent(int gridX, int gridZ) : gridX_(gridX), gridZ_(gridZ) {}
-        int getGridX() const { return gridX_; }
-        int getGridZ() const { return gridZ_; }
+        explicit ChunkLoadedEvent(Location gridPosition) : gridPosition_(gridPosition) {}
+        ChunkLoadedEvent(int gridX, int gridZ) : gridPosition_(gridX, gridZ) {}
+        const Location& getGridPosition() const { return gridPosition_; }
+        int getGridX() const { return gridPosition_.x; }
+        int getGridZ() const { return gridPosition_.z; }
     private:
-        int gridX_ = 0, gridZ_ = 0;
+        Location gridPosition_;
     };
 }

@@ -14,6 +14,7 @@ namespace kc::engine {
         int z = 0;
 
         Location() = default;
+        Location(int x_, int z_) : x(x_), z(z_) {}
         Location(int x_, int y_, int z_) : x(x_), y(y_), z(z_) {}
         explicit Location(const glm::ivec3& v) : x(v.x), y(v.y), z(v.z) {}
         explicit Location(const glm::vec3& v) : x(static_cast<int>(v.x)), y(static_cast<int>(v.y)), z(static_cast<int>(v.z)) {}
