@@ -3,7 +3,7 @@
 
 namespace kc::engine {
 
-void PostProcessing::addEffect(std::unique_ptr<PostProcessEffect> effect) {
+void PostProcessing::addEffect(Ptr<PostProcessEffect> effect) {
     effects_.push_back(std::move(effect));
 }
 

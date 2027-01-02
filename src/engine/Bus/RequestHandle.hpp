@@ -10,6 +10,7 @@
 #include "engine/Bus/Message.hpp"
 #include "engine/Bus/RequestState.hpp"
 #include "engine/Bus/RequestStatus.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
@@ -32,12 +33,12 @@ struct SuccessFunction<void> {
 // Returns false when target has no live mailbox (unsubscribed/shut down).
 // `token` lets the holder retract the message before it is pumped.
 bool postToThread(ThreadName target, std::function<void()> payload,
-                  std::shared_ptr<MessageToken> token = {});
+                  SharedPtr<MessageToken> token = {});
 
 // Cancels `token` and removes any queued message carrying it from target's
 // mailbox. Safe to call after the mailbox or MessageBus is gone. Never throws:
 // the cancelled token alone guarantees the mailbox skips the message.
-void retractFromThread(ThreadName target, const std::shared_ptr<MessageToken>& token) noexcept;
+void retractFromThread(ThreadName target, const SharedPtr<MessageToken>& token) noexcept;
 
 } // namespace detail
 
@@ -55,7 +56,7 @@ public:
 
     RequestHandle() = default;
 
-    explicit RequestHandle(std::shared_ptr<detail::RequestState<T>> state, bool enqueued = true)
+    explicit RequestHandle(SharedPtr<detail::RequestState<T>> state, bool enqueued = true)
         : state_(std::move(state)), enqueued_(enqueued) {}
 
     ~RequestHandle() { cancel(); }
@@ -134,7 +135,7 @@ public:
 
         // The continuation is only ever posted once, so one token covers both
         // the success and failure message.
-        auto token = std::make_shared<MessageToken>();
+        auto token = MakeSharedPtr<MessageToken>();
 
         if constexpr (std::is_void_v<T>) {
             state_->then(
@@ -191,10 +192,10 @@ public:
     }
 
 private:
-    std::shared_ptr<detail::RequestState<T>> state_;
+    SharedPtr<detail::RequestState<T>> state_;
     bool enqueued_ = false;
     ThreadName replyTo_ = ThreadName::Unknown;
-    std::shared_ptr<MessageToken> replyToken_;
+    SharedPtr<MessageToken> replyToken_;
 };
 
 } // namespace kc::engine

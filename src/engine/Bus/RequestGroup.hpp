@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "engine/Bus/RequestHandle.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
@@ -25,7 +26,7 @@ public:
 
     template<typename T>
     RequestHandle<T>& add(RequestHandle<T>&& handle) {
-        auto owned = std::make_shared<RequestHandle<T>>(std::move(handle));
+        auto owned = MakeSharedPtr<RequestHandle<T>>(std::move(handle));
         RequestHandle<T>* view = owned.get();
 
         Entry entry;
@@ -66,7 +67,7 @@ private:
 
     std::vector<Entry> entries_;
     // Owns the typed handles; `void` erases only storage, not the handle type.
-    std::vector<std::shared_ptr<void>> owned_;
+    std::vector<SharedPtr<void>> owned_;
 };
 
 } // namespace kc::engine

@@ -3,109 +3,99 @@
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <utility>
-#include <vector>
 
 #include "engine/Core/Registry/RegistryKey.hpp"
-#include "../Resources/ResourceKey.hpp"
+#include "engine/Core/Resources/ResourceKey.hpp"
+#include "engine/Util/Ptr.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
+class ChunkSerializer;
+
 template<typename T>
 class Registry {
-    struct Entry {
-        std::shared_ptr<T> entry;
-    };
-
-    std::unordered_map<std::string, Entry> entries_;
+    std::unordered_map<std::string, std::unique_ptr<RegistryEntry<T>>> entries_;
     mutable std::shared_mutex entriesMutex_;
     Registry() = default;
 public:
     Registry(const Registry&) = delete;
     Registry& operator=(const Registry&) = delete;
 
-    static Registry<T>& getRegistry() {
-        static Registry<T> instance;
+    static Registry& getRegistry() {
+        static Registry instance;
         return instance;
     }
 
-    // Builds a stable handle from an identifier. Does not register the entry
-    // itself; the static RegistryKey pattern relies on that (keys exist before
-    // the block objects are loaded). add() performs the actual registration.
+    // Builds a stable handle slot from an identifier without registering an
+    // object; static keys exist before the block objects are loaded.
     RegistryKey<T> createKey(const ResourceKey& location) {
-        return RegistryKey<T>(location.identifier);
+        if (location.identifier.empty())
+            throw std::invalid_argument("Registry keys require a non-empty resource identifier");
+
+        std::unique_lock lock(entriesMutex_);
+        auto& entry = entries_[location.identifier];
+        if (!entry) entry = std::unique_ptr<RegistryEntry<T>>(new RegistryEntry<T>(location));
+        return RegistryKey<T>(entry.get());
     }
 
-    void add(const RegistryKey<T>& key, std::unique_ptr<T> entry) {
-        add(key.identifier_, std::move(entry));
+    void add(const RegistryKey<T>& key, Ptr<T> entry) {
+        if (!key.entry_)
+            throw std::invalid_argument("Cannot register an object with an empty registry key");
+        if (!entry)
+            throw std::invalid_argument("Cannot register a null object");
+
+        std::unique_lock lock(entriesMutex_);
+        const auto it = entries_.find(key.entry_->location_.identifier);
+        if (it == entries_.end() || it->second.get() != key.entry_)
+            throw std::invalid_argument("Registry key does not belong to this registry");
+
+        key.entry_->object_.store(SharedPtr<T>(std::move(entry)), std::memory_order_release);
     }
-    void add(const ResourceKey& location, std::unique_ptr<T> entry) {
-        add(location.identifier, std::move(entry));
-    }
+    void add(const ResourceKey& location, Ptr<T> entry) {
+        if (location.identifier.empty())
+            throw std::invalid_argument("Registry entries require a non-empty resource identifier");
+        if (!entry)
+            throw std::invalid_argument("Cannot register a null object");
 
-    bool remove(const RegistryKey<T>& key) { return remove(key.identifier_); }
-    bool remove(const ResourceKey& location) { return remove(location.identifier); }
-    bool remove(const std::string& identifier);
-
-
-
-    T* get(const std::string& identifier) const {
-        std::shared_lock<std::shared_mutex> lock(entriesMutex_);
-        auto it = entries_.find(identifier);
-        return (it != entries_.end()) ? it->second.entry.get() : nullptr;
-    }
-    T* get(const ResourceKey& location) const { return get(location.identifier); }
-
-    // Strong-ref lookup: callers that retain the object across an await or a
-    // concurrent reload hold it alive instead of a potentially dangling raw
-    // pointer. Prefer this over get() on worker threads.
-    std::shared_ptr<T> getShared(const std::string& identifier) const {
-        std::shared_lock<std::shared_mutex> lock(entriesMutex_);
-        auto it = entries_.find(identifier);
-        return (it != entries_.end()) ? it->second.entry : nullptr;
+        std::unique_lock lock(entriesMutex_);
+        auto& registryEntry = entries_[location.identifier];
+        if (!registryEntry)
+            registryEntry = std::unique_ptr<RegistryEntry<T>>(new RegistryEntry<T>(location));
+        registryEntry->object_.store(SharedPtr<T>(std::move(entry)), std::memory_order_release);
     }
 
     size_t size() const {
-        std::shared_lock<std::shared_mutex> lock(entriesMutex_);
-        return entries_.size();
+        std::shared_lock lock(entriesMutex_);
+        size_t count = 0;
+        for (const auto& [identifier, entry] : entries_)
+            if (entry->object_.load(std::memory_order_acquire)) ++count;
+        return count;
     }
 
     template<typename Fn>
     void forEach(Fn&& fn) const {
-        std::shared_lock<std::shared_mutex> lock(entriesMutex_);
-        for (const auto& [identifier, e] : entries_)
-            if (e.entry) fn(identifier, *e.entry);
+        std::shared_lock lock(entriesMutex_);
+        for (const auto& [identifier, entry] : entries_) {
+            auto object = entry->object_.load(std::memory_order_acquire);
+            if (object) fn(identifier, *object);
+        }
     }
 
 private:
-    void add(const std::string& identifier, std::unique_ptr<T> entry) {
-        std::unique_lock<std::shared_mutex> lock(entriesMutex_);
-        entries_[identifier] = Entry{std::shared_ptr<T>(std::move(entry))};
+    friend class ChunkSerializer;
+
+    T* getObject(const std::string& identifier) const {
+        std::shared_lock lock(entriesMutex_);
+        const auto it = entries_.find(identifier);
+        return it != entries_.end()
+            ? it->second->object_.load(std::memory_order_acquire).get()
+            : nullptr;
     }
 };
-
-template<typename T>
-bool Registry<T>::remove(const std::string& identifier) {
-    std::unique_lock<std::shared_mutex> lock(entriesMutex_);
-    return entries_.erase(identifier) > 0;
-}
-
-
-template<typename T>
-T* RegistryKey<T>::operator->() const {
-    return Registry<T>::getRegistry().get(identifier_);
-}
-
-template<typename T>
-RegistryKey<T>::operator T*() const {
-    return Registry<T>::getRegistry().get(identifier_);
-}
-
-template<typename T>
-RegistryKey<T>::operator T&() const {
-    return *Registry<T>::getRegistry().get(identifier_);
-}
 
 } // namespace kc::engine

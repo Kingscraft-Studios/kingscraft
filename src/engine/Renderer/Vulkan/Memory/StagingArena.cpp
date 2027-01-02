@@ -15,7 +15,7 @@ namespace kc::engine {
 
         // One persistent 128 MiB buffer: give it a dedicated allocation instead
         // of reserving a larger VMA block that nothing else can suballocate from.
-        buffer_ = std::make_unique<Buffer>(
+        buffer_ = MakePtr<Buffer>(
             device_,
             SLOT_COUNT * slotSize_,
             VK_BUFFER_USAGE_TRANSFER_SRC_BIT,

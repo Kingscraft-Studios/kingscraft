@@ -5,6 +5,8 @@
 #include <memory>
 #include <optional>
 
+#include "engine/Util/Ptr.hpp"
+
 namespace kc::engine {
 
     class Device;
@@ -37,7 +39,7 @@ namespace kc::engine {
     private:
         Device& device_;
         VkDeviceSize slotSize_;
-        std::unique_ptr<Buffer> buffer_;
+        Ptr<Buffer> buffer_;
         void* mapped_ = nullptr;
         VkDeviceSize slotOffset_[SLOT_COUNT] = {};
         uint64_t frameIndex_ = 0;

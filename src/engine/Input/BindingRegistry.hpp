@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "engine/Input/BindingTable.hpp"
+#include "engine/Util/SharedPtr.hpp"
+#include "engine/Util/WeakPtr.hpp"
 
 namespace kc::engine {
 
@@ -36,9 +38,9 @@ namespace kc::engine {
     private:
         friend class BindingRegistry;
 
-        ContextHandle(std::weak_ptr<BindingRegistry> registry, uint64_t id);
+        ContextHandle(WeakPtr<BindingRegistry> registry, uint64_t id);
 
-        std::weak_ptr<BindingRegistry> registry_;
+        WeakPtr<BindingRegistry> registry_;
         uint64_t id_ = 0;
     };
 
@@ -55,7 +57,7 @@ namespace kc::engine {
 
         // Any thread. Returns an immutable snapshot, rebuilt only after a
         // mutation. The returned pointer is stable until the next mutation.
-        std::shared_ptr<const BindingTable> snapshot() const;
+        SharedPtr<const BindingTable> snapshot() const;
 
     private:
         struct Context {
@@ -69,7 +71,7 @@ namespace kc::engine {
         mutable std::mutex mutex_;
         std::vector<Context> contexts_;
         uint64_t nextId_ = 1;
-        mutable std::shared_ptr<const BindingTable> snapshot_;
+        mutable SharedPtr<const BindingTable> snapshot_;
         mutable bool dirty_ = true;
     };
 

@@ -1,6 +1,7 @@
 #include "engine/Core/World/Chunk/BlockGrid.hpp"
 
 #include "engine/Core/Blocks/Block.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 #include <algorithm>
 
@@ -43,8 +44,8 @@ namespace kc::engine {
         return static_cast<size_t>(chunkSize) * static_cast<size_t>(height) * static_cast<size_t>(chunkSize);
     }
 
-    std::shared_ptr<BlockGrid> BlockGrid::clone() const {
-        auto cloned = std::make_shared<BlockGrid>();
+    SharedPtr<BlockGrid> BlockGrid::clone() const {
+        auto cloned = MakeSharedPtr<BlockGrid>();
         cloned->chunkSize = chunkSize;
         cloned->height = height;
         cloned->dense_ = dense_;
@@ -52,9 +53,9 @@ namespace kc::engine {
         return cloned;
     }
 
-    std::shared_ptr<BlockGrid> BlockGrid::fromVector(const std::vector<const Block*>& data, int chunkSize, int height,
+    SharedPtr<BlockGrid> BlockGrid::fromVector(const std::vector<const Block*>& data, int chunkSize, int height,
                                                      const std::vector<std::string>& biomeIdentifiers) {
-        auto grid = std::make_shared<BlockGrid>();
+        auto grid = MakeSharedPtr<BlockGrid>();
         grid->chunkSize = chunkSize;
         grid->height = height;
         grid->biomeIdentifiers_ = biomeIdentifiers;

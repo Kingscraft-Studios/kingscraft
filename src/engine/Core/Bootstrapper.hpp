@@ -2,6 +2,8 @@
 
 #include <memory>
 
+#include "engine/Util/Ptr.hpp"
+
 namespace kc::engine {
 
     class Bootstrapper {
@@ -13,7 +15,7 @@ namespace kc::engine {
         void load();
 
     private:
-        static std::unique_ptr<Bootstrapper> instance_;
+        static Ptr<Bootstrapper> instance_;
     };
 
 } // namespace kc::engine

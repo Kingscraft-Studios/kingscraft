@@ -3,6 +3,7 @@
 
 #include "engine/IO/DiskLayer.hpp"
 #include "engine/IO/IOBuiltInTemplates.hpp"
+#include "engine/Util/Ptr.hpp"
 
 
 namespace kc::engine {
@@ -21,6 +22,6 @@ namespace kc::engine {
     private:
         DiskLayer disk_;
         IOBuiltInTemplates builtInTemplates{disk_};
-        static std::unique_ptr<IO> instance_;
+        static Ptr<IO> instance_;
     };
 } // namespace kc::engine

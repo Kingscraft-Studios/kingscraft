@@ -44,7 +44,7 @@ namespace kc::engine {
         vkDestroyRenderPass(device_.device(), renderPass_, nullptr);
     }
 
-    std::unique_ptr<RenderPass> RenderPass::createDefault(Device& device, VkFormat colorFormat) {
+    Ptr<RenderPass> RenderPass::createDefault(Device& device, VkFormat colorFormat) {
         AttachmentDescription colorAttachment{};
         colorAttachment.format = colorFormat;
         colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
@@ -69,7 +69,7 @@ namespace kc::engine {
         dependency.dstAccessMask =
             VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
 
-        return std::make_unique<RenderPass>(
+        return MakePtr<RenderPass>(
             device,
             std::vector{colorAttachment},
             std::vector{subpass},
@@ -77,7 +77,7 @@ namespace kc::engine {
         );
     }
 
-    std::unique_ptr<RenderPass> RenderPass::createWithDepth(Device& device, VkFormat colorFormat, VkFormat depthFormat) {
+    Ptr<RenderPass> RenderPass::createWithDepth(Device& device, VkFormat colorFormat, VkFormat depthFormat) {
         AttachmentDescription colorAttachment{};
         colorAttachment.format = colorFormat;
         colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
@@ -118,7 +118,7 @@ namespace kc::engine {
         dependencies[1].dstStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
         dependencies[1].dstAccessMask = 0;
 
-        return std::make_unique<RenderPass>(
+        return MakePtr<RenderPass>(
             device,
             std::vector{colorAttachment, depthAttachment},
             std::vector{subpass},
@@ -126,7 +126,7 @@ namespace kc::engine {
         );
     }
 
-    std::unique_ptr<RenderPass> RenderPass::createOffscreen(Device& device, VkFormat colorFormat) {
+    Ptr<RenderPass> RenderPass::createOffscreen(Device& device, VkFormat colorFormat) {
         AttachmentDescription colorAttachment{};
         colorAttachment.format = colorFormat;
         colorAttachment.initialLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -156,7 +156,7 @@ namespace kc::engine {
         dependencies[1].dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
         dependencies[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
 
-        return std::make_unique<RenderPass>(
+        return MakePtr<RenderPass>(
             device,
             std::vector{colorAttachment},
             std::vector{subpass},

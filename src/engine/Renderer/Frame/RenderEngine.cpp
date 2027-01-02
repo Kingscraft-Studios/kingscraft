@@ -10,12 +10,12 @@ namespace kc::engine {
 
 RenderEngine::RenderEngine(Device& device, VkExtent2D initialExtent)
     : device_(device), extent_(initialExtent) {
-    commandPool_ = std::make_unique<CommandPool>(
+    commandPool_ = MakePtr<CommandPool>(
         device_, device_.findPhysicalQueueFamilies().graphicsFamily,
         VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT);
-    swapchain_ = std::make_unique<SwapChain>(device_, extent_);
-    syncObjects_ = std::make_unique<SyncObjects>(device_, static_cast<uint32_t>(swapchain_->imageCount()));
-    framebufferManager_ = std::make_unique<FramebufferManager>(device_);
+    swapchain_ = MakePtr<SwapChain>(device_, extent_);
+    syncObjects_ = MakePtr<SyncObjects>(device_, static_cast<uint32_t>(swapchain_->imageCount()));
+    framebufferManager_ = MakePtr<FramebufferManager>(device_);
     presentRenderPass_ = RenderPass::createDefault(device_, swapchain_->getSwapChainImageFormat());
     framebufferManager_->createFramebuffers(
         swapchain_->getImageViews(),
@@ -44,7 +44,7 @@ void RenderEngine::recreateSwapChain(VkExtent2D newExtent) {
     destroyWorldResources();
 
     auto oldSwapchain = std::move(swapchain_);
-    swapchain_ = std::make_unique<SwapChain>(device_, extent_, std::move(oldSwapchain));
+    swapchain_ = MakePtr<SwapChain>(device_, extent_, std::move(oldSwapchain));
 
     presentRenderPass_ = RenderPass::createDefault(device_, swapchain_->getSwapChainImageFormat());
 
@@ -330,10 +330,10 @@ void RenderEngine::createWorldResources() {
         imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
         imageInfo.flags = 0;
 
-        depthImages_[i] = std::make_unique<Image>(
+        depthImages_[i] = MakePtr<Image>(
             device_, imageInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
-        depthImageViews_[i] = std::make_unique<ImageView>(
+        depthImageViews_[i] = MakePtr<ImageView>(
             device_, depthImages_[i]->getHandle(), depthFormat,
             VK_IMAGE_ASPECT_DEPTH_BIT);
 
@@ -351,7 +351,7 @@ void RenderEngine::createWorldResources() {
         fbInfo.height = extent.height;
         fbInfo.layers = 1;
 
-        worldFramebuffers_[i] = std::make_unique<Framebuffer>(device_, fbInfo);
+        worldFramebuffers_[i] = MakePtr<Framebuffer>(device_, fbInfo);
     }
 }
 
@@ -372,7 +372,7 @@ void RenderEngine::createQueryPool() {
     poolInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
     poolInfo.queryType = VK_QUERY_TYPE_TIMESTAMP;
     poolInfo.queryCount = MAX_FRAMES_IN_FLIGHT * QUERIES_PER_FRAME;
-    gpuQueryPool_ = std::make_unique<QueryPool>(device_, poolInfo);
+    gpuQueryPool_ = MakePtr<QueryPool>(device_, poolInfo);
 
     VkCommandBuffer cmd = device_.beginSingleTimeCommands();
     vkCmdResetQueryPool(cmd, gpuQueryPool_->getHandle(), 0, MAX_FRAMES_IN_FLIGHT * QUERIES_PER_FRAME);
@@ -392,7 +392,7 @@ void RenderEngine::createPipelineStatsPool() {
         VK_QUERY_PIPELINE_STATISTIC_CLIPPING_PRIMITIVES_BIT |
         VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT;
 
-    pipelineStatsPool_ = std::make_unique<QueryPool>(device_, poolInfo);
+    pipelineStatsPool_ = MakePtr<QueryPool>(device_, poolInfo);
 
     VkCommandBuffer cmd = device_.beginSingleTimeCommands();
     vkCmdResetQueryPool(cmd, pipelineStatsPool_->getHandle(), 0, MAX_FRAMES_IN_FLIGHT * PIPELINE_STATS_PER_FRAME);

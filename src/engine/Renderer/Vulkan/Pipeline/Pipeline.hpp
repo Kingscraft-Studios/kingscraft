@@ -57,8 +57,8 @@ namespace kc::engine {
 
         Device &device;
         VkPipeline graphicsPipeline;
-        std::unique_ptr<ShaderModule> vertShaderModule;
-        std::unique_ptr<ShaderModule> fragShaderModule;
+        Ptr<ShaderModule> vertShaderModule;
+        Ptr<ShaderModule> fragShaderModule;
 
     };
 }

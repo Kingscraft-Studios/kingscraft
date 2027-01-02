@@ -9,6 +9,7 @@
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Threading/Threads/GenericThread.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/Ptr.hpp"
 
 namespace kc::engine {
 
@@ -38,15 +39,15 @@ namespace kc::engine {
                 return nullptr;
             }
 
-            std::promise<std::unique_ptr<GenericThread>> promise;
-            std::future<std::unique_ptr<GenericThread>> future = promise.get_future();
+            std::promise<Ptr<GenericThread>> promise;
+            std::future<Ptr<GenericThread>> future = promise.get_future();
 
             ThreadName threadName = workerToThreadName(worker);
 
             std::thread t([p = std::move(promise), threadName, worker,
                            ...capturedArgs = std::forward<Args>(args)]() mutable {
                 auto registration = setCurrentThread(threadName);
-                auto instance = std::make_unique<T>(std::forward<decltype(capturedArgs)>(capturedArgs)...);
+                auto instance = MakePtr<T>(std::forward<decltype(capturedArgs)>(capturedArgs)...);
                 GenericThread* rawPtr = instance.get();
                 bindWorker(worker, rawPtr);
                 p.set_value(std::move(instance));
@@ -75,7 +76,7 @@ namespace kc::engine {
         static void bindWorker(Workers worker, GenericThread* instance) noexcept;
 
         struct PersistentWorkerEntry {
-            std::unique_ptr<GenericThread> instance;
+            Ptr<GenericThread> instance;
             std::thread nativeThread;
         };
 

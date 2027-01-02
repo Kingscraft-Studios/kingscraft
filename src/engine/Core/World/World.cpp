@@ -487,15 +487,15 @@ namespace kc::engine {
             if (it != blockCache_.end() && it->second) { edgeNegZ = extractEdgeStrip(*it->second, N, h, 3); pEdgeNegZ = &edgeNegZ; }
         }
 
-        auto chunk = std::make_unique<Chunk>(glm::ivec2(gridX, gridZ), N, 1.0f, h);
+        auto chunk = MakePtr<Chunk>(glm::ivec2(gridX, gridZ), N, 1.0f, h);
         chunk->setBlockData(handle, N, h);
         if (auto blockGrid = chunk->getBlockGrid()) {
-            std::unique_ptr<MeshChunkData> meshData;
+            Ptr<MeshChunkData> meshData;
             for (size_t i = 0; i < chunk->getSubChunks().size(); ++i) {
                 if (!chunk->isSubChunkOccupied(i)) continue;
                 auto& sub = chunk->getSubChunks()[i];
                 if (!meshData) {
-                    meshData = std::make_unique<MeshChunkData>(
+                    meshData = MakePtr<MeshChunkData>(
                         *blockGrid, N, h, pEdgePosX, pEdgeNegX, pEdgePosZ, pEdgeNegZ);
                 }
                 ChunkMesher::generateSubChunk(sub, *meshData, sub.yBase);
@@ -781,9 +781,9 @@ namespace kc::engine {
                 result.gz = gz;
                 result.mask = mask;
                 result.subs.reserve(static_cast<size_t>(subCount));
-                std::unique_ptr<MeshChunkData> meshData;
+                Ptr<MeshChunkData> meshData;
                 if (blockData && !mask.empty()) {
-                    meshData = std::make_unique<MeshChunkData>(
+                    meshData = MakePtr<MeshChunkData>(
                         *blockData, N, h, edges[0], edges[1], edges[2], edges[3]);
                 }
                 for (int i = 0; i < subCount; ++i) {
@@ -856,9 +856,9 @@ namespace kc::engine {
                         }
                     }
                 }
-                std::unique_ptr<MeshChunkData> meshData;
+                Ptr<MeshChunkData> meshData;
                 if (blockData && mask != 0) {
-                    meshData = std::make_unique<MeshChunkData>(
+                    meshData = MakePtr<MeshChunkData>(
                         *blockData, N, h, gateEdges[0], gateEdges[1], gateEdges[2], gateEdges[3]);
                 }
                 for (int si = 0; si < subCount; ++si) {
@@ -904,16 +904,16 @@ namespace kc::engine {
                     }
                 }
             }
-            auto tempChunk = std::make_unique<Chunk>(glm::ivec2(gx, gz), N, 1.0f, h);
+            auto tempChunk = MakePtr<Chunk>(glm::ivec2(gx, gz), N, 1.0f, h);
             tempChunk->setBlockData(blockData, N, h);   // shares the cache grid, no copy
 
             if (auto grid = tempChunk->getBlockGrid()) {
-                std::unique_ptr<MeshChunkData> meshData;
+                Ptr<MeshChunkData> meshData;
                 for (size_t i = 0; i < tempChunk->getSubChunks().size(); ++i) {
                     if (!tempChunk->isSubChunkOccupied(i)) continue;
                     auto& sub = tempChunk->getSubChunks()[i];
                     if (!meshData) {
-                        meshData = std::make_unique<MeshChunkData>(
+                        meshData = MakePtr<MeshChunkData>(
                             *grid, N, h, edges[0], edges[1], edges[2], edges[3]);
                     }
                     ChunkMesher::generateSubChunk(sub, *meshData, sub.yBase);

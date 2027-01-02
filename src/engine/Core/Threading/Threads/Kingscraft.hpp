@@ -13,6 +13,7 @@
 #include "engine/Input/ActionRouter.hpp"
 #include "engine/Input/CursorType.hpp"
 #include "engine/Renderer/UI/Debug/ProfilingCapture.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
@@ -49,7 +50,7 @@ private:
     void registerAllKeys();
     void registerUICallbacks();
 
-    std::shared_ptr<Mailbox> mailbox_;
+    SharedPtr<Mailbox> mailbox_;
     std::atomic<bool> running_{true};
 
     // Keeps the startup logo request alive so its Input-thread continuation
@@ -64,7 +65,7 @@ private:
     static constexpr double TICK_RATE = 100.0;
     static constexpr double TICK_INTERVAL = 1.0 / TICK_RATE;
 
-    std::unique_ptr<ScreenManager> screenManager = std::make_unique<ScreenManager>(*this);
+    Ptr<ScreenManager> screenManager = MakePtr<ScreenManager>(*this);
 
     WorldManager worldManager;
 

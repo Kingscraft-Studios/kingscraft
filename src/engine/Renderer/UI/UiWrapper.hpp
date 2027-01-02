@@ -7,6 +7,8 @@
 #include "engine/Renderer/UI/Engine/UiTextureHandle.hpp"
 #include "engine/Renderer/UI/Elements/UiElement.hpp"
 #include "engine/Renderer/UI/Engine/UiStyle.hpp"
+#include "engine/Input/CursorType.hpp"
+#include "engine/Util/SharedPtr.hpp"
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -98,16 +100,21 @@ namespace kc::engine {
         void unlockUI() const { uiMutex_.unlock(); }
 
     private:
+        void updateCursorType(glm::vec2 point);
+
         bool initialized_ = false;
         int width_ = 0;
         int height_ = 0;
+        glm::vec2 lastMousePosition_{0.0f};
+        bool hasMousePosition_ = false;
+        CursorType requestedCursorType_ = CursorType::Count;
         uint64_t frameIndex_ = 0;
 
-        std::unique_ptr<UiEngine> engine_;
+        Ptr<UiEngine> engine_;
         // Shared lifetime token for UiStyleHandle. Reset in shutdown(), which
         // makes any handle that outlives the UI a harmless no-op.
-        std::shared_ptr<UiStyleRegistry> styleRegistry_;
-        std::shared_ptr<UiTextureRegistry> textureRegistry_;
+        SharedPtr<UiStyleRegistry> styleRegistry_;
+        SharedPtr<UiTextureRegistry> textureRegistry_;
         std::vector<UiElement*> elements_;
         UiElement* rawInputTarget_ = nullptr;
 

@@ -31,9 +31,9 @@ namespace kc::engine {
 
         VkRenderPass getHandle() const { return renderPass_; }
 
-        static std::unique_ptr<RenderPass> createDefault(Device& device, VkFormat colorFormat);
-        static std::unique_ptr<RenderPass> createWithDepth(Device& device, VkFormat colorFormat, VkFormat depthFormat);
-        static std::unique_ptr<RenderPass> createOffscreen(Device& device, VkFormat colorFormat);
+        static Ptr<RenderPass> createDefault(Device& device, VkFormat colorFormat);
+        static Ptr<RenderPass> createWithDepth(Device& device, VkFormat colorFormat, VkFormat depthFormat);
+        static Ptr<RenderPass> createOffscreen(Device& device, VkFormat colorFormat);
 
     private:
         Device& device_;

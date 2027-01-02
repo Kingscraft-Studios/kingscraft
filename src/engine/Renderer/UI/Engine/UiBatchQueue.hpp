@@ -31,8 +31,8 @@ namespace kc::engine {
         void growBuffers(size_t minVerts, size_t minIndices);
 
         Device& device_;
-        std::unique_ptr<Buffer> vertexBuffer_;
-        std::unique_ptr<Buffer> indexBuffer_;
+        Ptr<Buffer> vertexBuffer_;
+        Ptr<Buffer> indexBuffer_;
 
         std::vector<UiVertex> vertices_;
         std::vector<uint32_t> indices_;

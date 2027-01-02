@@ -1,4 +1,5 @@
 #include "engine/Core/World/Chunk/Chunk.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/Blocks/Block.hpp"
@@ -116,7 +117,7 @@ namespace kc::engine {
         motionBlockingHeightMap_.assign(columns, 0);
         oceanFloorHeightMap_.assign(columns, 0);
         if (!blockGrid_) {
-            blockGrid_ = std::make_shared<BlockGrid>(chunkSize_, height_);
+            blockGrid_ = MakeSharedPtr<BlockGrid>(chunkSize_, height_);
         }
         rebuildHeightMaps();
         updateOccupancy(*blockGrid_);

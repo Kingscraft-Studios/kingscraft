@@ -5,6 +5,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "engine/Util/SharedPtr.hpp"
+
 #include "EventHandler.hpp"
 
 namespace kc::engine {
@@ -23,14 +25,14 @@ namespace kc::engine {
         // threads are grouped per thread, posted, and awaited in priority order.
         // Returns only after every handler has run (or its target was
         // unreachable/timed out).
-        void dispatch(std::shared_ptr<Event> event, uint64_t eventType) const;
+        void dispatch(SharedPtr<Event> event, uint64_t eventType) const;
 
         // Non-blocking: same-thread handlers still run inline; handlers bound to
         // other threads are grouped per thread and posted without being awaited.
         // When `done` is provided it is fulfilled on whichever remote group
         // finishes last (immediately if there are none).
-        void dispatchAsync(std::shared_ptr<Event> event, uint64_t eventType,
-                           std::shared_ptr<std::promise<void>> done = nullptr) const;
+        void dispatchAsync(SharedPtr<Event> event, uint64_t eventType,
+                           SharedPtr<std::promise<void>> done = nullptr) const;
 
     private:
         mutable std::mutex mutex;

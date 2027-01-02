@@ -42,7 +42,7 @@ namespace kc::engine {
         static constexpr size_t SLOT_COUNT = 2;
 
         struct ChunkSlots {
-            std::array<std::unique_ptr<GpuChunkData>, SLOT_COUNT> slots{};
+            std::array<Ptr<GpuChunkData>, SLOT_COUNT> slots{};
             size_t activeSlot = 0;
         };
 

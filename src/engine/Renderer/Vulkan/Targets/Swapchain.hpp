@@ -11,13 +11,15 @@
 #include <string>
 #include <vector>
 
+#include "engine/Util/SharedPtr.hpp"
+
 namespace kc::engine {
 
     class SwapChain {
     public:
         SwapChain(Device &deviceRef, VkExtent2D windowExtent);
 
-        SwapChain(Device &deviceRef, VkExtent2D windowExtent, std::shared_ptr<SwapChain> previous);
+        SwapChain(Device &deviceRef, VkExtent2D windowExtent, SharedPtr<SwapChain> previous);
 
         ~SwapChain();
 
@@ -74,13 +76,13 @@ namespace kc::engine {
         std::vector<VkImage> swapChainImages;
         // The VkImages are owned by the swapchain, but the views we create over
         // them are ours to destroy, so they are RAII.
-        std::vector<std::unique_ptr<ImageView>> swapChainImageViews;
+        std::vector<Ptr<ImageView>> swapChainImageViews;
 
         Device &device;
         VkExtent2D windowExtent;
 
         VkSwapchainKHR swapChain;
-        std::shared_ptr<SwapChain> oldSwapchain;
+        SharedPtr<SwapChain> oldSwapchain;
     };
 
 }  // namespace kc::engine

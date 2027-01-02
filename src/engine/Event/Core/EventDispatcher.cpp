@@ -8,6 +8,7 @@
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Event/Meta/CurrentThread.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/SharedPtr.hpp"
 #include "engine/Util/StringUtils.hpp"
 
 namespace kc::engine {
@@ -97,7 +98,7 @@ namespace kc::engine {
         return (it != handlers.end()) ? it->second.size() : 0;
     }
 
-    void EventDispatcher::dispatch(std::shared_ptr<Event> event, uint64_t eventType) const {
+    void EventDispatcher::dispatch(SharedPtr<Event> event, uint64_t eventType) const {
         std::vector<EventHandler> snapshot;
         {
             std::lock_guard<std::mutex> lock(mutex);
@@ -126,7 +127,7 @@ namespace kc::engine {
                 continue;
             }
 
-            auto ack = std::make_shared<std::promise<void>>();
+            auto ack = MakeSharedPtr<std::promise<void>>();
             std::future<void> done = ack->get_future();
 
             if (!MessageBus::Get().send(group.thread, [group, event, ack]() {
@@ -146,8 +147,8 @@ namespace kc::engine {
         }
     }
 
-    void EventDispatcher::dispatchAsync(std::shared_ptr<Event> event, uint64_t eventType,
-                                        std::shared_ptr<std::promise<void>> done) const {
+    void EventDispatcher::dispatchAsync(SharedPtr<Event> event, uint64_t eventType,
+                                        SharedPtr<std::promise<void>> done) const {
         std::vector<EventHandler> snapshot;
         {
             std::lock_guard<std::mutex> lock(mutex);
@@ -168,7 +169,7 @@ namespace kc::engine {
         // group lambda) so it outlives the firing call; each remote group
         // decrements `remaining`, and the last one fulfils `done`. Listeners are
         // kept alive transitively through the EventHandler shared_ptrs.
-        auto remaining = std::make_shared<std::atomic<int>>(remoteCount);
+        auto remaining = MakeSharedPtr<std::atomic<int>>(remoteCount);
         auto complete = [remaining, done]() {
             if (remaining->fetch_sub(1, std::memory_order_acq_rel) == 1 && done) {
                 done->set_value();

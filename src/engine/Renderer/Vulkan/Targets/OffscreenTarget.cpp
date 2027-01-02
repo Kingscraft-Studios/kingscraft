@@ -32,9 +32,9 @@ namespace kc::engine {
         imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
         imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-        image_ = std::make_unique<Image>(device_, imageInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        image_ = MakePtr<Image>(device_, imageInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
-        imageView_ = std::make_unique<ImageView>(
+        imageView_ = MakePtr<ImageView>(
             device_, image_->getHandle(), format, VK_IMAGE_ASPECT_COLOR_BIT);
 
         VkSamplerCreateInfo samplerInfo{};
@@ -50,7 +50,7 @@ namespace kc::engine {
         samplerInfo.compareEnable = VK_FALSE;
         samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
 
-        sampler_ = std::make_unique<Sampler>(device_, samplerInfo);
+        sampler_ = MakePtr<Sampler>(device_, samplerInfo);
 
         VkImageView attachment = imageView_->getHandle();
         VkFramebufferCreateInfo fbInfo{};
@@ -62,7 +62,7 @@ namespace kc::engine {
         fbInfo.height = extent.height;
         fbInfo.layers = 1;
 
-        framebuffer_ = std::make_unique<Framebuffer>(device_, fbInfo);
+        framebuffer_ = MakePtr<Framebuffer>(device_, fbInfo);
 
         VkCommandBuffer cmd = device_.beginSingleTimeCommands();
         transitionToReadOnly(cmd);

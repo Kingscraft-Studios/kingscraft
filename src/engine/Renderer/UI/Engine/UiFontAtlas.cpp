@@ -127,7 +127,7 @@ namespace kc::engine {
             },
             layers);
 
-        atlasView_ = std::make_unique<ImageView>(
+        atlasView_ = MakePtr<ImageView>(
             device_, atlasImage_->getHandle(), VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_ASPECT_COLOR_BIT);
 
         VkSamplerCreateInfo samplerInfo{};
@@ -143,7 +143,7 @@ namespace kc::engine {
         samplerInfo.compareEnable = VK_FALSE;
         samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
 
-        atlasSampler_ = std::make_unique<Sampler>(device_, samplerInfo);
+        atlasSampler_ = MakePtr<Sampler>(device_, samplerInfo);
     }
 
     const UiFontAtlas::Glyph* UiFontAtlas::getGlyph(const std::string& font, char32_t codepoint) const {

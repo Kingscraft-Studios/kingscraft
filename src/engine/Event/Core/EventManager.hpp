@@ -16,6 +16,7 @@
 #include "engine/Event/Listener.hpp"
 #include "../Meta/EventRegistrar.hpp"
 #include "../Meta/TypeId.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
     // Public coordinator: registerListener / unregisterListener / callEvent.
@@ -49,7 +50,7 @@ namespace kc::engine {
         // drop its own reference without tearing the listener down mid-dispatch.
         // The handle unregisters it when destroyed.
         template<typename ListenerType>
-        EventSubscription registerScopedListener(std::shared_ptr<ListenerType> listener);
+        EventSubscription registerScopedListener(SharedPtr<ListenerType> listener);
 
         // Removes every handler + instance belonging to ListenerType.
         template<typename ListenerType>
@@ -93,7 +94,7 @@ namespace kc::engine {
         // Shared registration core for an already-created listener instance;
         // returns the subscription id the handlers were registered under.
         template<typename ListenerType>
-        uint64_t registerSharedFor(const std::shared_ptr<ListenerType>& listener);
+        uint64_t registerSharedFor(const SharedPtr<ListenerType>& listener);
 
         // Creates + owns the listener instance, then registers it.
         template<typename ListenerType>
@@ -102,7 +103,7 @@ namespace kc::engine {
         struct Registration {
             uint64_t subscriptionId = 0;
             uint64_t classId = 0;
-            std::shared_ptr<Listener> instance;
+            SharedPtr<Listener> instance;
         };
 
         std::mutex mutex;
@@ -112,7 +113,7 @@ namespace kc::engine {
     };
 
     template<typename ListenerType>
-    uint64_t EventManager::registerSharedFor(const std::shared_ptr<ListenerType>& listener) {
+    uint64_t EventManager::registerSharedFor(const SharedPtr<ListenerType>& listener) {
         static_assert(std::is_base_of_v<Listener, ListenerType>,
                       "registerListener<L>() requires L to inherit kc::engine::Listener");
 
@@ -124,7 +125,7 @@ namespace kc::engine {
 
         // Shared base handle: the handler records (and the posted async lambda)
         // keep the listener alive even after it is unregistered.
-        std::shared_ptr<Listener> base = listener;
+        SharedPtr<Listener> base = listener;
 
         // Fold over the known event types; hook up whatever this class handles.
         TypeListFor<EventRegistryTypes>::forEach([&](auto tag) {
@@ -150,7 +151,7 @@ namespace kc::engine {
 
     template<typename ListenerType>
     uint64_t EventManager::registerShared() {
-        return registerSharedFor<ListenerType>(std::make_shared<ListenerType>());
+        return registerSharedFor<ListenerType>(MakeSharedPtr<ListenerType>());
     }
 
     template<typename ListenerType>
@@ -164,7 +165,7 @@ namespace kc::engine {
     }
 
     template<typename ListenerType>
-    EventSubscription EventManager::registerScopedListener(std::shared_ptr<ListenerType> listener) {
+    EventSubscription EventManager::registerScopedListener(SharedPtr<ListenerType> listener) {
         return EventSubscription(this, registerSharedFor<ListenerType>(listener));
     }
 
@@ -189,7 +190,7 @@ namespace kc::engine {
         static_assert(std::is_base_of_v<Event, CleanEvent>,
                       "callEvent<E>() requires E derived from kc::engine::Event");
 
-        auto event = std::make_shared<CleanEvent>(std::forward<Args>(args)...);
+        auto event = MakeSharedPtr<CleanEvent>(std::forward<Args>(args)...);
         EventRegistry::get().ensure<CleanEvent>();
         dispatcher.dispatch(event, typeId<CleanEvent>());
     }
@@ -202,7 +203,7 @@ namespace kc::engine {
         static_assert(!std::is_base_of_v<CancellableEvent, CleanEvent>,
                       "callEventAsync cannot observe cancellation; use callEvent<E>() instead");
 
-        auto event = std::make_shared<CleanEvent>(std::forward<Args>(args)...);
+        auto event = MakeSharedPtr<CleanEvent>(std::forward<Args>(args)...);
         EventRegistry::get().ensure<CleanEvent>();
         dispatcher.dispatchAsync(event, typeId<CleanEvent>());
     }
@@ -215,10 +216,10 @@ namespace kc::engine {
         static_assert(!std::is_base_of_v<CancellableEvent, CleanEvent>,
                       "callEventFuture cannot be used with a CancellableEvent; use callEvent instead.");
 
-        auto event = std::make_shared<CleanEvent>(std::forward<Args>(args)...);
+        auto event = MakeSharedPtr<CleanEvent>(std::forward<Args>(args)...);
         EventRegistry::get().ensure<CleanEvent>();
 
-        auto done = std::make_shared<std::promise<void>>();
+        auto done = MakeSharedPtr<std::promise<void>>();
         std::shared_future future = done->get_future();
         dispatcher.dispatchAsync(event, typeId<CleanEvent>(), std::move(done));
         return future;

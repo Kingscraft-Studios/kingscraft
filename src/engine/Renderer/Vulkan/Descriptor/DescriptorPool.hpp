@@ -3,6 +3,8 @@
 #include "engine/Renderer/Vulkan/Core/Device.hpp"
 #include <memory>
 
+#include "engine/Util/Ptr.hpp"
+
 namespace kc::engine {
 
     class DescriptorPool {
@@ -10,7 +12,7 @@ namespace kc::engine {
         DescriptorPool(Device& device, const VkDescriptorPoolCreateInfo& info);
         ~DescriptorPool();
 
-        static std::unique_ptr<DescriptorPool> adopt(Device& device, VkDescriptorPool pool);
+        static Ptr<DescriptorPool> adopt(Device& device, VkDescriptorPool pool);
 
         DescriptorPool(const DescriptorPool&) = delete;
         DescriptorPool& operator=(const DescriptorPool&) = delete;

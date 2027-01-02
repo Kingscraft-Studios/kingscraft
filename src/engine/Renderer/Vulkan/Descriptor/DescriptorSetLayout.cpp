@@ -18,8 +18,8 @@ namespace kc::engine {
             vkDestroyDescriptorSetLayout(device_.device(), layout_, nullptr);
     }
 
-    std::unique_ptr<DescriptorSetLayout> DescriptorSetLayout::adopt(Device& device, VkDescriptorSetLayout layout) {
-        std::unique_ptr<DescriptorSetLayout> result(new DescriptorSetLayout(device));
+    Ptr<DescriptorSetLayout> DescriptorSetLayout::adopt(Device& device, VkDescriptorSetLayout layout) {
+        Ptr<DescriptorSetLayout> result(new DescriptorSetLayout(device));
         result->layout_ = layout;
         return result;
     }

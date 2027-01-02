@@ -4,6 +4,8 @@
 #include <functional>
 #include <memory>
 
+#include "engine/Util/SharedPtr.hpp"
+
 namespace kc::engine {
 
 enum class ThreadName {
@@ -41,7 +43,7 @@ struct Message {
     ThreadName target;
     std::function<void()> payload;
     // Null means the message cannot be retracted.
-    std::shared_ptr<MessageToken> token;
+    SharedPtr<MessageToken> token;
 };
 
 }

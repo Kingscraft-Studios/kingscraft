@@ -12,6 +12,8 @@
 #include "engine/Bus/RequestHandle.hpp"
 #include "../Event/Meta/CurrentThread.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/SharedPtr.hpp"
+#include "engine/Util/WeakPtr.hpp"
 
 namespace kc::engine {
 
@@ -23,17 +25,17 @@ public:
     // Null when the bus has not been initialised or has already shut down.
     static MessageBus* TryGet();
 
-    void subscribe(ThreadName name, std::shared_ptr<Mailbox> mailbox);
+    void subscribe(ThreadName name, SharedPtr<Mailbox> mailbox);
     void unsubscribe(ThreadName name);
 
     // `token` is optional; when supplied, the message can be retracted before
     // the target mailbox pumps it.
     bool send(ThreadName target, std::function<void()> payload,
-              std::shared_ptr<MessageToken> token = {});
+              SharedPtr<MessageToken> token = {});
 
     // Marks the token cancelled and removes the matching message from target's
     // mailbox. Returns false if the target is not currently subscribed.
-    bool retract(ThreadName target, const std::shared_ptr<MessageToken>& token);
+    bool retract(ThreadName target, const SharedPtr<MessageToken>& token);
 
     // Enqueues work on `target` and returns a handle to its completion. The
     // result is published through a shared completion slot, not the requester's
@@ -44,7 +46,7 @@ public:
     // request. Use then_on() on threads that must not block.
     template<typename T>
     RequestHandle<T> request(ThreadName target, std::function<T()> work) {
-        auto state = std::make_shared<detail::RequestState<T>>();
+        auto state = MakeSharedPtr<detail::RequestState<T>>();
 
         auto payload = [state, work = std::move(work)]() mutable {
             if (state->status() == RequestStatus::Cancelled) return;
@@ -89,7 +91,7 @@ private:
     bool enqueueRequest(ThreadName target, std::function<void()> payload);
 
     std::shared_mutex rwMutex_;
-    std::unordered_map<ThreadName, std::weak_ptr<Mailbox>> subscribers_;
+    std::unordered_map<ThreadName, WeakPtr<Mailbox>> subscribers_;
 };
 
 } // namespace kc::engine

@@ -61,12 +61,12 @@ namespace kc::engine {
         void drawFrame(const FrameScene& scene);
         void recreateSwapChain();
         Device device;
-        std::unique_ptr<RenderEngine> renderEngine = std::make_unique<RenderEngine>(
+        Ptr<RenderEngine> renderEngine = MakePtr<RenderEngine>(
             device, Runtime::get().inputThread->getExtent().toVKExtent());
-        std::unique_ptr<DescriptorManager> descriptorManager_ = std::make_unique<DescriptorManager>(device);
-        std::unique_ptr<TextureCacheManager> textureCacheManager_ = std::make_unique<TextureCacheManager>(device);
-        std::unique_ptr<PostProcessing> postProcessor_;
-        std::unique_ptr<UiWrapper> uiSystem = std::make_unique<UiWrapper>();
+        Ptr<DescriptorManager> descriptorManager_ = MakePtr<DescriptorManager>(device);
+        Ptr<TextureCacheManager> textureCacheManager_ = MakePtr<TextureCacheManager>(device);
+        Ptr<PostProcessing> postProcessor_;
+        Ptr<UiWrapper> uiSystem = MakePtr<UiWrapper>();
         ChunkUploader chunkUploader;
         WorldRenderer worldRenderer;
 

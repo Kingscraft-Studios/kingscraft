@@ -4,6 +4,7 @@
 #include "engine/Core/Threading/Runtime.hpp"
 #include "engine/Core/Threading/Threads/Kingscraft.hpp"
 #include "engine/Core/Threading/Threads/RenderThread.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 #include <cassert>
 #include <chrono>
@@ -61,7 +62,7 @@ namespace kc::engine {
             });
         });
 
-        mailbox = std::make_shared<Mailbox>();
+        mailbox = MakeSharedPtr<Mailbox>();
         MessageBus::Get().subscribe(ThreadName::Input, mailbox);
 
         running = true;

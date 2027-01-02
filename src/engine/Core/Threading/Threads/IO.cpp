@@ -1,11 +1,13 @@
 #include "engine/Core/Threading/Threads/IO.hpp"
 
+#include "engine/Util/Ptr.hpp"
+
 namespace kc::engine {
 
-    std::unique_ptr<IO> IO::instance_ = nullptr;
+    Ptr<IO> IO::instance_ = nullptr;
 
     void IO::Init() {
-        instance_ = std::make_unique<IO>();
+        instance_ = MakePtr<IO>();
     }
 
     void IO::Shutdown() {

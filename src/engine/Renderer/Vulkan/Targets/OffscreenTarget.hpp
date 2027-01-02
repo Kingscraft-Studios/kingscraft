@@ -34,10 +34,10 @@ namespace kc::engine {
         VkExtent2D extent_{};
         VkFormat format_{};
 
-        std::unique_ptr<Image> image_;
-        std::unique_ptr<ImageView> imageView_;
-        std::unique_ptr<Sampler> sampler_;
-        std::unique_ptr<Framebuffer> framebuffer_;
+        Ptr<Image> image_;
+        Ptr<ImageView> imageView_;
+        Ptr<Sampler> sampler_;
+        Ptr<Framebuffer> framebuffer_;
     };
 
 } // namespace kc::engine

@@ -91,13 +91,13 @@ namespace kc::engine {
         createSurface();
         pickPhysicalDevice();
         createLogicalDevice();
-        allocator_ = std::make_unique<VulkanAllocator>(
+        allocator_ = MakePtr<VulkanAllocator>(
                 instance,
                 physicalDevice,
                 device_,
                 std::min(properties.apiVersion, VULKAN_API_VERSION));
         createCommandPool();
-        stagingArena_ = std::make_unique<StagingArena>(*this);
+        stagingArena_ = MakePtr<StagingArena>(*this);
         createPipelineCache();
     }
 

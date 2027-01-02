@@ -6,6 +6,8 @@
 #include "engine/Core/Threading/Threads/GenericThread.hpp"
 #include "engine/Bus/Mailbox.hpp"
 #include "engine/Renderer/Renderer.hpp"
+#include "engine/Util/Ptr.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
@@ -28,8 +30,8 @@ namespace kc::engine {
         ChunkUploader& getChunkUploader() { return  app->getChunkUploader(); }
     private:
         std::function<void()> quitCallback_;
-        std::shared_ptr<Mailbox> mailbox_;
-        std::unique_ptr<Renderer> app = std::make_unique<Renderer>();
+        SharedPtr<Mailbox> mailbox_;
+        Ptr<Renderer> app = MakePtr<Renderer>();
         std::atomic<bool> quitRequested_{false};
     };
 

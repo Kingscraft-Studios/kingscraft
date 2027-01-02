@@ -9,7 +9,7 @@
 
 namespace kc::engine {
 
-    std::unique_ptr<Image> uploadTexture(
+    Ptr<Image> uploadTexture(
         Device& device,
         const TextureUploadInfo& info,
         const std::vector<TextureUploadLayer>& layers) {
@@ -60,7 +60,7 @@ namespace kc::engine {
         imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
         imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-        auto image = std::make_unique<Image>(
+        auto image = MakePtr<Image>(
             device, imageInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
         // Transition all mip levels to transfer dst.

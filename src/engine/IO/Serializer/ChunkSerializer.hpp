@@ -61,8 +61,6 @@ namespace kc::engine {
                         }
                         auto paletteIt = blockPaletteIndices.find(identifier);
                         if (paletteIt == blockPaletteIndices.end()) {
-                            if (Registry<Block>::getRegistry().get(identifier) != block)
-                                throw std::invalid_argument("Chunk payload block is not registered under its name");
                             if (blockPalette.size() >= std::numeric_limits<std::uint16_t>::max())
                                 throw std::invalid_argument("Chunk payload block palette is too large");
                             const auto paletteIndex = static_cast<std::uint16_t>(blockPalette.size());
@@ -278,7 +276,7 @@ namespace kc::engine {
                 std::string identifier(length, '\0');
                 if (!reader.bytes(identifier.data(), length) || !isValidIdentifier(identifier) ||
                     !paletteNames.emplace(identifier).second) return false;
-                const Block* block = Registry<Block>::getRegistry().get(identifier);
+                const Block* block = Registry<Block>::getRegistry().getObject(identifier);
                 if (!block || block->isAir()) return false;
                 palette.push_back(block);
             }

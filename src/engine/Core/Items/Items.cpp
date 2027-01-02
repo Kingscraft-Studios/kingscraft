@@ -17,13 +17,13 @@ namespace kc::engine {
     void Items::registerItems() {
         auto& registry = Registry<Item>::getRegistry();
 
-        registry.add(GRASS_BLOCK, std::make_unique<BlockItem>(GRASS_BLOCK.getIdentifier(), Blocks::GRASS_BLOCK));
-        registry.add(FOREST_GRASS, std::make_unique<BlockItem>(FOREST_GRASS.getIdentifier(), Blocks::FOREST_GRASS));
-        registry.add(STONE, std::make_unique<BlockItem>(STONE.getIdentifier(), Blocks::STONE));
-        registry.add(DIRT, std::make_unique<BlockItem>(DIRT.getIdentifier(), Blocks::DIRT));
-        registry.add(SAND, std::make_unique<BlockItem>(SAND.getIdentifier(), Blocks::SAND));
-        registry.add(SANDSTONE, std::make_unique<BlockItem>(SANDSTONE.getIdentifier(), Blocks::SANDSTONE));
-        registry.add(GRAVEL, std::make_unique<BlockItem>(GRAVEL.getIdentifier(), Blocks::GRAVEL));
+        registry.add(GRASS_BLOCK, MakePtr<BlockItem>(GRASS_BLOCK.getIdentifier(), Blocks::GRASS_BLOCK));
+        registry.add(FOREST_GRASS, MakePtr<BlockItem>(FOREST_GRASS.getIdentifier(), Blocks::FOREST_GRASS));
+        registry.add(STONE, MakePtr<BlockItem>(STONE.getIdentifier(), Blocks::STONE));
+        registry.add(DIRT, MakePtr<BlockItem>(DIRT.getIdentifier(), Blocks::DIRT));
+        registry.add(SAND, MakePtr<BlockItem>(SAND.getIdentifier(), Blocks::SAND));
+        registry.add(SANDSTONE, MakePtr<BlockItem>(SANDSTONE.getIdentifier(), Blocks::SANDSTONE));
+        registry.add(GRAVEL, MakePtr<BlockItem>(GRAVEL.getIdentifier(), Blocks::GRAVEL));
     }
 
     const Item* Items::findFromBlock(const Block& block) {

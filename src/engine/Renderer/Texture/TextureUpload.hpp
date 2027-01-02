@@ -31,7 +31,7 @@ namespace kc::engine {
     // The staging buffer is released after the submit/wait completes; the
     // caller owns the returned image and is responsible for its view, sampler,
     // and descriptor resources.
-    std::unique_ptr<Image> uploadTexture(
+    Ptr<Image> uploadTexture(
         Device& device,
         const TextureUploadInfo& info,
         const std::vector<TextureUploadLayer>& layers);

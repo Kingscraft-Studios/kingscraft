@@ -83,8 +83,8 @@ namespace kc::engine {
             std::vector<Entry3> entries3;
             // Uninitialised: epoch checks guard validity and each slot's bitmask
             // is cleared when the slot is claimed, so no zero-fill is needed.
-            std::unique_ptr<float[]> values2, values3;
-            std::unique_ptr<uint64_t[]> bits2, bits3;
+            Ptr<float[]> values2, values3;
+            Ptr<uint64_t[]> bits2, bits3;
 
             void bind(const void* graph, size_t nodeCount) {
                 owner = graph;
@@ -93,10 +93,10 @@ namespace kc::engine {
                     words = (nodeCount + 63) / 64;
                     entries2.assign(CAP2, {});
                     entries3.assign(CAP3, {});
-                    values2 = std::make_unique<float[]>(CAP2 * nodeCount);
-                    values3 = std::make_unique<float[]>(CAP3 * nodeCount);
-                    bits2 = std::make_unique<uint64_t[]>(CAP2 * words);
-                    bits3 = std::make_unique<uint64_t[]>(CAP3 * words);
+                    values2 = MakePtr<float[]>(CAP2 * nodeCount);
+                    values3 = MakePtr<float[]>(CAP3 * nodeCount);
+                    bits2 = MakePtr<uint64_t[]>(CAP2 * words);
+                    bits3 = MakePtr<uint64_t[]>(CAP3 * words);
                 }
                 flush();
             }

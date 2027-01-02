@@ -68,10 +68,10 @@ namespace kc::engine {
 
                 // Inert until World calls initialize(metadata). A corrupt file
                 // starts a new world and is overwritten on the next save.
-                auto newTerrainGenerator = std::make_unique<DefaultTerrainGenerator>();
+                auto newTerrainGenerator = MakePtr<DefaultTerrainGenerator>();
 
                 // Construct the world only after metadata is fully resolved.
-                auto newWorld = std::make_unique<World>(*newTerrainGenerator, metadata, mode);
+                auto newWorld = MakePtr<World>(*newTerrainGenerator, metadata, mode);
 
                 // Publish ownership only after construction succeeds.
                 // World must be destroyed before its generator.

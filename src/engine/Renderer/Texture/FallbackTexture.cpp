@@ -63,7 +63,7 @@ namespace kc::engine {
             layers);
 
         // A one-layer array view, matching the block atlas this stands in for.
-        view_ = std::make_unique<ImageView>(
+        view_ = MakePtr<ImageView>(
             device,
             image_->getHandle(),
             VK_FORMAT_R8G8B8A8_SRGB,
@@ -73,7 +73,7 @@ namespace kc::engine {
             VK_IMAGE_VIEW_TYPE_2D_ARRAY,
             1);
 
-        sampler_ = std::make_unique<Sampler>(device, samplerInfo(mipLevels));
+        sampler_ = MakePtr<Sampler>(device, samplerInfo(mipLevels));
     }
 
 } // namespace kc::engine

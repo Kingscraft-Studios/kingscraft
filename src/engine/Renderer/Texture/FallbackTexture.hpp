@@ -37,9 +37,9 @@ namespace kc::engine {
         static VkSamplerCreateInfo samplerInfo(uint32_t mipLevels);
 
     private:
-        std::unique_ptr<Image> image_;
-        std::unique_ptr<ImageView> view_;
-        std::unique_ptr<Sampler> sampler_;
+        Ptr<Image> image_;
+        Ptr<ImageView> view_;
+        Ptr<Sampler> sampler_;
     };
 
 } // namespace kc::engine

@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "engine/Bus/Message.hpp"
+#include "engine/Util/SharedPtr.hpp"
 #include "EventPriority.hpp"
 
 namespace kc::engine {
@@ -17,7 +18,7 @@ namespace kc::engine {
         uint64_t subscriptionId = 0;
         // Shared so an in-flight async (posted) handler keeps its listener alive
         // even if the subscription is removed before the remote thread runs it.
-        std::shared_ptr<Listener> listener;
+        SharedPtr<Listener> listener;
         std::function<void(Event&)> invoke;
         ThreadName thread = ThreadName::GameLogic;
     };

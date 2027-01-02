@@ -14,7 +14,7 @@ namespace kc::engine {
         stbtt_fontinfo native{};
     };
 
-    Stb::FontInfo::FontInfo() : impl_(std::make_unique<Impl>()) {}
+    Stb::FontInfo::FontInfo() : impl_(MakePtr<Impl>()) {}
     Stb::FontInfo::~FontInfo() = default;
     Stb::FontInfo::FontInfo(FontInfo&&) noexcept = default;
     Stb::FontInfo& Stb::FontInfo::operator=(FontInfo&&) noexcept = default;

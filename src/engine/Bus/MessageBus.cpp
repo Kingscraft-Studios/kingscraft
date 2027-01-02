@@ -1,18 +1,21 @@
 #include "engine/Bus/MessageBus.hpp"
 
 #include "engine/Core/Threading/Runtime.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 #include <chrono>
 #include <thread>
 #include <utility>
 
+#include "engine/Util/Ptr.hpp"
+
 namespace kc::engine {
 
-static std::unique_ptr<MessageBus> instance = nullptr;
+static Ptr<MessageBus> instance = nullptr;
 
 void MessageBus::Init() {
     if (!instance)
-        instance = std::make_unique<MessageBus>();
+        instance = MakePtr<MessageBus>();
 }
 
 void MessageBus::Shutdown() {
@@ -27,7 +30,7 @@ MessageBus* MessageBus::TryGet() {
     return instance.get();
 }
 
-void MessageBus::subscribe(ThreadName name, std::shared_ptr<Mailbox> mailbox) {
+void MessageBus::subscribe(ThreadName name, SharedPtr<Mailbox> mailbox) {
     std::unique_lock lock(rwMutex_);
     subscribers_[name] = std::move(mailbox);
 }
@@ -50,7 +53,7 @@ bool MessageBus::send(Message msg) {
     if (!Runtime::get().isThreadAlive(msg.target))
         return false;
 
-    std::shared_ptr<Mailbox> mailbox;
+    SharedPtr<Mailbox> mailbox;
     {
         std::shared_lock lock(rwMutex_);
         auto it = subscribers_.find(msg.target);
@@ -68,7 +71,7 @@ bool MessageBus::send(Message msg) {
 }
 
 bool MessageBus::send(ThreadName target, std::function<void()> payload,
-                      std::shared_ptr<MessageToken> token) {
+                      SharedPtr<MessageToken> token) {
     Message msg{
         .target = target,
         .payload = std::move(payload),
@@ -77,14 +80,14 @@ bool MessageBus::send(ThreadName target, std::function<void()> payload,
     return send(std::move(msg));
 }
 
-bool MessageBus::retract(ThreadName target, const std::shared_ptr<MessageToken>& token) {
+bool MessageBus::retract(ThreadName target, const SharedPtr<MessageToken>& token) {
     if (!token) return false;
 
     // Set before the lookup so a concurrent send drops the message even if the
     // target has no mailbox by the time we get here.
     token->cancel();
 
-    std::shared_ptr<Mailbox> mailbox;
+    SharedPtr<Mailbox> mailbox;
     {
         std::shared_lock lock(rwMutex_);
         auto it = subscribers_.find(target);

@@ -23,7 +23,7 @@ namespace kc::engine {
 
     private:
         Device& device_;
-        std::vector<std::unique_ptr<Framebuffer>> framebuffers_;
+        std::vector<Ptr<Framebuffer>> framebuffers_;
     };
 
 } // namespace kc::engine

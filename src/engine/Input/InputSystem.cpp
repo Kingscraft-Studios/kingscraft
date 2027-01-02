@@ -8,10 +8,11 @@
 #include "engine/Core/Threading/Threads/Kingscraft.hpp"
 #include "engine/Core/Threading/Threads/RenderThread.hpp"
 #include "engine/Util/TimeUtil.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
-    InputSystem::InputSystem(std::shared_ptr<BindingRegistry> registry)
+    InputSystem::InputSystem(SharedPtr<BindingRegistry> registry)
         : registry_(std::move(registry)) {
         for (auto& down : actionDown_) {
             down.store(false, std::memory_order_relaxed);
@@ -44,7 +45,7 @@ namespace kc::engine {
         if (!registry_) return;
 
         // The registry rebuilds only when a context changed; the pointer is
-        // stable between mutations, so this is just a shared_ptr compare.
+        // stable between mutations, so this is just a shared-pointer compare.
         auto table = registry_->snapshot();
 
         std::array<bool, ACTION_COUNT> satisfied{};

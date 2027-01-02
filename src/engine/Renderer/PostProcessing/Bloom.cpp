@@ -102,17 +102,17 @@ void Bloom::createOffscreenFramebuffer(FrameBuffer* fb, VkFormat colorFormat, Vk
     image.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     image.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 
-    fb->color.image = std::make_unique<Image>(device_, image, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    fb->color.image = MakePtr<Image>(device_, image, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
-    fb->color.view = std::make_unique<ImageView>(
+    fb->color.view = MakePtr<ImageView>(
         device_, fb->color.image->getHandle(), colorFormat, VK_IMAGE_ASPECT_COLOR_BIT);
 
     image.format = depthFormat;
     image.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
 
-    fb->depth.image = std::make_unique<Image>(device_, image, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    fb->depth.image = MakePtr<Image>(device_, image, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
-    fb->depth.view = std::make_unique<ImageView>(
+    fb->depth.view = MakePtr<ImageView>(
         device_, fb->depth.image->getHandle(), depthFormat, VK_IMAGE_ASPECT_DEPTH_BIT);
 
     std::array<VkImageView, 2> attachments = {
@@ -128,7 +128,7 @@ void Bloom::createOffscreenFramebuffer(FrameBuffer* fb, VkFormat colorFormat, Vk
     fbInfo.height = static_cast<uint32_t>(h);
     fbInfo.layers = 1;
 
-    fb->framebuffer = std::make_unique<Framebuffer>(device_, fbInfo);
+    fb->framebuffer = MakePtr<Framebuffer>(device_, fbInfo);
 
     fb->descriptor.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     fb->descriptor.imageView = fb->color.view->getHandle();
@@ -217,7 +217,7 @@ void Bloom::createOffscreen() {
     rpAttachments[1].initialLayout = attachments[1].initialLayout;
     rpAttachments[1].finalLayout = attachments[1].finalLayout;
 
-    offscreenRenderPass_ = std::make_unique<RenderPass>(
+    offscreenRenderPass_ = MakePtr<RenderPass>(
         device_, rpAttachments,
         std::vector<VkSubpassDescription>{subpass},
         std::vector<VkSubpassDependency>{dependencies.begin(), dependencies.end()});
@@ -237,7 +237,7 @@ void Bloom::createOffscreen() {
     sampler.maxLod = 1.0f;
     sampler.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
 
-    offscreenPass_.sampler = std::make_unique<Sampler>(device_, sampler);
+    offscreenPass_.sampler = MakePtr<Sampler>(device_, sampler);
 
     createOffscreenFramebuffer(&offscreenPass_.framebuffers[0], FB_COLOR_FORMAT, fbDepthFormat);
     createOffscreenFramebuffer(&offscreenPass_.framebuffers[1], FB_COLOR_FORMAT, fbDepthFormat);
@@ -245,12 +245,12 @@ void Bloom::createOffscreen() {
 
 void Bloom::createUniformBuffers() {
     for (auto& frame : frames_) {
-        frame.glowUBO = std::make_unique<Buffer>(
+        frame.glowUBO = MakePtr<Buffer>(
             device_, sizeof(GlowUniformData),
             VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
-        frame.blurUBO = std::make_unique<Buffer>(
+        frame.blurUBO = MakePtr<Buffer>(
             device_, sizeof(BlurUniformData),
             VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
@@ -360,7 +360,7 @@ void Bloom::updateFrameDescriptor(uint32_t i) {
     vkUpdateDescriptorSets(device_.device(), 1, &write, 0, nullptr);
 }
 
-std::unique_ptr<Pipeline> Bloom::createBlurPipeline(VkRenderPass renderPass, uint32_t blurdirection) {
+Ptr<Pipeline> Bloom::createBlurPipeline(VkRenderPass renderPass, uint32_t blurdirection) {
     auto& shaderCache = Engine::Get().getCacheManager().getShaderCache();
     auto& vertCode = shaderCache.get("gaussblur", ShaderStage::Vertex);
     auto& fragCode = shaderCache.get("gaussblur", ShaderStage::Fragment);
@@ -390,7 +390,7 @@ std::unique_ptr<Pipeline> Bloom::createBlurPipeline(VkRenderPass renderPass, uin
     configInfo.renderPass = renderPass;
     configInfo.pipelineLayout = pipelineLayouts_.blur->getHandle();
 
-    return std::make_unique<Pipeline>(device_, vertCode, fragCode, configInfo);
+    return MakePtr<Pipeline>(device_, vertCode, fragCode, configInfo);
 }
 
 void Bloom::createPipelines() {
@@ -402,13 +402,13 @@ void Bloom::createPipelines() {
     layoutInfo.pushConstantRangeCount = 0;
     layoutInfo.pPushConstantRanges = nullptr;
 
-    pipelineLayouts_.blur = std::make_unique<PipelineLayout>(device_, layoutInfo);
+    pipelineLayouts_.blur = MakePtr<PipelineLayout>(device_, layoutInfo);
 
     layoutInfo.setLayoutCount = 1;
     VkDescriptorSetLayout sceneLayout = sceneDescriptorSetLayout_->getHandle();
     layoutInfo.pSetLayouts = &sceneLayout;
 
-    pipelineLayouts_.scene = std::make_unique<PipelineLayout>(device_, layoutInfo);
+    pipelineLayouts_.scene = MakePtr<PipelineLayout>(device_, layoutInfo);
 
     // Create blur pipelines
     pipelines_.blurVert = createBlurPipeline(offscreenPass_.renderPass, 0);
@@ -448,7 +448,7 @@ void Bloom::createPipelines() {
     configInfo.renderPass = offscreenPass_.renderPass;
     configInfo.pipelineLayout = pipelineLayouts_.scene->getHandle();
 
-    pipelines_.glowPass = std::make_unique<Pipeline>(device_, vertCode, fragCode, configInfo);
+    pipelines_.glowPass = MakePtr<Pipeline>(device_, vertCode, fragCode, configInfo);
 }
 
 void Bloom::preScene(VkCommandBuffer cmd, uint32_t frameIndex,

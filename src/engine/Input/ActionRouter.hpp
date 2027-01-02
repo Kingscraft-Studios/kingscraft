@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "engine/Input/BindingRegistry.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
@@ -55,18 +56,18 @@ namespace kc::engine {
         private:
             friend class ActionRouter;
 
-            Subscription(std::weak_ptr<detail::RouterState> state, uint64_t id);
+            Subscription(WeakPtr<detail::RouterState> state, uint64_t id);
 
-            std::weak_ptr<detail::RouterState> state_;
+            WeakPtr<detail::RouterState> state_;
             uint64_t id_ = 0;
         };
 
         ActionRouter() = default;
-        explicit ActionRouter(std::shared_ptr<BindingRegistry> registry);
+        explicit ActionRouter(SharedPtr<BindingRegistry> registry);
 
         // GameLogic. Shared with the InputSystem, which owns the same registry.
-        void setRegistry(std::shared_ptr<BindingRegistry> registry);
-        std::shared_ptr<BindingRegistry> getRegistry() const { return registry_; }
+        void setRegistry(SharedPtr<BindingRegistry> registry);
+        SharedPtr<BindingRegistry> getRegistry() const { return registry_; }
 
         ContextHandle addContext(ContextSpec spec);
         Subscription subscribe(Action action, Handler handler);
@@ -76,9 +77,9 @@ namespace kc::engine {
         void dispatch(const ActionEvent& event);
 
     private:
-        std::shared_ptr<BindingRegistry> registry_;
-        std::shared_ptr<detail::RouterState> state_ =
-            std::make_shared<detail::RouterState>();
+        SharedPtr<BindingRegistry> registry_;
+        SharedPtr<detail::RouterState> state_ =
+            MakeSharedPtr<detail::RouterState>();
     };
 
 }

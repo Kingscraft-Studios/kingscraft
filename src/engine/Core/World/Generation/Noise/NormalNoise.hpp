@@ -50,8 +50,8 @@ namespace kc::engine {
         // NormalNoise.create(): two factories are forked in order, then each octave
         // draws a Perlin from each factory by name.
         void create(RandomSource& random) {
-            const std::unique_ptr<PositionalRandomFactory> firstFactory = random.forkPositionalFactory();
-            const std::unique_ptr<PositionalRandomFactory> secondFactory = random.forkPositionalFactory();
+            const Ptr<PositionalRandomFactory> firstFactory = random.forkPositionalFactory();
+            const Ptr<PositionalRandomFactory> secondFactory = random.forkPositionalFactory();
 
             layers_.clear();
             layers_.reserve(octaves_.size() * 2);

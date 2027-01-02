@@ -81,6 +81,7 @@ namespace kc::engine {
         // Debug editing mode — forwards to UiDebugEditor
         void setDebugMode(bool on);
         bool isDebugModeOn() const;
+        CursorType getDebugCursorType() const;
         void logSelectedElementPosition();
         void handleDebugMouseMove(float x, float y, const std::vector<UiElement*>& elements, float parentW, float parentH);
         void handleDebugMouseButton(int button, int action, float x, float y, const std::vector<UiElement*>& elements);
@@ -94,34 +95,38 @@ namespace kc::engine {
 
     private:
         void uploadPendingStyles();
+        void rebuildGpuStylePool();
 
         Device& device_;
         DescriptorManager& descriptorManager_;
         const TextureBinding* blockTextures_ = nullptr;
         VkExtent2D extent_;
 
-        std::unique_ptr<UiBatchQueue> batchQueue_;
-        std::unique_ptr<UiFontAtlas> fontAtlas_;
-        std::unique_ptr<UiRenderer> renderer_;
+        Ptr<UiBatchQueue> batchQueue_;
+        Ptr<UiFontAtlas> fontAtlas_;
+        Ptr<UiRenderer> renderer_;
 
         bool initialized_ = false;
         bool rawKeyCharEnabled_ = false;
 
         // Style system state
         uint32_t nextElementId_ = 0;
-        std::vector<GpuStyle> stylePool_;
+        std::vector<GpuStyle> sourceStylePool_;
+        std::vector<GpuStyle> gpuStylePool_;
+        std::vector<uint32_t> sourceToGpuStyle_;
         // Slots returned by releaseStyle(), ready to be handed out again.
         // Slot 0 is reserved as the transparent fallback and never enters it.
         std::vector<uint32_t> freeStyleSlots_;
-        // Parallel to stylePool_: whether each slot currently has an owner.
+        // Parallel to sourceStylePool_: whether each slot currently has an owner.
         std::vector<bool> styleSlotAllocated_;
         std::vector<uint32_t> elementStyles_;
+        std::vector<uint32_t> gpuElementStyles_;
         std::vector<bool> styleDirty_;
         uint32_t firstDirty_ = UiRenderer::MAX_ELEMENTS;
         uint32_t lastDirty_ = 0;
-        bool stylePoolDirty_ = false;
+        bool styleSnapshotDirty_ = true;
 
-        std::unique_ptr<UiDebugEditor> debugEditor_;
+        Ptr<UiDebugEditor> debugEditor_;
     };
 
 } // namespace kc::engine

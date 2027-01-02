@@ -17,8 +17,8 @@ namespace kc::engine {
     }
 
     void Pipeline::createGraphicsPipeline(const std::vector<char>& vertCode, const std::vector<char>& fragCode, const PipelineConfigInfo &configInfo) {
-        vertShaderModule = std::make_unique<ShaderModule>(device, vertCode);
-        fragShaderModule = std::make_unique<ShaderModule>(device, fragCode);
+        vertShaderModule = MakePtr<ShaderModule>(device, vertCode);
+        fragShaderModule = MakePtr<ShaderModule>(device, fragCode);
 
         VkSpecializationInfo fragSpecInfo{};
         if (!configInfo.specMapEntries.empty() && !configInfo.specData.empty()) {

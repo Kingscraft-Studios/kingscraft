@@ -4,6 +4,7 @@
 #include <condition_variable>
 #include <chrono>
 #include "engine/Bus/Message.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
@@ -37,7 +38,7 @@ public:
     // Marks the token cancelled and removes any queued message carrying it.
     // A message already handed to try_pop()/pop_for() is in flight and cannot
     // be recalled.
-    void retract(const std::shared_ptr<MessageToken>& token) {
+    void retract(const SharedPtr<MessageToken>& token) {
         if (!token) return;
         token->cancel();
 

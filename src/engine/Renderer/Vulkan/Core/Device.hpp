@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "engine/Core/Config/RendererSettings.hpp"
+#include "engine/Util/Ptr.hpp"
 
 namespace kc::engine {
 
@@ -160,8 +161,8 @@ namespace kc::engine {
             VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME
         };
 
-        std::unique_ptr<VulkanAllocator> allocator_;
-        std::unique_ptr<StagingArena> stagingArena_;
+        Ptr<VulkanAllocator> allocator_;
+        Ptr<StagingArena> stagingArena_;
         VkPipelineCache pipelineCache_ = VK_NULL_HANDLE;
     };
 

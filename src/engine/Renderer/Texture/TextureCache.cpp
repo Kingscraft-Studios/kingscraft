@@ -51,9 +51,9 @@ namespace kc::engine {
     // once every GPU resource exists, so a failed rebuild cannot leave the
     // renderer with a half-destroyed texture.
     struct TextureCache::TextureArray {
-        std::unique_ptr<Image> image;
-        std::unique_ptr<ImageView> view;
-        std::unique_ptr<Sampler> sampler;
+        Ptr<Image> image;
+        Ptr<ImageView> view;
+        Ptr<Sampler> sampler;
 
         uint32_t layerCount = 0;
         uint32_t mipLevels = 0;
@@ -137,7 +137,7 @@ namespace kc::engine {
         }
 
         const uint32_t layerCount = static_cast<uint32_t>(layerPixels.size());
-        std::unique_ptr<TextureArray> built;
+        Ptr<TextureArray> built;
 
         try {
             built = buildTextureArray(layerPixels, texW, texH);
@@ -175,7 +175,7 @@ namespace kc::engine {
         array_ = std::move(built);
     }
 
-    std::unique_ptr<TextureCache::TextureArray> TextureCache::buildTextureArray(
+    Ptr<TextureCache::TextureArray> TextureCache::buildTextureArray(
         const std::vector<std::vector<unsigned char>>& layers, int width, int height) {
 
         if (layers.empty())
@@ -183,7 +183,7 @@ namespace kc::engine {
         if (width <= 0 || height <= 0)
             throw std::runtime_error("invalid atlas extent");
 
-        auto array = std::make_unique<TextureArray>();
+        auto array = MakePtr<TextureArray>();
         array->layerCount = static_cast<uint32_t>(layers.size());
         array->width = width;
         array->height = height;
@@ -209,7 +209,7 @@ namespace kc::engine {
             },
             uploadLayers);
 
-        array->view = std::make_unique<ImageView>(
+        array->view = MakePtr<ImageView>(
             device_, array->image->getHandle(), VK_FORMAT_R8G8B8A8_SRGB,
             VK_IMAGE_ASPECT_COLOR_BIT,
             array->mipLevels, 0,
@@ -232,7 +232,7 @@ namespace kc::engine {
         samplerInfo.maxLod = static_cast<float>(array->mipLevels);
         samplerInfo.mipLodBias = 0.0f;
 
-        array->sampler = std::make_unique<Sampler>(device_, samplerInfo);
+        array->sampler = MakePtr<Sampler>(device_, samplerInfo);
 
         return array;
     }

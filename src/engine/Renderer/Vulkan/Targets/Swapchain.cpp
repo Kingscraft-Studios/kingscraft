@@ -9,6 +9,7 @@
 #include "engine/Bus/MessageBus.hpp"
 #include "engine/Core/Config/RendererSettings.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
@@ -17,7 +18,7 @@ namespace kc::engine {
         init();
     }
 
-    SwapChain::SwapChain(Device &deviceRef, VkExtent2D extent, std::shared_ptr<SwapChain> previous)
+    SwapChain::SwapChain(Device &deviceRef, VkExtent2D extent, SharedPtr<SwapChain> previous)
             : device{deviceRef}, windowExtent{extent}, oldSwapchain{previous} {
         init();
 
@@ -130,7 +131,7 @@ namespace kc::engine {
             viewInfo.subresourceRange.baseArrayLayer = 0;
             viewInfo.subresourceRange.layerCount = 1;
 
-            swapChainImageViews.push_back(std::make_unique<ImageView>(device, viewInfo));
+            swapChainImageViews.push_back(MakePtr<ImageView>(device, viewInfo));
         }
     }
 

@@ -52,12 +52,12 @@ namespace kc::engine {
         VkDeviceSize vertSize = vertexCapacity_ * sizeof(UiVertex);
         VkDeviceSize idxSize = indexCapacity_ * sizeof(uint32_t);
 
-        vertexBuffer_ = std::make_unique<Buffer>(
+        vertexBuffer_ = MakePtr<Buffer>(
             device_, vertSize,
             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
-        indexBuffer_ = std::make_unique<Buffer>(
+        indexBuffer_ = MakePtr<Buffer>(
             device_, idxSize,
             VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);

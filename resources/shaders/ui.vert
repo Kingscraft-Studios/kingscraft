@@ -1,7 +1,7 @@
 #version 450
 
 // TODO: SSBO Style System
-// Binding 2: stylePool[64] — GpuStyle entries (3 x vec4 each)
+// Binding 2: stylePool[256] — GpuStyle entries (3 x vec4 each, 12 KiB total)
 // Binding 3: elementStyles[1024] — uint32_t styleIndex per elementId
 // VS looks up both, passes flat style values to FS — zero FS SSBO reads.
 

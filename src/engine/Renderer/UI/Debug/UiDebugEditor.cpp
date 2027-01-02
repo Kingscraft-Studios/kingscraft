@@ -74,6 +74,41 @@ namespace kc::engine {
         return DragHandle::None;
     }
 
+    CursorType UiDebugEditor::cursorTypeForHandle(DragHandle handle) {
+        switch (handle) {
+            case DragHandle::Move: return CursorType::ResizeAll;
+            case DragHandle::Left:
+            case DragHandle::Right: return CursorType::ResizeEW;
+            case DragHandle::Top:
+            case DragHandle::Bottom: return CursorType::ResizeNS;
+            case DragHandle::TopLeft:
+            case DragHandle::BottomRight: return CursorType::ResizeNWSE;
+            case DragHandle::TopRight:
+            case DragHandle::BottomLeft: return CursorType::ResizeNESW;
+            case DragHandle::None: return CursorType::Arrow;
+        }
+        return CursorType::Arrow;
+    }
+
+    CursorType UiDebugEditor::getCursorType() const {
+        if (!enabled_) return CursorType::Arrow;
+        if (isDragging_) return cursorTypeForHandle(activeHandle_);
+        if (!hoveredElement_) return CursorType::Arrow;
+        return cursorTypeForHandle(hitTestHandle(hoveredElement_, lastMouse_));
+    }
+
+    void UiDebugEditor::updateHoveredElement(glm::vec2 point, const std::vector<UiElement*>& elements) {
+        hoveredElement_ = nullptr;
+        for (auto it = elements.rbegin(); it != elements.rend(); ++it) {
+            UiElement* el = *it;
+            if (isDebugOverlay(el)) continue;
+            if (el->containsPoint(point)) {
+                hoveredElement_ = el;
+                break;
+            }
+        }
+    }
+
     void UiDebugEditor::onMouseMove(float x, float y, const std::vector<UiElement*>& elements,
                                      float parentW, float parentH) {
         parentW_ = parentW;
@@ -149,22 +184,15 @@ namespace kc::engine {
         lastMouse_ = point;
 
         // Hover highlight
-        hoveredElement_ = nullptr;
-        for (auto it = elements.rbegin(); it != elements.rend(); ++it) {
-            UiElement* el = *it;
-            if (isDebugOverlay(el)) continue;
-            if (el->getNormalizedSize().x >= 0.999f && el->getNormalizedSize().y >= 0.999f) continue;
-            if (el->containsPoint(point)) {
-                hoveredElement_ = el;
-                break;
-            }
-        }
+        updateHoveredElement(point, elements);
     }
 
     void UiDebugEditor::onMouseButton(int button, int action, float x, float y,
                                        const std::vector<UiElement*>& elements) {
         if (button != 0) return;
         glm::vec2 point(x, y);
+        lastMouse_ = point;
+        updateHoveredElement(point, elements);
 
         if (action == 1) {  // Press
             isDragging_ = false;
@@ -174,7 +202,6 @@ namespace kc::engine {
             for (auto it = elements.rbegin(); it != elements.rend(); ++it) {
                 UiElement* el = *it;
                 if (isDebugOverlay(el)) continue;
-                if (el->getNormalizedSize().x >= 0.999f && el->getNormalizedSize().y >= 0.999f) continue;
                 if (el->containsPoint(point)) {
                     DragHandle handle = hitTestHandle(el, point);
                     if (handle != DragHandle::None) {
@@ -207,6 +234,7 @@ namespace kc::engine {
             }
             isDragging_ = false;
             activeHandle_ = DragHandle::None;
+            updateHoveredElement(point, elements);
         }
     }
 
@@ -317,12 +345,12 @@ namespace kc::engine {
             engine_.setElementStyle(debugElementSelectId_, debugBorderStyle_);
         }
 
-        debugHoverRect_ = std::make_unique<UiRect>();
+        debugHoverRect_ = MakePtr<UiRect>();
         debugHoverRect_->setElementId(debugElementHoverId_);
         debugHoverRect_->setStyleIndex(debugHoverStyle_);
 
         auto makeBorder = [&]() {
-            auto rect = std::make_unique<UiRect>();
+            auto rect = MakePtr<UiRect>();
             rect->setElementId(debugElementSelectId_);
             rect->setStyleIndex(debugBorderStyle_);
             return rect;

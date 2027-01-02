@@ -7,6 +7,8 @@
 #include <tuple>
 #include <utility>
 
+#include "engine/Util/SharedPtr.hpp"
+
 namespace kc::engine {
 
     class Kingscraft;
@@ -42,7 +44,7 @@ namespace kc::engine {
         Screen* getCurrent() { return currentScreen.get(); }
 
         template<typename T>
-        std::shared_ptr<T> getCurrentShared() const {
+        SharedPtr<T> getCurrentShared() const {
             return std::dynamic_pointer_cast<T>(currentScreen);
         }
 
@@ -85,7 +87,7 @@ namespace kc::engine {
         };
 
         struct PendingTransition {
-            std::function<std::shared_ptr<Screen>()> factory;
+            std::function<SharedPtr<Screen>()> factory;
             std::function<void()> afterActivation;
         };
 
@@ -104,9 +106,9 @@ namespace kc::engine {
             // otherwise. Kingscraft& is injected by ScreenManager, not by callers.
             auto stored = std::tuple<Args...>(std::forward<Args>(args)...);
             pending = PendingTransition{
-                [this, stored = std::move(stored)]() mutable -> std::shared_ptr<Screen> {
-                    return std::apply([this](auto&&... unpacked) -> std::shared_ptr<Screen> {
-                        return std::make_shared<T>(
+                [this, stored = std::move(stored)]() mutable -> SharedPtr<Screen> {
+                    return std::apply([this](auto&&... unpacked) -> SharedPtr<Screen> {
+                        return MakeSharedPtr<T>(
                                 kingscraft_, std::forward<decltype(unpacked)>(unpacked)...);
                     }, std::move(stored));
                 },
@@ -116,7 +118,7 @@ namespace kc::engine {
 
         template<typename T, typename... Args>
         void activate(std::function<void()> completion, Args&&... args) {
-            auto nextScreen = std::make_shared<T>(kingscraft_, std::forward<Args>(args)...);
+            auto nextScreen = MakeSharedPtr<T>(kingscraft_, std::forward<Args>(args)...);
             destroyCurrent();
             currentScreen = std::move(nextScreen);
             {
@@ -151,7 +153,7 @@ namespace kc::engine {
         }
 
         Kingscraft& kingscraft_;
-        std::shared_ptr<Screen> currentScreen;
+        SharedPtr<Screen> currentScreen;
         std::optional<PendingTransition> pending;
         int activeCalls_ = 0;
     };

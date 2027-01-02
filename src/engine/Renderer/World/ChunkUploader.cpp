@@ -63,7 +63,7 @@ namespace kc::engine {
 
         // Reuse any buffer that is already big enough. This is only reached after
         // uploadReady(slot), so no in-flight copy or draw can still read it.
-        auto ensureBuffer = [&device](std::unique_ptr<Buffer>& buffer,
+        auto ensureBuffer = [&device](Ptr<Buffer>& buffer,
                                       VkDeviceSize size,
                                       VkBufferUsageFlags usage) {
             if (size == 0) {
@@ -71,7 +71,7 @@ namespace kc::engine {
                 return;
             }
             if (buffer && buffer->getSize() >= size) return;
-            buffer = std::make_unique<Buffer>(
+            buffer = MakePtr<Buffer>(
                 device,
                 size,
                 usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
@@ -120,7 +120,7 @@ namespace kc::engine {
             slot.uploadCmd = VK_NULL_HANDLE;
         }
         slot.uploadFence.reset();
-        slot.uploadFence = std::make_unique<Fence>(device);
+        slot.uploadFence = MakePtr<Fence>(device);
 
         VkCommandBuffer cmd = device.beginSingleTimeCommands();
         slot.uploadCmd = cmd;
@@ -173,7 +173,7 @@ namespace kc::engine {
             }
 
             ChunkSlots set;
-            set.slots[0] = std::make_unique<GpuChunkData>();
+            set.slots[0] = MakePtr<GpuChunkData>();
             stageUpload(*set.slots[0], pendingIt->second.data);
             set.activeSlot = 0;
             gpuChunks.emplace(chunkKey, std::move(set));
@@ -196,7 +196,7 @@ namespace kc::engine {
         if (!uploadReady(set.slots[target].get())) return false;
 
         if (!set.slots[target])
-            set.slots[target] = std::make_unique<GpuChunkData>();
+            set.slots[target] = MakePtr<GpuChunkData>();
 
         stageUpload(*set.slots[target], pendingIt->second.data);
         set.activeSlot = target;

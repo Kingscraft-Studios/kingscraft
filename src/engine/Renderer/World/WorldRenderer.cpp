@@ -63,7 +63,7 @@ namespace kc::engine {
         layoutInfo.setLayoutCount = (texLayout != VK_NULL_HANDLE) ? 1 : 0;
         layoutInfo.pSetLayouts = (texLayout != VK_NULL_HANDLE) ? &texLayout : nullptr;
 
-        pipelineLayout_ = std::make_unique<PipelineLayout>(*device_, layoutInfo);
+        pipelineLayout_ = MakePtr<PipelineLayout>(*device_, layoutInfo);
     }
 
     void WorldRenderer::createPipeline(bool disableTextures) {
@@ -91,7 +91,7 @@ namespace kc::engine {
         configInfo.renderPass = renderPass_;
         configInfo.pipelineLayout = pipelineLayout_->getHandle();
 
-        pipeline_ = std::make_unique<Pipeline>(*device_, vertShaderCode, fragShaderCode, configInfo);
+        pipeline_ = MakePtr<Pipeline>(*device_, vertShaderCode, fragShaderCode, configInfo);
     }
 
     void WorldRenderer::createHighlightPipeline() {
@@ -122,8 +122,8 @@ namespace kc::engine {
         configInfo.bindingDescriptions = {bindingDesc};
         configInfo.attributeDescriptions = {attrDesc};
 
-        highlightPipeline_ = std::make_unique<Pipeline>(*device_, vertShaderCode, fragShaderCode, configInfo);
-        highlightVertexBuffer_ = std::make_unique<Buffer>(*device_,
+        highlightPipeline_ = MakePtr<Pipeline>(*device_, vertShaderCode, fragShaderCode, configInfo);
+        highlightVertexBuffer_ = MakePtr<Buffer>(*device_,
             sizeof(glm::vec3) * HIGHLIGHT_VERTEX_COUNT,
             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
@@ -167,7 +167,7 @@ namespace kc::engine {
         configInfo.renderPass = renderPass_;
         configInfo.pipelineLayout = pipelineLayout_->getHandle();
 
-        transparentPipeline_ = std::make_unique<Pipeline>(*device_, vertShaderCode, fragShaderCode, configInfo);
+        transparentPipeline_ = MakePtr<Pipeline>(*device_, vertShaderCode, fragShaderCode, configInfo);
     }
 
     void WorldRenderer::render(VkCommandBuffer cmd, const glm::mat4 &viewProj,

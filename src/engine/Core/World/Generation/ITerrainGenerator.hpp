@@ -7,6 +7,8 @@
 #include <vector>
 #include <memory>
 
+#include "engine/Util/SharedPtr.hpp"
+
 namespace kc::engine {
 
 class Biome;
@@ -23,7 +25,7 @@ public:
         int gridX, int gridZ, int chunkSize, int height) = 0;
     // A materialized grid must carry the biome identifier selected for every
     // X/Z column in the same generation pass as its terrain.
-    virtual std::shared_ptr<BlockGrid> generateBlocksGrid(
+    virtual SharedPtr<BlockGrid> generateBlocksGrid(
         int gridX, int gridZ, int chunkSize, int height) { return nullptr; }
 
     // Spawn-scan queries. SpawnFinder owns the search policy; these just expose

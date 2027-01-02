@@ -49,12 +49,12 @@ public:
     static constexpr VkFormat FB_COLOR_FORMAT = VK_FORMAT_R8G8B8A8_UNORM;
 
     struct FrameBufferAttachment {
-        std::unique_ptr<Image> image;
-        std::unique_ptr<ImageView> view;
+        Ptr<Image> image;
+        Ptr<ImageView> view;
     };
 
     struct FrameBuffer {
-        std::unique_ptr<Framebuffer> framebuffer;
+        Ptr<Framebuffer> framebuffer;
         FrameBufferAttachment color, depth;
         VkDescriptorImageInfo descriptor{};
     };
@@ -62,7 +62,7 @@ public:
     struct OffscreenPass {
         int32_t width = MAX_FB_DIM, height = MAX_FB_DIM;
         VkRenderPass renderPass = VK_NULL_HANDLE;
-        std::unique_ptr<Sampler> sampler;
+        Ptr<Sampler> sampler;
         std::array<FrameBuffer, 2> framebuffers;
     };
 
@@ -103,7 +103,7 @@ private:
     void createOffscreen();
     void destroyOffscreenFramebuffers();
     void createDescriptors();
-    std::unique_ptr<Pipeline> createBlurPipeline(VkRenderPass renderPass, uint32_t blurdirection);
+    Ptr<Pipeline> createBlurPipeline(VkRenderPass renderPass, uint32_t blurdirection);
     void createPipelines();
     void createUniformBuffers();
     void updateFrameDescriptor(uint32_t i);
@@ -116,31 +116,31 @@ private:
     OffscreenPass offscreenPass_;
 
     struct {
-        std::unique_ptr<PipelineLayout> blur;
-        std::unique_ptr<PipelineLayout> scene;
+        Ptr<PipelineLayout> blur;
+        Ptr<PipelineLayout> scene;
     } pipelineLayouts_;
 
     struct {
-        std::unique_ptr<Pipeline> blurVert;
-        std::unique_ptr<Pipeline> blurHorz;
-        std::unique_ptr<Pipeline> glowPass;
+        Ptr<Pipeline> blurVert;
+        Ptr<Pipeline> blurHorz;
+        Ptr<Pipeline> glowPass;
     } pipelines_;
 
-    std::unique_ptr<DescriptorSetLayout> blurDescriptorSetLayout_;
-    std::unique_ptr<DescriptorSetLayout> sceneDescriptorSetLayout_;
+    Ptr<DescriptorSetLayout> blurDescriptorSetLayout_;
+    Ptr<DescriptorSetLayout> sceneDescriptorSetLayout_;
 
     struct PerFrame {
         VkDescriptorSet blurVert = VK_NULL_HANDLE;
         VkDescriptorSet blurHorz = VK_NULL_HANDLE;
         VkDescriptorSet scene = VK_NULL_HANDLE;
-        std::unique_ptr<Buffer> glowUBO;
-        std::unique_ptr<Buffer> blurUBO;
+        Ptr<Buffer> glowUBO;
+        Ptr<Buffer> blurUBO;
     };
     std::array<PerFrame, MAX_FRAMES_IN_FLIGHT> frames_;
 
-    std::unique_ptr<DescriptorPool> descriptorPool_;
+    Ptr<DescriptorPool> descriptorPool_;
 
-    std::unique_ptr<RenderPass> offscreenRenderPass_;
+    Ptr<RenderPass> offscreenRenderPass_;
 
     VkFormat depthFormat_ = VK_FORMAT_UNDEFINED;
 };

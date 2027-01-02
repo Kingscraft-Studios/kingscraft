@@ -16,9 +16,9 @@ namespace kc::engine {
     public:
         virtual ~PositionalRandomFactory() = default;
 
-        virtual std::unique_ptr<RandomSource> at(int x, int y, int z) const = 0;
-        virtual std::unique_ptr<RandomSource> fromHashOf(const std::string& name) const = 0;
-        virtual std::unique_ptr<RandomSource> fromSeed(int64_t seed) const = 0;
+        virtual Ptr<RandomSource> at(int x, int y, int z) const = 0;
+        virtual Ptr<RandomSource> fromHashOf(const std::string& name) const = 0;
+        virtual Ptr<RandomSource> fromSeed(int64_t seed) const = 0;
     };
 
     // The subset of net.minecraft.util.RandomSource that worldgen uses.
@@ -49,8 +49,8 @@ namespace kc::engine {
             return modulo;
         }
 
-        virtual std::unique_ptr<RandomSource> fork() = 0;
-        virtual std::unique_ptr<PositionalRandomFactory> forkPositionalFactory() = 0;
+        virtual Ptr<RandomSource> fork() = 0;
+        virtual Ptr<PositionalRandomFactory> forkPositionalFactory() = 0;
     };
 
 }
@@ -104,12 +104,12 @@ namespace kc::engine {
             return (static_cast<int64_t>(upper) << 32) + lower;
         }
 
-        std::unique_ptr<RandomSource> fork() override {
-            return std::make_unique<LegacyRandom>(nextLong());
+        Ptr<RandomSource> fork() override {
+            return MakePtr<LegacyRandom>(nextLong());
         }
 
-        std::unique_ptr<PositionalRandomFactory> forkPositionalFactory() override {
-            return std::make_unique<LegacyPositionalRandomFactory>(nextLong());
+        Ptr<PositionalRandomFactory> forkPositionalFactory() override {
+            return MakePtr<LegacyPositionalRandomFactory>(nextLong());
         }
 
         static int32_t javaHashCode(const std::string& s) {
@@ -139,15 +139,15 @@ namespace kc::engine {
         public:
             explicit LegacyPositionalRandomFactory(int64_t seed) : seed_(seed) {}
 
-            std::unique_ptr<RandomSource> at(int x, int y, int z) const override {
-                return std::make_unique<LegacyRandom>(LegacyRandom::getSeed(x, y, z) ^ seed_);
+            Ptr<RandomSource> at(int x, int y, int z) const override {
+                return MakePtr<LegacyRandom>(LegacyRandom::getSeed(x, y, z) ^ seed_);
             }
-            std::unique_ptr<RandomSource> fromHashOf(const std::string& name) const override {
-                return std::make_unique<LegacyRandom>(
+            Ptr<RandomSource> fromHashOf(const std::string& name) const override {
+                return MakePtr<LegacyRandom>(
                     static_cast<int64_t>(LegacyRandom::javaHashCode(name)) ^ seed_);
             }
-            std::unique_ptr<RandomSource> fromSeed(int64_t seed) const override {
-                return std::make_unique<LegacyRandom>(seed ^ seed_);
+            Ptr<RandomSource> fromSeed(int64_t seed) const override {
+                return MakePtr<LegacyRandom>(seed ^ seed_);
             }
 
         private:

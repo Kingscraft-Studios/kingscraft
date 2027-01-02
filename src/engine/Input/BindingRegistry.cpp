@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <utility>
 
+#include "engine/Util/SharedPtr.hpp"
+
 namespace kc::engine {
 
     // --- ContextHandle -----------------------------------------------------
 
-    ContextHandle::ContextHandle(std::weak_ptr<BindingRegistry> registry, uint64_t id)
+    ContextHandle::ContextHandle(WeakPtr<BindingRegistry> registry, uint64_t id)
         : registry_(std::move(registry)), id_(id) {}
 
     ContextHandle::~ContextHandle() {
@@ -76,7 +78,7 @@ namespace kc::engine {
         }
     }
 
-    std::shared_ptr<const BindingTable> BindingRegistry::snapshot() const {
+    SharedPtr<const BindingTable> BindingRegistry::snapshot() const {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!snapshot_ || dirty_) {
             rebuildLocked();
@@ -85,7 +87,7 @@ namespace kc::engine {
     }
 
     void BindingRegistry::rebuildLocked() const {
-        auto table = std::make_shared<BindingTable>();
+        auto table = MakeSharedPtr<BindingTable>();
 
         for (const Context& context : contexts_) {
             if (!context.enabled) continue;

@@ -14,6 +14,7 @@
 #include "common/IPC/Messages/ControlMessages.hpp"
 #include "engine/Core/Threading/Threads/InputThread.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/SharedPtr.hpp"
 #include "engine/Util/StringUtils.hpp"
 
 namespace kc::engine {
@@ -43,7 +44,7 @@ namespace kc::engine {
             });
 
         // Engine Specific Init
-        mailbox_ = std::make_shared<Mailbox>();
+        mailbox_ = MakeSharedPtr<Mailbox>();
         MessageBus::Get().subscribe(ThreadName::Engine, mailbox_);
         mailboxThread = std::thread([this]() {
             // Manual thread: Worker so the teardown barrier verifies it joined

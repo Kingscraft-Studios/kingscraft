@@ -2,7 +2,7 @@
 // Two-level indirection: elementId → styleIndex → GpuStyle
 // Binding 0: UBO (projection matrix, vertex shader)
 // Binding 1: font atlas sampler (fragment shader)
-// Binding 2: stylePool SSBO — GpuStyle[64] (vertex shader)
+// Binding 2: stylePool SSBO — GpuStyle[256] (12 KiB, vertex shader)
 // Binding 3: elementStyles SSBO — uint32_t[1024] (vertex shader)
 // Vertex shader does both lookups, passes interpolated style to FS.
 // Fragment shader has ZERO SSBO reads — uses varyings only.
@@ -236,7 +236,7 @@ namespace kc::engine {
         layoutInfo.setLayoutCount = 2;
         layoutInfo.pSetLayouts = setLayouts;
 
-        pipelineLayout_ = std::make_unique<PipelineLayout>(device_, layoutInfo);
+        pipelineLayout_ = MakePtr<PipelineLayout>(device_, layoutInfo);
 
         auto& shaderCache = Engine::Get().getCacheManager().getShaderCache();
         auto& vertCode = shaderCache.get("ui", ShaderStage::Vertex);
@@ -284,11 +284,11 @@ namespace kc::engine {
         configInfo.renderPass = targetRenderPass_;
         configInfo.pipelineLayout = pipelineLayout_->getHandle();
 
-        uiPipeline_ = std::make_unique<Pipeline>(device_, vertCode, fragCode, configInfo);
+        uiPipeline_ = MakePtr<Pipeline>(device_, vertCode, fragCode, configInfo);
     }
 
     void UiRenderer::createUniformBuffer() {
-        uniformBuffer_ = std::make_unique<Buffer>(
+        uniformBuffer_ = MakePtr<Buffer>(
             device_, sizeof(glm::mat4),
             VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
@@ -359,7 +359,7 @@ namespace kc::engine {
         info.format = VK_FORMAT_R8G8B8A8_SRGB;
 
         auto newImage = uploadTexture(device_, info, layers);
-        auto newView = std::make_unique<ImageView>(
+        auto newView = MakePtr<ImageView>(
             device_, newImage->getHandle(), info.format, VK_IMAGE_ASPECT_COLOR_BIT,
             1, 0, VK_IMAGE_VIEW_TYPE_2D_ARRAY, layerCount);
         if (!uiTextureSampler_) {
@@ -376,7 +376,7 @@ namespace kc::engine {
             samplerInfo.unnormalizedCoordinates = VK_FALSE;
             samplerInfo.compareEnable = VK_FALSE;
             samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
-            uiTextureSampler_ = std::make_unique<Sampler>(device_, samplerInfo);
+            uiTextureSampler_ = MakePtr<Sampler>(device_, samplerInfo);
         }
 
         if (uiTextureImage_ || uiTextureView_) {
@@ -468,7 +468,7 @@ namespace kc::engine {
 
         // Allocate SSBOs lazily on first descriptor update
         if (!stylePoolBuffer_) {
-            stylePoolBuffer_ = std::make_unique<Buffer>(
+            stylePoolBuffer_ = MakePtr<Buffer>(
                 device_, MAX_STYLES * sizeof(GpuStyle),
                 VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
@@ -477,7 +477,7 @@ namespace kc::engine {
             stylePoolInfo_.range = MAX_STYLES * sizeof(GpuStyle);
         }
         if (!elementStylesBuffer_) {
-            elementStylesBuffer_ = std::make_unique<Buffer>(
+            elementStylesBuffer_ = MakePtr<Buffer>(
                 device_, MAX_ELEMENTS * sizeof(uint32_t),
                 VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);

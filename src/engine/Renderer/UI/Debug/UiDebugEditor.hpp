@@ -5,7 +5,9 @@
 #include <cstdint>
 #include <memory>
 
+#include "engine/Input/CursorType.hpp"
 #include "engine/Renderer/UI/Elements/UiRect.hpp"
+#include "engine/Util/Ptr.hpp"
 
 namespace kc::engine {
 
@@ -34,6 +36,7 @@ namespace kc::engine {
 
         void onMouseMove(float x, float y, const std::vector<UiElement*>& elements, float parentW, float parentH);
         void onMouseButton(int button, int action, float x, float y, const std::vector<UiElement*>& elements);
+        CursorType getCursorType() const;
         void onElementRemoved(UiElement* element);
         void renderOverlays();
         void logElementState() const;
@@ -41,6 +44,8 @@ namespace kc::engine {
     private:
         void ensureOverlayResources();
         DragHandle hitTestHandle(const UiElement* el, glm::vec2 point) const;
+        static CursorType cursorTypeForHandle(DragHandle handle);
+        void updateHoveredElement(glm::vec2 point, const std::vector<UiElement*>& elements);
         bool isDebugOverlay(const UiElement* el) const;
 
         static constexpr float HANDLE_THRESHOLD = 6.0f;
@@ -60,11 +65,11 @@ namespace kc::engine {
         float parentW_ = 0.0f;
         float parentH_ = 0.0f;
 
-        std::unique_ptr<UiRect> debugHoverRect_;
-        std::unique_ptr<UiRect> debugBorderTop_;
-        std::unique_ptr<UiRect> debugBorderBottom_;
-        std::unique_ptr<UiRect> debugBorderLeft_;
-        std::unique_ptr<UiRect> debugBorderRight_;
+        Ptr<UiRect> debugHoverRect_;
+        Ptr<UiRect> debugBorderTop_;
+        Ptr<UiRect> debugBorderBottom_;
+        Ptr<UiRect> debugBorderLeft_;
+        Ptr<UiRect> debugBorderRight_;
         uint32_t debugElementHoverId_ = 0;
         uint32_t debugElementSelectId_ = 0;
         uint32_t debugHoverStyle_ = 0;

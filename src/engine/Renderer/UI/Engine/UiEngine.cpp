@@ -1,4 +1,5 @@
 #include "engine/Renderer/UI/Engine/UiEngine.hpp"
+#include "engine/Renderer/UI/Engine/UiStylePoolCache.hpp"
 #include "engine/Util/LogUtils.hpp"
 
 namespace kc::engine {
@@ -9,16 +10,18 @@ namespace kc::engine {
           descriptorManager_(descriptorManager),
           blockTextures_(&blockTextures),
           extent_(extent) {
-        stylePool_.reserve(UiRenderer::MAX_STYLES);
+        sourceStylePool_.reserve(UiRenderer::MAX_STYLES);
         // Slot 0 is a permanently reserved fully transparent style. Invalid
         // UiStyleHandles (and elements left pointing at a released slot) resolve
         // here, so the vertex shader always reads a valid entry.
         UiStyle fallback;
         fallback.color1 = glm::vec4(0.0f);
-        stylePool_.push_back(fallback.toGpu());
+        sourceStylePool_.push_back(fallback.toGpu());
         styleSlotAllocated_.push_back(true);
+        sourceToGpuStyle_.push_back(0);
 
         elementStyles_.resize(UiRenderer::MAX_ELEMENTS, 0);
+        gpuElementStyles_.resize(UiRenderer::MAX_ELEMENTS, 0);
         styleDirty_.resize(UiRenderer::MAX_ELEMENTS, false);
     }
 
@@ -29,9 +32,9 @@ namespace kc::engine {
     void UiEngine::init() {
         if (initialized_) return;
 
-        batchQueue_ = std::make_unique<UiBatchQueue>(device_);
-        fontAtlas_ = std::make_unique<UiFontAtlas>(device_);
-        renderer_ = std::make_unique<UiRenderer>(device_, descriptorManager_, *blockTextures_, extent_);
+        batchQueue_ = MakePtr<UiBatchQueue>(device_);
+        fontAtlas_ = MakePtr<UiFontAtlas>(device_);
+        renderer_ = MakePtr<UiRenderer>(device_, descriptorManager_, *blockTextures_, extent_);
 
         renderer_->init();
         initialized_ = true;
@@ -114,10 +117,10 @@ namespace kc::engine {
         if (!freeStyleSlots_.empty()) {
             index = freeStyleSlots_.back();
             freeStyleSlots_.pop_back();
-            stylePool_[index] = style.toGpu();
+            sourceStylePool_[index] = style.toGpu();
             styleSlotAllocated_[index] = true;
         } else {
-            if (stylePool_.size() >= UiRenderer::MAX_STYLES) {
+            if (sourceStylePool_.size() >= UiRenderer::MAX_STYLES) {
                 static bool warned = false;
                 if (!warned) {
                     warned = true;
@@ -125,37 +128,38 @@ namespace kc::engine {
                 }
                 return INVALID_STYLE_SLOT;
             }
-            index = static_cast<uint32_t>(stylePool_.size());
-            stylePool_.push_back(style.toGpu());
+            index = static_cast<uint32_t>(sourceStylePool_.size());
+            sourceStylePool_.push_back(style.toGpu());
             styleSlotAllocated_.push_back(true);
+            sourceToGpuStyle_.push_back(0);
         }
-        stylePoolDirty_ = true;
+        styleSnapshotDirty_ = true;
         return index;
     }
 
     void UiEngine::releaseStyle(uint32_t index) {
         // Slot 0 is the permanent fallback and cannot be released.
-        if (index == 0 || index >= stylePool_.size()) return;
+        if (index == 0 || index >= sourceStylePool_.size()) return;
         if (!styleSlotAllocated_[index]) return;
 
         // Blank the slot before recycling it: an element that still stores this
         // index must draw nothing rather than the next owner's style.
         UiStyle fallback;
         fallback.color1 = glm::vec4(0.0f);
-        stylePool_[index] = fallback.toGpu();
+        sourceStylePool_[index] = fallback.toGpu();
         styleSlotAllocated_[index] = false;
         freeStyleSlots_.push_back(index);
-        stylePoolDirty_ = true;
+        styleSnapshotDirty_ = true;
     }
 
     void UiEngine::updateStyle(uint32_t index, const UiStyle& style) {
-        if (index >= stylePool_.size()) return;
-        stylePool_[index] = style.toGpu();
-        stylePoolDirty_ = true;
+        if (index >= sourceStylePool_.size()) return;
+        sourceStylePool_[index] = style.toGpu();
+        styleSnapshotDirty_ = true;
     }
 
     void UiEngine::updateStylePool() {
-        stylePoolDirty_ = true;
+        styleSnapshotDirty_ = true;
     }
 
     // Only a style that leaves every fragment fully opaque can hide the elements
@@ -164,8 +168,8 @@ namespace kc::engine {
     // only covers glyph pixels, and texture alpha is unknown, so those are never
     // treated as covers.
     bool UiEngine::isStyleOpaque(uint32_t styleIndex) const {
-        if (styleIndex >= stylePool_.size()) return false;
-        const GpuStyle& style = stylePool_[styleIndex];
+        if (styleIndex >= sourceStylePool_.size()) return false;
+        const GpuStyle& style = sourceStylePool_[styleIndex];
         const int mode = static_cast<int>(style.params.x);
         if (mode == static_cast<int>(RenderMode::Solid)) {
             return style.color1.a >= 1.0f;
@@ -201,24 +205,37 @@ namespace kc::engine {
     }
 
     void UiEngine::uploadPendingStyles() {
-        if (stylePoolDirty_ && !stylePool_.empty()) {
-            uploadStylePool(stylePool_.data(),
-                static_cast<uint32_t>(stylePool_.size()));
-            stylePoolDirty_ = false;
+        const bool rebuildElementMapping = styleSnapshotDirty_;
+        if (styleSnapshotDirty_) {
+            rebuildGpuStylePool();
+            if (!gpuStylePool_.empty()) {
+                uploadStylePool(gpuStylePool_.data(), static_cast<uint32_t>(gpuStylePool_.size()));
+            }
+            styleSnapshotDirty_ = false;
         }
 
-        if (firstDirty_ < lastDirty_) {
+        if (rebuildElementMapping) {
+            UiStylePoolCache::remapElementStyles(elementStyles_, sourceToGpuStyle_, gpuElementStyles_);
+            uploadElementStyles(gpuElementStyles_.data(), 0, UiRenderer::MAX_ELEMENTS);
+            std::fill(styleDirty_.begin(), styleDirty_.end(), false);
+            firstDirty_ = UiRenderer::MAX_ELEMENTS;
+            lastDirty_ = 0;
+        } else if (firstDirty_ < lastDirty_) {
             uint32_t uploadCount = lastDirty_ - firstDirty_;
-            uploadElementStyles(
-                &elementStyles_[firstDirty_],
-                firstDirty_,
-                uploadCount);
+            UiStylePoolCache::remapElementStyleRange(elementStyles_, sourceToGpuStyle_, gpuElementStyles_, firstDirty_, lastDirty_);
+            uploadElementStyles(&gpuElementStyles_[firstDirty_], firstDirty_, uploadCount);
             for (uint32_t i = firstDirty_; i < lastDirty_; i++) {
                 styleDirty_[i] = false;
             }
             firstDirty_ = UiRenderer::MAX_ELEMENTS;
             lastDirty_ = 0;
         }
+    }
+
+    void UiEngine::rebuildGpuStylePool() {
+        UiStylePoolCache::GpuStylePoolSnapshot snapshot = UiStylePoolCache::buildGpuStylePoolSnapshot(sourceStylePool_, styleSlotAllocated_);
+        gpuStylePool_ = std::move(snapshot.styles);
+        sourceToGpuStyle_ = std::move(snapshot.sourceToGpu);
     }
 
     // ---- Raw Key/Char Input ----
@@ -230,7 +247,7 @@ namespace kc::engine {
     // ---- Debug Editing Mode ----
 
     void UiEngine::setDebugMode(bool on) {
-        if (!debugEditor_) debugEditor_ = std::make_unique<UiDebugEditor>(*this);
+        if (!debugEditor_) debugEditor_ = MakePtr<UiDebugEditor>(*this);
         debugEditor_->setEnabled(on);
         if (!on) {
             onElementRemoved(nullptr);
@@ -239,6 +256,10 @@ namespace kc::engine {
 
     bool UiEngine::isDebugModeOn() const {
         return debugEditor_ && debugEditor_->isEnabled();
+    }
+
+    CursorType UiEngine::getDebugCursorType() const {
+        return debugEditor_ ? debugEditor_->getCursorType() : CursorType::Arrow;
     }
 
     void UiEngine::logSelectedElementPosition() {

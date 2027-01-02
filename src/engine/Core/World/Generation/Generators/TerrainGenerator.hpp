@@ -8,6 +8,7 @@
 #include "engine/Core/World/Generation/ITerrainGenerator.hpp"
 #include "engine/Core/Config/TerrainGenSettings.hpp"
 #include "engine/Core/World/Chunk/BlockGrid.hpp"
+#include "engine/Util/SharedPtr.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -123,7 +124,7 @@ namespace kc::engine {
                                      surfaceY, sea, lakeWater);
         }
 
-        std::shared_ptr<BlockGrid> generateBlocksGrid(int gridX, int gridZ, int chunkSize, int height) override {
+        SharedPtr<BlockGrid> generateBlocksGrid(int gridX, int gridZ, int chunkSize, int height) override {
             return generateChunkGrid(gridX, gridZ, chunkSize, height);
         }
 
@@ -131,7 +132,7 @@ namespace kc::engine {
             return generateChunkGrid(gridX, gridZ, chunkSize, height)->toVector();
         }
 
-        std::shared_ptr<BlockGrid> generateChunkGrid(int gridX, int gridZ, int chunkSize, int height) {
+        SharedPtr<BlockGrid> generateChunkGrid(int gridX, int gridZ, int chunkSize, int height) {
             // Shared, not exclusive. Several chunk-generation threads call this
             // at once, and the whole reason this lock exists is to stop
             // applySettings() from swapping the noise out from under a
@@ -253,8 +254,8 @@ namespace kc::engine {
             settings_ = settings;
             // The shape dials are baked into the spline knots here, so they only
             // need reading when the generator is rebuilt -- not per column.
-            noise_ = std::make_unique<HomelandsNoise>(settings.seed, settings.shape);
-            biomes_ = std::make_unique<ClimateBiomeProvider>(*noise_);
+            noise_ = MakePtr<HomelandsNoise>(settings.seed, settings.shape);
+            biomes_ = MakePtr<ClimateBiomeProvider>(*noise_);
         }
 
         // Highest local y whose final density exceeds `solid`, or -1 for a column
@@ -337,8 +338,8 @@ namespace kc::engine {
         // wherever a caller took that path.
 
         TerrainGenSettings settings_;
-        std::unique_ptr<HomelandsNoise> noise_;
-        std::unique_ptr<ClimateBiomeProvider> biomes_;
+        Ptr<HomelandsNoise> noise_;
+        Ptr<ClimateBiomeProvider> biomes_;
         // A reader-writer lock, not a plain mutex. Generation is the long pole
         // (tens of milliseconds per chunk) and it only reads, so shared_lock
         // lets the chunk threads run concurrently while applySettings() still

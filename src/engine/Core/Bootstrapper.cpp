@@ -4,10 +4,10 @@
 
 namespace kc::engine {
 
-    std::unique_ptr<Bootstrapper> Bootstrapper::instance_ = nullptr;
+    Ptr<Bootstrapper> Bootstrapper::instance_ = nullptr;
 
     void Bootstrapper::Init() {
-        instance_ = std::make_unique<Bootstrapper>();
+        instance_ = MakePtr<Bootstrapper>();
     }
 
     void Bootstrapper::Shutdown() {

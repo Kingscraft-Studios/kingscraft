@@ -5,6 +5,8 @@
 #include <vector>
 #include <functional>
 
+#include "engine/Util/Ptr.hpp"
+
 namespace kc::engine {
 
 class PostProcessEffect {
@@ -22,7 +24,7 @@ public:
 
 class PostProcessing {
 public:
-    void addEffect(std::unique_ptr<PostProcessEffect> effect);
+    void addEffect(Ptr<PostProcessEffect> effect);
 
     PostProcessEffect* getEffect(const char* name);
 
@@ -32,7 +34,7 @@ public:
     void postScene(const FrameContext& ctx);
 
 private:
-    std::vector<std::unique_ptr<PostProcessEffect>> effects_;
+    std::vector<Ptr<PostProcessEffect>> effects_;
 };
 
 } // namespace kc::engine

@@ -18,8 +18,8 @@ namespace kc::engine {
             vkDestroyDescriptorPool(device_.device(), pool_, nullptr);
     }
 
-    std::unique_ptr<DescriptorPool> DescriptorPool::adopt(Device& device, VkDescriptorPool pool) {
-        std::unique_ptr<DescriptorPool> result(new DescriptorPool(device));
+    Ptr<DescriptorPool> DescriptorPool::adopt(Device& device, VkDescriptorPool pool) {
+        Ptr<DescriptorPool> result(new DescriptorPool(device));
         result->pool_ = pool;
         return result;
     }

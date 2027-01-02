@@ -162,29 +162,29 @@ private:
 
     Device& device_;
     VkExtent2D extent_;
-    std::unique_ptr<SwapChain> swapchain_;
-    std::unique_ptr<SyncObjects> syncObjects_;
-    std::unique_ptr<FramebufferManager> framebufferManager_;
-    std::unique_ptr<RenderPass> presentRenderPass_;
+    Ptr<SwapChain> swapchain_;
+    Ptr<SyncObjects> syncObjects_;
+    Ptr<FramebufferManager> framebufferManager_;
+    Ptr<RenderPass> presentRenderPass_;
 
     VkFormat depthFormat_ = VK_FORMAT_UNDEFINED;
-    std::unique_ptr<RenderPass> worldRenderPass_;
-    std::vector<std::unique_ptr<Image>> depthImages_;
-    std::vector<std::unique_ptr<ImageView>> depthImageViews_;
-    std::vector<std::unique_ptr<Framebuffer>> worldFramebuffers_;
+    Ptr<RenderPass> worldRenderPass_;
+    std::vector<Ptr<Image>> depthImages_;
+    std::vector<Ptr<ImageView>> depthImageViews_;
+    std::vector<Ptr<Framebuffer>> worldFramebuffers_;
 
     std::vector<VkCommandBuffer> commandBuffers_;
     std::vector<VkFence> imagesInFlight_;
     uint32_t currentFrame_ = 0;
     uint32_t currentImageIndex_ = 0;
 
-    std::unique_ptr<QueryPool> gpuQueryPool_;
+    Ptr<QueryPool> gpuQueryPool_;
     double timestampPeriod_ = 1.0;
 
-    std::unique_ptr<QueryPool> pipelineStatsPool_;
+    Ptr<QueryPool> pipelineStatsPool_;
     bool profilingQueriesEnabled_ = false;
 
-    std::unique_ptr<CommandPool> commandPool_;
+    Ptr<CommandPool> commandPool_;
 
     double gpuFrameTimeMs_ = 0.0;
     double worldGpuMs_ = 0.0;

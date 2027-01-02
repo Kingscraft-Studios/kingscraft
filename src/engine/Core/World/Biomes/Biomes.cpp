@@ -19,12 +19,12 @@ namespace kc::engine {
     void Biomes::registerBiomes() {
         auto& registry = Registry<Biome>::getRegistry();
 
-        registry.add(GRASSLANDS, std::make_unique<GrasslandsBiome>(GRASSLANDS.getIdentifier()));
-        registry.add(FOREST, std::make_unique<ForestBiome>(FOREST.getIdentifier()));
-        registry.add(DESERT, std::make_unique<DesertBiome>(DESERT.getIdentifier()));
-        registry.add(MOUNTAINS, std::make_unique<MountainsBiome>(MOUNTAINS.getIdentifier()));
-        registry.add(OCEAN, std::make_unique<OceanBiome>(OCEAN.getIdentifier()));
-        registry.add(RIVER, std::make_unique<RiverBiome>(RIVER.getIdentifier()));
-        registry.add(BEACH, std::make_unique<BeachBiome>(BEACH.getIdentifier()));
+        registry.add(GRASSLANDS, MakePtr<GrasslandsBiome>(GRASSLANDS.getIdentifier()));
+        registry.add(FOREST, MakePtr<ForestBiome>(FOREST.getIdentifier()));
+        registry.add(DESERT, MakePtr<DesertBiome>(DESERT.getIdentifier()));
+        registry.add(MOUNTAINS, MakePtr<MountainsBiome>(MOUNTAINS.getIdentifier()));
+        registry.add(OCEAN, MakePtr<OceanBiome>(OCEAN.getIdentifier()));
+        registry.add(RIVER, MakePtr<RiverBiome>(RIVER.getIdentifier()));
+        registry.add(BEACH, MakePtr<BeachBiome>(BEACH.getIdentifier()));
     }
 }

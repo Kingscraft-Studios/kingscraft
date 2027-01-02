@@ -1,9 +1,10 @@
 #include "engine/Core/Threading/Threads/RenderThread.hpp"
 #include "engine/Bus/MessageBus.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
     void RenderThread::start() {
-        mailbox_ = std::make_shared<Mailbox>();
+        mailbox_ = MakeSharedPtr<Mailbox>();
         MessageBus::Get().subscribe(ThreadName::Renderer, mailbox_);
     }
 

@@ -57,12 +57,12 @@ namespace kc::engine {
 
         void rebuild(std::vector<TextureLayer> layers);
 
-        std::unique_ptr<TextureArray> buildTextureArray(
+        Ptr<TextureArray> buildTextureArray(
             const std::vector<std::vector<unsigned char>>& layers,
             int width, int height);
 
         Device& device_;
-        std::unique_ptr<TextureArray> array_;
+        Ptr<TextureArray> array_;
     };
 
 } // namespace kc::engine

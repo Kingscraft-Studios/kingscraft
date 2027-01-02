@@ -36,8 +36,8 @@ namespace kc::engine {
         World* getWorld() { return world.get(); }
         const World* getWorld() const { return world.get(); }
     private:
-        std::unique_ptr<DefaultTerrainGenerator> terrainGenerator;
-        std::unique_ptr<World> world;
+        Ptr<DefaultTerrainGenerator> terrainGenerator;
+        Ptr<World> world;
 
         bool creating = false;
 

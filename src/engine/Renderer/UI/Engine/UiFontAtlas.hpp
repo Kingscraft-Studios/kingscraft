@@ -54,9 +54,9 @@ namespace kc::engine {
         Device& device_;
         std::unordered_map<std::string, FontFace> fonts_;
 
-        std::unique_ptr<Image> atlasImage_;
-        std::unique_ptr<ImageView> atlasView_;
-        std::unique_ptr<Sampler> atlasSampler_;
+        Ptr<Image> atlasImage_;
+        Ptr<ImageView> atlasView_;
+        Ptr<Sampler> atlasSampler_;
     };
 
 } // namespace kc::engine

@@ -5,6 +5,8 @@
 #include <memory>
 #include <utility>
 
+#include "engine/Util/WeakPtr.hpp"
+
 namespace kc::engine {
 
     class UiTextureRegistry {
@@ -62,10 +64,10 @@ namespace kc::engine {
     private:
         friend class UiWrapper;
 
-        UiTextureHandle(std::weak_ptr<UiTextureRegistry> registry, uint32_t slot)
+        UiTextureHandle(WeakPtr<UiTextureRegistry> registry, uint32_t slot)
             : registry_(std::move(registry)), slot_(slot) {}
 
-        std::weak_ptr<UiTextureRegistry> registry_;
+        WeakPtr<UiTextureRegistry> registry_;
         uint32_t slot_ = INVALID_SLOT;
     };
 

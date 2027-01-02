@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "engine/Util/SharedPtr.hpp"
+
 namespace kc::engine {
 
     namespace detail {
@@ -26,7 +28,7 @@ namespace kc::engine {
 
     // --- Subscription ------------------------------------------------------
 
-    ActionRouter::Subscription::Subscription(std::weak_ptr<detail::RouterState> state,
+    ActionRouter::Subscription::Subscription(WeakPtr<detail::RouterState> state,
                                              uint64_t id)
         : state_(std::move(state)), id_(id) {}
 
@@ -61,10 +63,10 @@ namespace kc::engine {
 
     // --- ActionRouter ------------------------------------------------------
 
-    ActionRouter::ActionRouter(std::shared_ptr<BindingRegistry> registry)
+    ActionRouter::ActionRouter(SharedPtr<BindingRegistry> registry)
         : registry_(std::move(registry)) {}
 
-    void ActionRouter::setRegistry(std::shared_ptr<BindingRegistry> registry) {
+    void ActionRouter::setRegistry(SharedPtr<BindingRegistry> registry) {
         registry_ = std::move(registry);
     }
 
@@ -83,7 +85,7 @@ namespace kc::engine {
             id = state->nextId++;
             state->handlers[action].emplace_back(id, std::move(handler));
         }
-        return Subscription(std::weak_ptr<detail::RouterState>(state), id);
+        return Subscription(WeakPtr<detail::RouterState>(state), id);
     }
 
     void ActionRouter::dispatch(const ActionEvent& event) {

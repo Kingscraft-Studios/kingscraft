@@ -12,6 +12,8 @@
 #include "engine/Input/BindingRegistry.hpp"
 #include "engine/Input/InputSystem.hpp"
 #include "engine/Renderer/Frame/GLFWWindow.hpp"
+#include "engine/Util/Ptr.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
     class InputThread : public GenericThread{
@@ -52,8 +54,25 @@ namespace kc::engine {
             closeRequested_.store(true, std::memory_order_release);
         }
         void setCursorType(CursorType type, CursorSpec spec) {
-            window->setCursorType(type, spec);
+            cursorType_ = type;
             inputSystem_->setCursorType(type);
+            if (type == CursorType::Disabled || cursorTypeOverride_ == CursorType::Count) {
+                window->setCursorType(type, spec);
+            } else {
+                window->setCursorType(cursorTypeOverride_, toGlfwCursor(cursorTypeOverride_));
+            }
+        }
+        void setCursorTypeOverride(CursorType type) {
+            const CursorType nextOverride = type == cursorType_ ? CursorType::Count : type;
+            if (cursorTypeOverride_ == nextOverride) return;
+
+            cursorTypeOverride_ = nextOverride;
+            if (cursorType_ == CursorType::Disabled) return;
+
+            const CursorType effectiveType = cursorTypeOverride_ == CursorType::Count
+                ? cursorType_
+                : cursorTypeOverride_;
+            window->setCursorType(effectiveType, toGlfwCursor(effectiveType));
         }
         void setIcon(unsigned char* pixels, int width, int height) {
             window->setIcon(pixels, width, height);
@@ -108,17 +127,19 @@ namespace kc::engine {
 
     private:
         WindowCreateInfo info{DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT, "Kingscraft"};
-        std::unique_ptr<GLFWWindow> window = std::make_unique<GLFWWindow>(info.width, info.height, info.name);
+        Ptr<GLFWWindow> window = MakePtr<GLFWWindow>(info.width, info.height, info.name);
 
         // registry_ must be declared before inputSystem_ (it seeds it).
-        std::shared_ptr<BindingRegistry> registry_ = std::make_shared<BindingRegistry>();
-        std::unique_ptr<InputSystem> inputSystem_ = std::make_unique<InputSystem>(registry_);
+        SharedPtr<BindingRegistry> registry_ = MakeSharedPtr<BindingRegistry>();
+        Ptr<InputSystem> inputSystem_ = MakePtr<InputSystem>(registry_);
 
-        std::shared_ptr<Mailbox> mailbox;
+        SharedPtr<Mailbox> mailbox;
         std::atomic<bool> running;
         std::atomic<bool> initialized{false};
         std::atomic<bool> closeRequested_{false};
         std::atomic<bool> windowResized_{false};
+        CursorType cursorType_ = CursorType::Disabled;
+        CursorType cursorTypeOverride_ = CursorType::Count;
 
         std::atomic<uint32_t> cachedWidth_{window->getExtent().width};
         std::atomic<uint32_t> cachedHeight_{window->getExtent().height};

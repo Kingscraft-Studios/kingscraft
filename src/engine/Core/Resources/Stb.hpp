@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <memory>
 
+#include "engine/Util/Ptr.hpp"
+
 namespace kc::engine {
 
     // The engine's single gateway to the stb libraries used by the project.
@@ -21,7 +23,7 @@ namespace kc::engine {
 
         private:
             struct Impl;
-            std::unique_ptr<Impl> impl_;
+            Ptr<Impl> impl_;
             friend class Stb;
         };
 

@@ -10,6 +10,7 @@
 #include "engine/Input/Action.hpp"
 #include "engine/Input/BindingRegistry.hpp"
 #include "engine/Input/CursorType.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
@@ -30,7 +31,7 @@ namespace kc::engine {
     // ActionEvent values and dispatched by ActionRouter there.
     class InputSystem {
     public:
-        explicit InputSystem(std::shared_ptr<BindingRegistry> registry);
+        explicit InputSystem(SharedPtr<BindingRegistry> registry);
 
         // --- Input thread only ------------------------------------------
         void onKey(int key, int scancode, int action, int mods);
@@ -42,7 +43,7 @@ namespace kc::engine {
         bool isActionDown(Action action) const;
         CursorState getCursorState() const;
 
-        std::shared_ptr<BindingRegistry> getRegistry() const { return registry_; }
+        SharedPtr<BindingRegistry> getRegistry() const { return registry_; }
 
     private:
         using KeyState = std::array<bool, GLFW_KEY_LAST + 1>;
@@ -52,7 +53,7 @@ namespace kc::engine {
                                  const KeyState& keys);
         void emit(const ActionEvent& event);
 
-        std::shared_ptr<BindingRegistry> registry_;
+        SharedPtr<BindingRegistry> registry_;
 
         KeyState keyDown_{};
         std::array<bool, ACTION_COUNT> prevSatisfied_{};

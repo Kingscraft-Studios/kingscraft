@@ -25,7 +25,7 @@ namespace kc::engine {
 
     class UiRenderer {
     public:
-        static constexpr uint32_t MAX_STYLES = 64;
+        static constexpr uint32_t MAX_STYLES = 256;
         static constexpr uint32_t MAX_ELEMENTS = 1024;
         static constexpr uint32_t MAX_UI_TEXTURES = 64;
         static constexpr uint32_t UI_TEXTURE_SIZE = 64;
@@ -83,20 +83,20 @@ namespace kc::engine {
         VkRenderPass targetRenderPass_ = VK_NULL_HANDLE;
 
         // Pipelines
-        std::unique_ptr<Pipeline> uiPipeline_;
-        std::unique_ptr<PipelineLayout> pipelineLayout_;
+        Ptr<Pipeline> uiPipeline_;
+        Ptr<PipelineLayout> pipelineLayout_;
 
         // Descriptor set layouts
-        std::unique_ptr<DescriptorSetLayout> uiDescriptorSetLayout_;
+        Ptr<DescriptorSetLayout> uiDescriptorSetLayout_;
 
         // Descriptor pools
-        std::unique_ptr<DescriptorPool> uiDescriptorPool_;
+        Ptr<DescriptorPool> uiDescriptorPool_;
 
         // Descriptor sets (per frame-in-flight)
         std::array<VkDescriptorSet, MAX_FRAMES_IN_FLIGHT> uiDescriptorSets_{};
 
         // Uniform buffer (binding 0)
-        std::unique_ptr<Buffer> uniformBuffer_;
+        Ptr<Buffer> uniformBuffer_;
 
         // Font atlas (binding 1)
         VkImageView atlasView_ = VK_NULL_HANDLE;
@@ -118,31 +118,31 @@ namespace kc::engine {
         std::vector<PendingUiTextureUpload> pendingUiTextureUploads_;
         bool uiTexturesDirty_ = false;
         uint32_t uiTextureLayerCount_ = 1;
-        std::unique_ptr<Image> uiTextureImage_;
-        std::unique_ptr<ImageView> uiTextureView_;
-        std::unique_ptr<Sampler> uiTextureSampler_;
+        Ptr<Image> uiTextureImage_;
+        Ptr<ImageView> uiTextureView_;
+        Ptr<Sampler> uiTextureSampler_;
 
         struct RetiredUiTexture {
-            std::unique_ptr<Image> image;
-            std::unique_ptr<ImageView> view;
+            Ptr<Image> image;
+            Ptr<ImageView> view;
         };
         std::array<std::vector<RetiredUiTexture>, MAX_FRAMES_IN_FLIGHT> retiredUiTextures_;
         std::mutex uiTextureMutex_;
 
         // Deferred pipeline retirement
         struct RetiredPipeline {
-            std::unique_ptr<Pipeline> pipeline;
-            std::unique_ptr<PipelineLayout> layout;
+            Ptr<Pipeline> pipeline;
+            Ptr<PipelineLayout> layout;
         };
         std::array<std::vector<RetiredPipeline>, MAX_FRAMES_IN_FLIGHT> retiredPipelines_;
         uint32_t currentFrameIndex_ = 0;
 
         // Style pool SSBO (binding 2) — stores GpuStyle entries
-        std::unique_ptr<Buffer> stylePoolBuffer_;
+        Ptr<Buffer> stylePoolBuffer_;
         VkDescriptorBufferInfo stylePoolInfo_{};
 
         // Element→style index SSBO (binding 3) — maps elementId to styleIndex
-        std::unique_ptr<Buffer> elementStylesBuffer_;
+        Ptr<Buffer> elementStylesBuffer_;
         VkDescriptorBufferInfo elementStylesInfo_{};
     };
 

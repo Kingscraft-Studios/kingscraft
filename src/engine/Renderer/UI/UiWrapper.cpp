@@ -1,8 +1,13 @@
 #include "engine/Renderer/UI/UiWrapper.hpp"
+#include "engine/Util/SharedPtr.hpp"
+#include "engine/Util/WeakPtr.hpp"
 #include "engine/Renderer/UI/Elements/UiButton.hpp"
 #include "engine/Renderer/Vulkan/Core/Device.hpp"
 #include "engine/Renderer/Vulkan/Descriptor/DescriptorManager.hpp"
 #include "engine/Renderer/Texture/TextureCacheManager.hpp"
+#include "engine/Bus/MessageBus.hpp"
+#include "engine/Core/Threading/Runtime.hpp"
+#include "engine/Core/Threading/Threads/InputThread.hpp"
 
 namespace kc::engine {
 
@@ -21,19 +26,19 @@ namespace kc::engine {
         width_ = static_cast<int>(extent.width);
         height_ = static_cast<int>(extent.height);
 
-        engine_ = std::make_unique<UiEngine>(
+        engine_ = MakePtr<UiEngine>(
             device, descriptorManager, textureCacheManager.getBlockTextures(), extent);
         engine_->init();
 
         engine_->loadFont("resources/fonts/Arial.ttf", "default");
 
         if (!styleRegistry_) {
-            styleRegistry_ = std::make_shared<UiStyleRegistry>(
+            styleRegistry_ = MakeSharedPtr<UiStyleRegistry>(
                 [this](uint32_t slot) { releaseStyle(slot); },
                 [this](uint32_t slot, const UiStyle& style) { updateStyle(slot, style); });
         }
         if (!textureRegistry_) {
-            textureRegistry_ = std::make_shared<UiTextureRegistry>(
+            textureRegistry_ = MakeSharedPtr<UiTextureRegistry>(
                 [this](uint32_t slot) { releaseUiTexture(slot); });
         }
 
@@ -72,21 +77,25 @@ namespace kc::engine {
         for (auto* element : elements_) {
             element->updateLayout(static_cast<float>(width), static_cast<float>(height));
         }
+        if (hasMousePosition_) updateCursorType(lastMousePosition_);
     }
 
     void UiWrapper::onMouseMove(double x, double y) {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
         if (!engine_) return;
+        lastMousePosition_ = {static_cast<float>(x), static_cast<float>(y)};
+        hasMousePosition_ = true;
 
         if (engine_->isDebugModeOn()) {
             engine_->handleDebugMouseMove(
                 static_cast<float>(x), static_cast<float>(y),
                 elements_, static_cast<float>(width_), static_cast<float>(height_));
+            updateCursorType(lastMousePosition_);
             return;
         }
 
         // Normal mode: button hover state updates
-        glm::vec2 point(static_cast<float>(x), static_cast<float>(y));
+        const glm::vec2 point(static_cast<float>(x), static_cast<float>(y));
         for (auto* element : elements_) {
             auto* button = dynamic_cast<UiButton*>(element);
             if (button) {
@@ -97,21 +106,26 @@ namespace kc::engine {
                 }
             }
         }
+        updateCursorType(point);
     }
 
     void UiWrapper::onMouseButton(int button, int action, int mods, double x, double y) {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
         if (!engine_) return;
+        lastMousePosition_ = {static_cast<float>(x), static_cast<float>(y)};
+        hasMousePosition_ = true;
 
         if (engine_->isDebugModeOn()) {
             engine_->handleDebugMouseButton(
                 button, action,
                 static_cast<float>(x), static_cast<float>(y),
                 elements_);
+            updateCursorType(lastMousePosition_);
             return;
         }
 
         glm::vec2 point(static_cast<float>(x), static_cast<float>(y));
+        updateCursorType(point);
 
         // Normal mode: mouse hooks go to the topmost element under the cursor,
         // so an element can acquire raw key/char focus on click.
@@ -250,6 +264,7 @@ namespace kc::engine {
         element->setElementId(id);
         engine_->setElementStyle(id, element->getStyleIndex());
         elements_.push_back(element);
+        if (hasMousePosition_) updateCursorType(lastMousePosition_);
     }
 
     void UiWrapper::removeElement(UiElement* element) {
@@ -264,6 +279,7 @@ namespace kc::engine {
             elements_.erase(it);
         }
         if (engine_) engine_->onElementRemoved(element);
+        if (hasMousePosition_) updateCursorType(lastMousePosition_);
     }
 
     void UiWrapper::markDirty(uint32_t elementId) {
@@ -294,7 +310,7 @@ namespace kc::engine {
         if (!engine_ || !styleRegistry_) return {};
         const uint32_t slot = engine_->registerStyle(style);
         if (slot == UiEngine::INVALID_STYLE_SLOT) return {};
-        return UiStyleHandle(styleRegistry_, slot);
+        return UiStyleHandle(MakeWeakPtr(styleRegistry_), slot);
     }
 
     uint32_t UiWrapper::registerPinnedStyle(const UiStyle& style) {
@@ -324,7 +340,7 @@ namespace kc::engine {
         if (!engine_ || !textureRegistry_) return {};
         const uint32_t slot = engine_->createUiTexture(rgba, width, height);
         if (slot == 0xFFFFFFFFu) return {};
-        return UiTextureHandle(textureRegistry_, slot);
+        return UiTextureHandle(MakeWeakPtr(textureRegistry_), slot);
     }
 
     bool UiWrapper::updateUiTexture(const UiTextureHandle& handle, const void* rgba, uint32_t width, uint32_t height) {
@@ -341,6 +357,38 @@ namespace kc::engine {
     void UiWrapper::setDebugMode(bool on) {
         std::lock_guard<std::recursive_mutex> lock(uiMutex_);
         if (engine_) engine_->setDebugMode(on);
+        if (!hasMousePosition_ || !engine_) return;
+
+        if (on) {
+            engine_->handleDebugMouseMove(lastMousePosition_.x, lastMousePosition_.y,
+                elements_, static_cast<float>(width_), static_cast<float>(height_));
+            updateCursorType(lastMousePosition_);
+        } else {
+            onMouseMove(lastMousePosition_.x, lastMousePosition_.y);
+        }
+    }
+
+    void UiWrapper::updateCursorType(glm::vec2 point) {
+        if (!engine_) return;
+
+        CursorType cursorType = CursorType::Count;
+        if (engine_->isDebugModeOn()) {
+            cursorType = engine_->getDebugCursorType();
+        } else {
+            for (auto it = elements_.rbegin(); it != elements_.rend(); ++it) {
+                auto* button = dynamic_cast<UiButton*>(*it);
+                if (button && button->containsPoint(point)) {
+                    cursorType = CursorType::Hand;
+                    break;
+                }
+            }
+        }
+
+        if (cursorType == requestedCursorType_) return;
+        requestedCursorType_ = cursorType;
+        MessageBus::Get().send(ThreadName::Input, [cursorType]() {
+            Runtime::get().inputThread->setCursorTypeOverride(cursorType);
+        });
     }
 
     bool UiWrapper::isDebugModeOn() const {

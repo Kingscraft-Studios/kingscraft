@@ -3,6 +3,8 @@
 #include "engine/Renderer/Vulkan/Core/Device.hpp"
 #include <memory>
 
+#include "engine/Util/Ptr.hpp"
+
 namespace kc::engine {
 
     class DescriptorSetLayout {
@@ -10,7 +12,7 @@ namespace kc::engine {
         DescriptorSetLayout(Device& device, const VkDescriptorSetLayoutCreateInfo& info);
         ~DescriptorSetLayout();
 
-        static std::unique_ptr<DescriptorSetLayout> adopt(Device& device, VkDescriptorSetLayout layout);
+        static Ptr<DescriptorSetLayout> adopt(Device& device, VkDescriptorSetLayout layout);
 
         DescriptorSetLayout(const DescriptorSetLayout&) = delete;
         DescriptorSetLayout& operator=(const DescriptorSetLayout&) = delete;

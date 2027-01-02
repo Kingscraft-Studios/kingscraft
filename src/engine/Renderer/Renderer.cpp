@@ -19,8 +19,8 @@ namespace kc::engine {
         uiSystem->init(device, *descriptorManager_, *textureCacheManager_, renderEngine->getExtent());
 
         VkExtent2D extent = renderEngine->getExtent();
-        postProcessor_ = std::make_unique<PostProcessing>();
-        auto bloom = std::make_unique<Bloom>(device, extent, renderEngine->getWorldRenderPass(), *descriptorManager_);
+        postProcessor_ = MakePtr<PostProcessing>();
+        auto bloom = MakePtr<Bloom>(device, extent, renderEngine->getWorldRenderPass(), *descriptorManager_);
         postProcessor_->addEffect(std::move(bloom));
     }
 

@@ -27,7 +27,7 @@ namespace kc::engine {
             framebufferInfo.height = extent.height;
             framebufferInfo.layers = 1;
 
-            framebuffers_.push_back(std::make_unique<Framebuffer>(device_, framebufferInfo));
+            framebuffers_.push_back(MakePtr<Framebuffer>(device_, framebufferInfo));
         }
     }
 

@@ -1,17 +1,18 @@
 #include "engine/Bus/RequestHandle.hpp"
 
 #include "engine/Bus/MessageBus.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
 namespace detail {
 
 bool postToThread(ThreadName target, std::function<void()> payload,
-                  std::shared_ptr<MessageToken> token) {
+                  SharedPtr<MessageToken> token) {
     return MessageBus::Get().send(target, std::move(payload), std::move(token));
 }
 
-void retractFromThread(ThreadName target, const std::shared_ptr<MessageToken>& token) noexcept {
+void retractFromThread(ThreadName target, const SharedPtr<MessageToken>& token) noexcept {
     if (!token) return;
 
     // Mark it first so a racing push drops the payload even if the bus or the

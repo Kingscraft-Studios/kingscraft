@@ -19,6 +19,7 @@
 #include "engine/Renderer/Frame/FrameExchange.hpp"
 #include "engine/Core/Threading/Threads/RenderThread.hpp"
 #include "engine/Core/Threading/Threads/Kingscraft.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
@@ -57,9 +58,9 @@ namespace kc::engine {
         // Weak lifetime token for crash-proof request callbacks:
         // Engine::Get().getConnection().sendRequestWithLifetime(request,
         //     Engine::Get().ipcLifetime(), callback);
-        std::weak_ptr<void> ipcLifetime() const noexcept { return ipcLifetime_; }
+        WeakPtr<void> ipcLifetime() const noexcept { return ipcLifetime_; }
 
-        std::shared_ptr<Mailbox> mailbox_;
+        SharedPtr<Mailbox> mailbox_;
 
     private:
         void handleMessage(const link::Message& message);
@@ -75,7 +76,7 @@ namespace kc::engine {
         link::Connection* connection_ = nullptr;
         link::EventLoop loop_;
         link::RequestHandle pingRequest;
-        std::shared_ptr<void> ipcLifetime_ = std::make_shared<int>(0);
+        SharedPtr<void> ipcLifetime_ = MakeSharedPtr<int>(0);
 
         FrameExchange exchange;
         MetricsExchange metricsExchange;

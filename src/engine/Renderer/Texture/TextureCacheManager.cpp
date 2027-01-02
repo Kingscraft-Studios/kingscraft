@@ -11,8 +11,8 @@ namespace kc::engine {
         : device_(device) {
         // One cache per texture family. Future item textures follow the same
         // path; registering ItemTextureCache here creates its set automatically.
-        registerCache(TextureCategory::Block, std::make_unique<BlockTextureCache>(device_));
-        // registerCache(TextureCategory::Item, std::make_unique<ItemTextureCache>(device_));
+        registerCache(TextureCategory::Block, MakePtr<BlockTextureCache>(device_));
+        // registerCache(TextureCategory::Item, MakePtr<ItemTextureCache>(device_));
     }
 
     TextureCacheManager::~TextureCacheManager() = default;
@@ -38,7 +38,7 @@ namespace kc::engine {
     }
 
     void TextureCacheManager::registerCache(TextureCategory category,
-                                            std::unique_ptr<TextureCache> cache) {
+                                            Ptr<TextureCache> cache) {
         CacheBinding& slot = slots_[static_cast<size_t>(category)];
         if (slot.cache)
             throw std::logic_error("texture cache already registered for this category");
@@ -58,7 +58,7 @@ namespace kc::engine {
         layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
         layoutInfo.bindingCount = 1;
         layoutInfo.pBindings = &layoutBinding;
-        slot.layout = std::make_unique<DescriptorSetLayout>(device_, layoutInfo);
+        slot.layout = MakePtr<DescriptorSetLayout>(device_, layoutInfo);
 
         VkDescriptorPoolSize poolSize{};
         poolSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -70,7 +70,7 @@ namespace kc::engine {
         poolInfo.poolSizeCount = 1;
         poolInfo.pPoolSizes = &poolSize;
         poolInfo.maxSets = 1;
-        slot.pool = std::make_unique<DescriptorPool>(device_, poolInfo);
+        slot.pool = MakePtr<DescriptorPool>(device_, poolInfo);
 
         VkDescriptorSetAllocateInfo allocInfo{};
         allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;

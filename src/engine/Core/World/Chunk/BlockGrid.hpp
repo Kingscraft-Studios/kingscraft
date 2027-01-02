@@ -4,6 +4,7 @@
 #include <utility>
 #include <vector>
 #include "engine/Core/World/Chunk/Location.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 namespace kc::engine {
 
@@ -34,10 +35,10 @@ namespace kc::engine {
         size_t getVolume() const;
 
         // COW
-        std::shared_ptr<BlockGrid> clone() const;
+        SharedPtr<BlockGrid> clone() const;
 
         // Conversion between block vectors and the materialized grid.
-        static std::shared_ptr<BlockGrid> fromVector(const std::vector<const Block*>& data, int chunkSize, int height,
+        static SharedPtr<BlockGrid> fromVector(const std::vector<const Block*>& data, int chunkSize, int height,
                                                      const std::vector<std::string>& biomeIdentifiers = {});
         std::vector<const Block*> toVector() const;
 
@@ -58,6 +59,6 @@ namespace kc::engine {
         std::vector<std::string> biomeIdentifiers_;
     };
 
-    using BlockGridPtr = std::shared_ptr<BlockGrid>;
-    using ConstBlockGridPtr = std::shared_ptr<const BlockGrid>;
+    using BlockGridPtr = SharedPtr<BlockGrid>;
+    using ConstBlockGridPtr = SharedPtr<const BlockGrid>;
 }

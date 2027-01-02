@@ -41,7 +41,7 @@ namespace kc::engine {
         // The form the density graph uses: seed a Perlin from a positional factory
         // and an octave name such as "octave_3".
         PerlinNoise(const PositionalRandomFactory& factory, const std::string& octaveName) {
-            const std::unique_ptr<RandomSource> seeded = factory.fromHashOf(octaveName);
+            const Ptr<RandomSource> seeded = factory.fromHashOf(octaveName);
             init(*seeded);
         }
 

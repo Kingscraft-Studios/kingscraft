@@ -134,16 +134,16 @@ namespace kc::engine {
                    (1.0 / 9007199254740992.0);
         }
 
-        std::unique_ptr<RandomSource> fork() override {
+        Ptr<RandomSource> fork() override {
             const int64_t lo = rng_.nextLong();
             const int64_t hi = rng_.nextLong();
-            return std::make_unique<XoroshiroRandom>(lo, hi);
+            return MakePtr<XoroshiroRandom>(lo, hi);
         }
 
-        std::unique_ptr<PositionalRandomFactory> forkPositionalFactory() override {
+        Ptr<PositionalRandomFactory> forkPositionalFactory() override {
             const int64_t lo = rng_.nextLong();
             const int64_t hi = rng_.nextLong();
-            return std::make_unique<XoroshiroPositionalRandomFactory>(lo, hi);
+            return MakePtr<XoroshiroPositionalRandomFactory>(lo, hi);
         }
 
     private:
@@ -151,14 +151,14 @@ namespace kc::engine {
         public:
             XoroshiroPositionalRandomFactory(int64_t lo, int64_t hi) : lo_(lo), hi_(hi) {}
 
-            std::unique_ptr<RandomSource> at(int x, int y, int z) const override {
-                return std::make_unique<XoroshiroRandom>(LegacyRandom::getSeed(x, y, z) ^ lo_, hi_);
+            Ptr<RandomSource> at(int x, int y, int z) const override {
+                return MakePtr<XoroshiroRandom>(LegacyRandom::getSeed(x, y, z) ^ lo_, hi_);
             }
-            std::unique_ptr<RandomSource> fromHashOf(const std::string& name) const override {
-                return std::make_unique<XoroshiroRandom>(seedFromHashOf(name).xorWith(lo_, hi_));
+            Ptr<RandomSource> fromHashOf(const std::string& name) const override {
+                return MakePtr<XoroshiroRandom>(seedFromHashOf(name).xorWith(lo_, hi_));
             }
-            std::unique_ptr<RandomSource> fromSeed(int64_t seed) const override {
-                return std::make_unique<XoroshiroRandom>(seed ^ lo_, seed ^ hi_);
+            Ptr<RandomSource> fromSeed(int64_t seed) const override {
+                return MakePtr<XoroshiroRandom>(seed ^ lo_, seed ^ hi_);
             }
 
         private:

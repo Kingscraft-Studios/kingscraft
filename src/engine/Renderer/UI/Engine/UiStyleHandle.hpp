@@ -1,10 +1,10 @@
 #pragma once
 
 #include "engine/Renderer/UI/Engine/UiStyle.hpp"
+#include "engine/Util/WeakPtr.hpp"
 
 #include <cstdint>
 #include <functional>
-#include <memory>
 #include <utility>
 
 namespace kc::engine {
@@ -95,10 +95,10 @@ namespace kc::engine {
     private:
         friend class UiWrapper;
 
-        UiStyleHandle(std::weak_ptr<UiStyleRegistry> registry, uint32_t slot)
+        UiStyleHandle(WeakPtr<UiStyleRegistry> registry, uint32_t slot)
             : registry_(std::move(registry)), slot_(slot) {}
 
-        std::weak_ptr<UiStyleRegistry> registry_;
+        WeakPtr<UiStyleRegistry> registry_;
         uint32_t slot_ = INVALID_SLOT;
     };
 

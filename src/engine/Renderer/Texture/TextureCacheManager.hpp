@@ -62,16 +62,16 @@ namespace kc::engine {
 
     private:
         struct CacheBinding {
-            std::unique_ptr<TextureCache> cache;
-            std::unique_ptr<DescriptorSetLayout> layout;
-            std::unique_ptr<DescriptorPool> pool;
+            Ptr<TextureCache> cache;
+            Ptr<DescriptorSetLayout> layout;
+            Ptr<DescriptorPool> pool;
             VkDescriptorSet set = VK_NULL_HANDLE;
             TextureBinding binding;
         };
 
         // Creates the family's layout/pool/set. Called once per cache, so adding
         // ItemTextureCache later is a single registration in the constructor.
-        void registerCache(TextureCategory category, std::unique_ptr<TextureCache> cache);
+        void registerCache(TextureCategory category, Ptr<TextureCache> cache);
         void writeDescriptor(TextureCategory category);
 
         Device& device_;

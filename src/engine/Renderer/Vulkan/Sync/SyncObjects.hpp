@@ -27,9 +27,9 @@ namespace kc::engine {
 
     private:
         Device& device_;
-        std::vector<std::unique_ptr<Semaphore>> imageAvailable_;
-        std::vector<std::unique_ptr<Semaphore>> renderFinished_;
-        std::vector<std::unique_ptr<Fence>> inFlightFences_;
+        std::vector<Ptr<Semaphore>> imageAvailable_;
+        std::vector<Ptr<Semaphore>> renderFinished_;
+        std::vector<Ptr<Fence>> inFlightFences_;
     };
 
 } // namespace kc::engine

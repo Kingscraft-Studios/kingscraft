@@ -9,6 +9,7 @@
 #include "engine/Core/Threading/Threads/IO.hpp"
 #include "engine/Util/TimeUtil.hpp"
 #include "engine/Util/LogUtils.hpp"
+#include "engine/Util/SharedPtr.hpp"
 
 #include <chrono>
 #include <thread>
@@ -19,7 +20,7 @@
 namespace kc::engine {
 
     void Kingscraft::start() {
-        mailbox_ = std::make_shared<Mailbox>();
+        mailbox_ = MakeSharedPtr<Mailbox>();
         MessageBus::Get().subscribe(ThreadName::GameLogic, mailbox_);
 
         auto logoRequest = MessageBus::Get().request<DecodedTextureData>(ThreadName::Engine, [] {

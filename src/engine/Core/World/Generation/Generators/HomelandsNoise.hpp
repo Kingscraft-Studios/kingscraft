@@ -42,14 +42,14 @@ namespace kc::engine {
         static constexpr int seaLevel = 63;
 
         struct Rngs {
-            std::unique_ptr<RandomSource> root;
-            std::unique_ptr<PositionalRandomFactory> rootFactory;
+            Ptr<RandomSource> root;
+            Ptr<PositionalRandomFactory> rootFactory;
         };
 
         // Mirrors Noises.instantiate: the world seed is turned into a positional
         // factory, and each noise is then keyed by its registry id.
         static Rngs makeRngs(int64_t worldSeed) {
-            auto root = std::make_unique<XoroshiroRandom>(worldSeed);
+            auto root = MakePtr<XoroshiroRandom>(worldSeed);
             auto factory = root->forkPositionalFactory();
             return Rngs{std::move(root), std::move(factory)};
         }
@@ -226,7 +226,7 @@ namespace kc::engine {
             // BlendedNoise seeds from the factory with the literal "minecraft:terrain"
             // id, NOT from the world seed's octave names.
             {
-                const std::unique_ptr<RandomSource> terrainRandom =
+                const Ptr<RandomSource> terrainRandom =
                     rootFactory.fromHashOf(BlendedNoise::noiseSeed);
                 BlendedNoise blended = BlendedNoise::homelands();
                 blended.create(*terrainRandom);
@@ -519,7 +519,7 @@ namespace kc::engine {
 
         int addNoise(const PositionalRandomFactory& rootFactory, const std::string& id) {
             const std::string noiseIdentifier = ResourceKey::of("minecraft", id).getIdentifier();
-            const std::unique_ptr<RandomSource> seeded = rootFactory.fromHashOf(noiseIdentifier);
+            const Ptr<RandomSource> seeded = rootFactory.fromHashOf(noiseIdentifier);
             NormalNoise noise(parameters(id));
             noise.create(*seeded);
             return graph.addNoise(std::move(noise));

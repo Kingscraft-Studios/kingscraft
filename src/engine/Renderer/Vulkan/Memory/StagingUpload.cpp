@@ -22,7 +22,7 @@ namespace kc::engine {
         // The arena is a fixed fast path. A busy frame can exhaust it, so fall
         // back to an exact-sized staging buffer instead of ever writing past
         // the arena's mapped memory.
-        auto fallback = std::make_unique<Buffer>(
+        auto fallback = MakePtr<Buffer>(
             device,
             size,
             VK_BUFFER_USAGE_TRANSFER_SRC_BIT,

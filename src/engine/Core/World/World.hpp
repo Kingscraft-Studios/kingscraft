@@ -19,6 +19,7 @@
 #include <limits>
 
 #include "engine/Core/World/Player/Player.hpp"
+#include "engine/Util/Ptr.hpp"
 
 namespace kc::engine {
 
@@ -94,7 +95,7 @@ namespace kc::engine {
         struct ChunkGenResult {
             int gx;
             int gz;
-            std::unique_ptr<Chunk> chunk;
+            Ptr<Chunk> chunk;
         };
 
         struct GateRemeshResult {
@@ -153,8 +154,8 @@ namespace kc::engine {
         int height_;
         int minY_;
         WorldMetadata metadata_;
-        std::unordered_map<uint64_t, std::unique_ptr<Chunk>> chunks_;
-        std::array<std::vector<std::unique_ptr<Chunk>>, CLEANUP_DELAY + 1> pendingCleanup_;
+        std::unordered_map<uint64_t, Ptr<Chunk>> chunks_;
+        std::array<std::vector<Ptr<Chunk>>, CLEANUP_DELAY + 1> pendingCleanup_;
         uint64_t frameCount_ = 0;
 
         // One entry per generation thread (GEN_WORKERS). Each waits on the same

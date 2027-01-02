@@ -34,12 +34,12 @@ namespace kc::engine {
         Device* device_ = nullptr;
         const TextureBinding* blockTextures_ = nullptr;
         VkRenderPass renderPass_ = VK_NULL_HANDLE;
-        std::unique_ptr<PipelineLayout> pipelineLayout_;
-        std::unique_ptr<Pipeline> pipeline_;
-        std::unique_ptr<Pipeline> transparentPipeline_;
+        Ptr<PipelineLayout> pipelineLayout_;
+        Ptr<Pipeline> pipeline_;
+        Ptr<Pipeline> transparentPipeline_;
 
-        std::unique_ptr<Pipeline> highlightPipeline_;
-        std::unique_ptr<Buffer> highlightVertexBuffer_;
+        Ptr<Pipeline> highlightPipeline_;
+        Ptr<Buffer> highlightVertexBuffer_;
 
         bool lastDisableTextures_ = false;
     };

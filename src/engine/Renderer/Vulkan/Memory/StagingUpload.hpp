@@ -16,7 +16,7 @@ namespace kc::engine {
         VkBuffer buffer = VK_NULL_HANDLE;
         VkDeviceSize offset = 0;
         void* data = nullptr;
-        std::unique_ptr<Buffer> fallbackBuffer;
+        Ptr<Buffer> fallbackBuffer;
     };
 
     // Uses the staging arena when it has room; otherwise allocates a dedicated
